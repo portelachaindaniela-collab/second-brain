@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { identificarCorrida, abrirCorrida, cerrarCorrida, HEADER_SECRETO } from "../_shared/trabajador.mjs";
+import { huellaAviso, yaAvisado, avisosRecientes, anotarAviso } from "../_shared/avisosEnviados.mjs";
 import {
   TRABAJADOR, leerParametros, estadoPages, contarLogs, revisarGroq, revisarCole, revisarChat, usoDino, resultadoAgenda, avisarYa, diaAR,
 } from "./logic.mjs";
@@ -182,10 +183,15 @@ Deno.serve(async (req: Request) => {
     const resultado = resultadoAgenda(chequeos, p, ahora);
     await cerrarCorrida(admin, corrida, resultado);
 
+    // Memoria de avisos: si en las últimas 24 h ya te avisó por estos mismos problemas, no te lo repite.
     let push = 0;
     if (avisarYa(resultado.payload.semaforo, anterior?.payload?.semaforo)) {
       const { data: fila } = await admin.from("trabajadores").select("owner_id").eq("clave", TRABAJADOR).maybeSingle();
-      if (fila?.owner_id) push = await avisarPorPush(admin, fila.owner_id, resultado.payload.resumen);
+      const huella = huellaAviso(resultado.payload.avisos.filter((a: any) => a.nivel === "rojo").map((a: any) => a.texto));
+      if (fila?.owner_id && !yaAvisado(await avisosRecientes(admin, fila.owner_id, TRABAJADOR), huella)) {
+        push = await avisarPorPush(admin, fila.owner_id, resultado.payload.resumen);
+        if (push) await anotarAviso(admin, { ownerId: fila.owner_id, origen: TRABAJADOR, titulo: "Agenda de Valentina", texto: resultado.payload.resumen, huella });
+      }
     }
     return json({ id: corrida.id, estado: "ok", semaforo: resultado.payload.semaforo, resumen: resultado.payload.resumen, push });
   } catch (e) {

@@ -67,6 +67,30 @@ function ReglasMail({ ownerId, alCambiar }) {
   )
 }
 
+// La memoria de avisos: lo último que te llegó por notificación. Los agentes la miran para no repetirte lo mismo.
+function YaTeAvise({ ownerId }) {
+  const [avisos, setAvisos] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    supabase.from('avisos_enviados').select('id,titulo,texto,enviado').eq('owner_id', ownerId).order('enviado', { ascending: false }).limit(5)
+      .then(({ data }) => { if (vivo) setAvisos(data || []) })
+    return () => { vivo = false }
+  }, [ownerId])
+  if (!avisos?.length) return null
+  return (
+    <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--gray-200)' }}>
+      <p className="hint" style={{ marginBottom: 8 }}>Lo último que te avisé (no te repito lo mismo en 24 h):</p>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        {avisos.map(a => (
+          <li key={a.id} className="hint" style={{ marginBottom: 4 }}>
+            <strong>{a.titulo}</strong> · {new Date(a.enviado).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} — {a.texto}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 // Configuración del resumen diario y de las reglas de mail. Vive en el pie de Hoy; avisa con alCambiar
 // para que la línea del pie se actualice.
 export default function ResumenDiario({ ownerId, alCambiar }) {
@@ -155,6 +179,7 @@ export default function ResumenDiario({ ownerId, alCambiar }) {
       )}
       {error && <p className="feedback-error" role="alert">{error}</p>}
       <ReglasMail ownerId={ownerId} alCambiar={alCambiar} />
+      <YaTeAvise ownerId={ownerId} />
     </div>
   )
 }
