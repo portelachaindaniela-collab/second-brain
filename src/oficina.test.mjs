@@ -419,3 +419,11 @@ test('comunicados: lo tuyo, lo de las reuniones y los avisos, lo más nuevo prim
   assert.equal(lista[2].titulo, 'Aprobaste: «Calendario de enero»')
   assert.match(lista[3].texto, /Tres posts por semana/)
 })
+
+test('agentesPdg: los de marketing (orden 100 o más) aparecen siempre, en la isla de marketing', () => {
+  const [v, m] = agentesPdg([{ clave: 'demo', nombre: 'Demo', orden: 2 }, { clave: 'seo-audit', nombre: 'Auditoría SEO', orden: 105 }], [], Date.now())
+  assert.equal(v.zona, undefined)
+  assert.equal(m.id, 'pdg:seo-audit')
+  assert.equal(m.zona, 'pdg-marketing')
+  assert.equal(m.estado, 'nuevo')
+})

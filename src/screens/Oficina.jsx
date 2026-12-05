@@ -6,6 +6,7 @@ import { CabeceraPantalla, Bloques, Bloque } from '../estructura.jsx'
 import { limpiarMarcas } from '../../supabase/functions/_shared/oficina.mjs'
 import { ConvocarReunion, AvisoLlegada, VistaSala, VistaTurnos } from './OficinaReunion.jsx'
 import { PLAZO_REUNION_S, MAX_OFICINA } from '../oficina2d/reunion.mjs'
+import { asegurarSemilla } from '../pdg/datos.js'
 import './Oficina.css'
 
 import Oficina2D from './Oficina2D.jsx'
@@ -26,8 +27,12 @@ async function corridasDe(clave, ahora) {
   return [...ventana.data, ...ultimas.data].reduce((lista, c) => aplicarCorrida(lista, c, 500), [])
 }
 
+let semillaPdg = null
 async function cargarOficina() {
   const ahora = Date.now()
+  // Los agentes de PDG que todavía no están en la base (los nuevos de marketing) se cargan acá también, una vez.
+  semillaPdg ??= asegurarSemilla().catch(() => {})
+  await semillaPdg
   const hoy = hoyAR(ahora)
   const errores = []
   const leer = async (nombre, consulta, vacio) => {

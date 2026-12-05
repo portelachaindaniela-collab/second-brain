@@ -5,7 +5,7 @@
 // mira: hacia dónde mira la persona sentada (0 = hacia +z, π = hacia -z).
 import { generoDe } from '../supabase/functions/_shared/oficina.mjs'
 
-export const ORDEN_EQUIPOS = ['trabajadores', 'up', 'pdg', 'admin', 'sistemas']
+export const ORDEN_EQUIPOS = ['trabajadores', 'up', 'pdg', 'pdg-marketing', 'admin', 'sistemas']
 export const PUESTO = { ancho: 1.4, escritorio: 0.75, fila: 2.5 } // entre columnas, de la silla al centro de la mesa, entre filas
 export const MARIA = 'trabajadores:maria'
 export const OFICINA = { ancho: 5, fondo: 5.2 }
@@ -19,7 +19,7 @@ export const DESCANSO = { ancho: 5.2, fondo: 5.2 }
 
 const columnas = n => Math.max(1, Math.ceil(n / 2))
 
-// agentes: [{ id, equipo }]. Devuelve { zonas, puestos, daniela, ancho, fondo }.
+// agentes: [{ id, equipo, zona? }] (zona: si se sienta en otra isla que la de su equipo). Devuelve { zonas, puestos, daniela, ancho, fondo }.
 // zonas: [{ equipo, x, z, ancho, fondo, sala? }] (x, z: la esquina de atrás a la izquierda). Además de los equipos
 //   están 'descanso', 'oficina-daniela' y 'oficina-maria' (esta última, si María está).
 // puestos: [{ id, equipo, zona, x, z, mira, oficina? }] (x, z: donde se sienta; zona: el equipo de la zona donde está).
@@ -29,8 +29,9 @@ export function planoOficina(agentes) {
   const porEquipo = new Map()
   for (const a of agentes) {
     if (a.id === MARIA) continue
-    if (!porEquipo.has(a.equipo)) porEquipo.set(a.equipo, [])
-    porEquipo.get(a.equipo).push(a)
+    const zona = a.zona ?? a.equipo // el equipo de marketing de PDG tiene su propia isla
+    if (!porEquipo.has(zona)) porEquipo.set(zona, [])
+    porEquipo.get(zona).push(a)
   }
   const equipos = [...porEquipo.keys()].sort((a, b) => rango(a) - rango(b))
   const cajas = equipos.map(e => {
