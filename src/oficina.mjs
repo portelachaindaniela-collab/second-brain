@@ -109,7 +109,9 @@ export function agentesUp(corridas = [], chequeo = null, ahora = Date.now()) {
 const ESTADO_TRABAJO = { borrador: 'borrador sin revisar', aprobado: 'aprobado', descartado: 'descartado' }
 // femina: { corridas, hallazgos } (pdg_femina_corridas y pdg_hallazgos nuevos): ella no escribe trabajos, sale a buscar sola.
 export function agentesPdg(agentes = [], trabajos = [], ahora = Date.now(), femina = {}) {
-  return [...agentes].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)).map(a => {
+  // Los del equipo de marketing (orden 100 en adelante) entran a la oficina recién cuando escribieron algo: son 29.
+  const conTrabajo = new Set(trabajos.map(t => t.agente))
+  return [...agentes].filter(a => (a.orden ?? 0) < 100 || conTrabajo.has(a.clave)).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)).map(a => {
     if (a.clave === 'femina') return agenteFemina(a, femina, ahora)
     const suyos = trabajos.filter(t => t.agente === a.clave)
     const ultimo = suyos[0]

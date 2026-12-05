@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../supabase.js'
 import Md from './Md.jsx'
-import { AGENTES_INFO, extraerIdeas } from './comercial.mjs'
+import { AGENTES_INFO, AREAS, PIDEN_CUENTA, areaDe, extraerIdeas } from './comercial.mjs'
 import { correrAgente, mandarAUp } from './datos.js'
 
 const ESTADO = { borrador: 'Borrador', aprobado: 'Aprobado', descartado: 'Descartado' }
@@ -68,7 +68,7 @@ export function Trabajo({ trabajo, nombreAgente, cuenta, alCambiar, abierto: abi
       {abierto && (
         <div className="pdg-trabajo-cuerpo">
           <Md texto={trabajo.texto} />
-          {trabajo.agente === 'marketing' && <IdeasParaUp texto={trabajo.texto} />}
+          {AGENTES_INFO[trabajo.agente]?.up && <IdeasParaUp texto={trabajo.texto} />}
           {aviso && <p role="alert" className="pdg-error">{aviso}</p>}
           <div className="pdg-acciones">
             <button className="pdg-btn pdg-btn-borrar" onClick={borrar}>Borrar</button>
@@ -86,10 +86,19 @@ export function Trabajo({ trabajo, nombreAgente, cuenta, alCambiar, abierto: abi
   )
 }
 
-// Botonera de agentes + pedido. Con cuenta corre cualquiera; sin cuenta solo marketing y objeciones. Femina no: trabaja sola.
+// Botonera de agentes por área + pedido. Con cuenta corre cualquiera; sin cuenta, todos menos prospector, demo y
+// propuesta. Femina no: trabaja sola.
 export function Lanzador({ agentes, cuentaId, alTerminar }) {
-  const disponibles = agentes.filter(a => a.clave !== 'femina' && (cuentaId || a.clave === 'marketing' || a.clave === 'objeciones'))
-  const [elegido, setElegido] = useState(cuentaId ? disponibles[0]?.clave : 'marketing')
+  const todos = agentes.filter(a => a.clave !== 'femina' && (cuentaId || !PIDEN_CUENTA.includes(a.clave)))
+  const areas = AREAS.filter(ar => todos.some(a => areaDe(a.clave) === ar.id))
+  const [area, setArea] = useState('ventas')
+  const disponibles = todos.filter(a => areaDe(a.clave) === area)
+  const [elegido, setElegido] = useState(cuentaId ? disponibles[0]?.clave : (todos.find(a => a.clave === 'marketing')?.clave ?? disponibles[0]?.clave))
+  function elegirArea(id) {
+    setArea(id)
+    const primero = todos.find(a => areaDe(a.clave) === id)
+    if (primero && areaDe(elegido) !== id) setElegido(primero.clave)
+  }
   const [pedido, setPedido] = useState('')
   const [trabajando, setTrabajando] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -110,7 +119,16 @@ export function Lanzador({ agentes, cuentaId, alTerminar }) {
 
   return (
     <div className="pdg-lanzador">
-      <div className="pdg-chips" role="tablist">
+      {areas.length > 1 && (
+        <div className="pdg-chips pdg-areas" role="tablist" aria-label="Áreas">
+          {areas.map(ar => (
+            <button key={ar.id} role="tab" aria-selected={area === ar.id} className={area === ar.id ? 'on' : ''} onClick={() => elegirArea(ar.id)}>
+              {ar.nombre}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="pdg-chips" role="tablist" aria-label="Agentes">
         {disponibles.map(a => (
           <button key={a.clave} role="tab" aria-selected={elegido === a.clave} className={elegido === a.clave ? 'on' : ''} onClick={() => setElegido(a.clave)}>
             {AGENTES_INFO[a.clave]?.corto || a.nombre}

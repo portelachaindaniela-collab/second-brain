@@ -1,6 +1,8 @@
 // Lógica pura de los agentes comerciales de PDG: proveedor de IA, lectura de la web de la cuenta y armado del prompt.
 
-export const AGENTES = ['prospector', 'demo', 'objeciones', 'propuesta', 'marketing']
+import { CLAVES_EQUIPO } from './equipo.mjs'
+
+export const AGENTES = ['prospector', 'demo', 'objeciones', 'propuesta', 'marketing', ...CLAVES_EQUIPO]
 export const MAX_TEXTO_WEB = 12000
 const MAX_TRABAJO_PREVIO = 2500
 
@@ -41,7 +43,7 @@ export function validarPedido(body) {
   if (!AGENTES.includes(agente)) return { ok: false, error: 'Agente desconocido.' }
   const cuenta_id = body?.cuenta_id ? String(body.cuenta_id) : null
   if (cuenta_id && !/^[0-9a-f-]{36}$/i.test(cuenta_id)) return { ok: false, error: 'Cuenta inválida.' }
-  if (!cuenta_id && agente !== 'marketing' && agente !== 'objeciones') return { ok: false, error: 'Este agente trabaja sobre una cuenta: elegí una.' }
+  if (!cuenta_id && ['prospector', 'demo', 'propuesta'].includes(agente)) return { ok: false, error: 'Este agente trabaja sobre una cuenta: elegí una.' }
   const pedido = String(body?.pedido || '').trim().slice(0, 4000)
   return { ok: true, agente, cuenta_id, pedido }
 }
