@@ -109,7 +109,7 @@ export default function Oficina({ alLeerCorreo }) {
   }, [recargar])
 
   const oficina = useMemo(() => (datos ? armarOficina(datos, ahora) : null), [datos, ahora])
-  return <OficinaVista cargando={!datos} agentes={oficina?.agentes ?? []} pendientes={oficina?.pendientes ?? []}
+  return <OficinaVista alLeerCorreo={alLeerCorreo} cargando={!datos} agentes={oficina?.agentes ?? []} pendientes={oficina?.pendientes ?? []}
     errores={[error, ...(datos?.errores ?? [])].filter(Boolean)} ahora={ahora} hablar={conAviso(hablarConAgente, recargar)}
     hablarReunion={conAviso(hablarEnReunion, recargar)} actualizar={recargar}
     momentos={datos?.momentos ?? []}
@@ -191,7 +191,7 @@ async function hablarConAgente(agente, mensajes, lugar = 'charla') {
 }
 // ---------- Vista ----------
 // reloj: de dónde sale la hora para la luz del día (en la app, la actual; se puede cambiar para probar).
-export function OficinaVista({ cargando, agentes, pendientes, errores = [], ahora, hablar, hablarReunion, actualizar = async () => {},
+export function OficinaVista({ alLeerCorreo, cargando, agentes, pendientes, errores = [], ahora, hablar, hablarReunion, actualizar = async () => {},
   solicitudes = [], actas = [], tareas = [], reuniones = [], decidir = async () => {}, cambiarTarea = async () => {}, marcarPresentada = async () => {}, guardarActa = async () => {},
   momentos = [], general = [], escribirGeneral = async () => {}, correrInterna = correrReunionInterna, anotarEncuentro = anotarEncuentroEnBase, contestarEncuentro = contestarEncuentroEnBase,
   leerConversacion = leerConversacionDeBase, anotarEnConversacion = anotarEnConversacionDeBase, publicarComunicado = async () => {} }) {
