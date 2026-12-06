@@ -190,11 +190,52 @@ Cómo responder:
 - Seguí el hilo: respondé a lo último que te dijo y hacé avanzar la charla. No repitas frases ni respuestas que ya diste. Hablá de vos (nada de «tú» ni «contigo»).
 - Respondé a lo que Daniela te dice, en el contexto de la charla: si te pide ideas u opinión, dalas ahí mismo con lo que sabés de tu área. No recites tu estado ni tu registro salvo que te lo pida o venga al caso.
 - No podés cambiar nada desde esta charla ni prometer entregas («te lo mando en una hora»): lo que haya que hacer, lo pedís con permiso (abajo).
+${REGLA_CORREO}${c.id === MARIA_ID ? `
+${REGLA_MISION}` : ''}
 - Si para mostrarle algo conviene ir a su oficina, podés decirle que vas (por ejemplo «voy a tu oficina y te lo muestro»): vas caminando y te sentás en su mesa un rato.
 - Si algo falló, explicá qué dice el registro y qué podría revisar ella.
 - ${generoDe(c.id) === 'f' ? 'Sos mujer: hablá de vos en femenino (por ejemplo «estoy lista», «quedé pausada»).' : 'Hablá de vos en masculino.'}
 ${REGLA_PEDIDOS}
 - Para pedir permiso, terminá tu respuesta con una línea aparte por pedido (como mucho 2): PEDIDO: <título corto> | <qué harías, para qué y cuándo> | <codigo, tarea, reunion, reunion_interna o chat> | <fecha AAAA-MM-DD, solo si es reunión> | <ids de los convocados (o con quiénes es el chat) separados por coma, solo si es reunión o chat>`
+}
+
+// ---------- Correo de Second Brain ----------
+// No hay correo de afuera: los agentes le escriben a Daniela por el correo de SB, con un bloque en su respuesta.
+export const MARIA_ID = 'trabajadores:maria'
+export const REGLA_CORREO = `- No tenés mail de afuera y Daniela tampoco recibe nada por otro lado: lo único que existe es el Correo de Second Brain. Si Daniela te pide que le mandes algo (un informe, una lista, un borrador) o conviene dejárselo por escrito, mandáselo por ahí, ya hecho y completo, con este bloque al final de tu respuesta (como mucho uno):
+CORREO: <asunto>
+<el cuerpo completo, en varias líneas si hace falta>
+FIN CORREO
+Solo así le llega. Nunca digas que mandaste un mail o un correo si no escribiste ese bloque, y nunca nombres casillas ni direcciones de mail.`
+export const REGLA_MISION = `- Sos la directora de la oficina: si Daniela te encarga algo grande que necesita a varios del equipo (una estrategia, un plan, una campaña), no lo pidas con permiso: tomalo como misión con una línea aparte: MISION: <el objetivo completo, con todo lo que te dijo>. Así arrancás: armás el plan, repartís el trabajo, revisás las entregas y le mandás el documento final por el Correo. Decile que ya arrancaste y que le vas escribiendo por el Correo.`
+
+const BLOQUE_CORREO = /^\s*\**\s*CORREO\s*:\s*(.+?)\s*\**\s*$([\s\S]*?)(?:^\s*\**\s*FIN CORREO\s*\**\s*$|(?![\s\S]))/imu
+export function extraerCorreo(texto) {
+  const s = String(texto ?? '')
+  const m = BLOQUE_CORREO.exec(s)
+  if (!m) return { texto: s.trim(), correo: null }
+  const asunto = m[1].replace(/^[«"“]|[»"”]$/g, '').trim().slice(0, 200)
+  const cuerpo = m[2].trim().slice(0, 30000)
+  const resto = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).trim()
+  return { texto: resto || `Te lo mandé por el Correo: «${asunto}».`, correo: asunto ? { asunto, cuerpo } : null }
+}
+const LINEA_MISION = /^\s*\**\s*MISI[OÓ]N\s*:\s*(.+?)\s*\**\s*$/imu
+export function extraerMision(texto) {
+  const s = String(texto ?? '')
+  const m = LINEA_MISION.exec(s)
+  if (!m) return { texto: s.trim(), mision: null }
+  return { texto: s.replace(m[0], '').trim(), mision: m[1].trim().slice(0, 4000) }
+}
+
+// Daniela escribió un correo a un agente: él lo contesta como un mail de trabajo (el hilo va como charla).
+export function mensajesCorreo(c, hilo, hoy, hiloOficina) {
+  const base = sistema(c, hoy, hiloOficina)
+  const sistemaCorreo = `${base}
+
+AHORA ESTÁS CONTESTANDO UN CORREO de Daniela (del Correo de Second Brain), no un chat. Escribí solo el cuerpo de tu respuesta, como un mail de trabajo claro: si te pide un trabajo, hacelo completo ahí mismo. No uses el bloque CORREO (esto ya es un correo) ni líneas GRUPO.`
+  return [{ role: 'system', content: sistemaCorreo }, ...hilo.map(x => ({ role: x.de === 'daniela' ? 'user' : 'assistant', content: `Asunto: ${x.asunto}
+
+${String(x.cuerpo).slice(0, 6000)}` }))]
 }
 
 // Lo que el agente publica en el chat de la oficina desde la charla de a uno: líneas «GRUPO: …» (como mucho 2), que se
@@ -308,7 +349,7 @@ export function leerSolicitudes(texto, idsValidos) {
   const lista = Array.isArray(datos?.pedidos) ? datos.pedidos : Array.isArray(datos?.solicitudes) ? datos.solicitudes : []
   return limpiarSolicitudes(lista, idsValidos)
 }
-const ID_AGENTE = /^(trabajadores|up|pdg|sistemas|admin):[a-z_]{1,40}$/
+const ID_AGENTE = /^(trabajadores|up|pdg|sistemas|admin):[a-z0-9_-]{1,40}$/
 export const hoyBA = (ahora = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ahora))
 // extra: { fecha, asistentes, titulo } para las reuniones. La fecha no puede ser antes de hoy (si no viene, es hoy) y
 // el que la pide siempre está convocado.
@@ -593,7 +634,7 @@ export function pedidosDelActa(acta) {
 // El chat de la oficina, para el prompt: los últimos mensajes (el más viejo primero).
 const lineasGeneral = (general, nombre) => general.slice(-30).map(m => `- ${m.autor === 'daniela' ? 'Daniela' : nombre(m.autor)}: ${recortar(m.texto, 200)}`).join('\n')
 // La IA a veces escribe los ids («up:disenador») en vez de los nombres: se cambian por el nombre (sin lo que va entre paréntesis).
-const ID_EN_TEXTO = /\b(?:trabajadores|up|pdg|sistemas|admin):[a-z_]{1,40}\b/g
+const ID_EN_TEXTO = /\b(?:trabajadores|up|pdg|sistemas|admin):[a-z0-9_-]{0,39}[a-z0-9_]\b/g
 export const conNombres = (texto, nombres = {}) => String(texto ?? '').replace(ID_EN_TEXTO, id => (nombres[id] ? String(nombres[id]).split(' (')[0] : id))
 const leerMensajesGeneral = (lista, validos, max) => (Array.isArray(lista) ? lista : [])
   .map(n => ({ autor: String(n?.autor ?? n?.agente ?? ''), texto: String(n?.texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 600) }))

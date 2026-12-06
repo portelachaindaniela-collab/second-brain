@@ -71,7 +71,7 @@ export const AREAS_TAREA = Object.keys(SUPERVISORES)
 // Id de un agente en la Oficina: "<equipo>:<clave>".
 export function idAgente(equipo, clave) { return `${equipo}:${clave}` }
 export function partirId(id) {
-  const m = /^(trabajadores|up|pdg):([a-z_]{1,40})$/.exec(String(id ?? ''))
+  const m = /^(trabajadores|up|pdg):([a-z0-9_-]{1,40})$/.exec(String(id ?? ''))
   return m ? { equipo: m[1], clave: m[2] } : null
 }
 

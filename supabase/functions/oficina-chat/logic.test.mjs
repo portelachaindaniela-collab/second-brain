@@ -358,3 +358,18 @@ test('el agente sabe que le escribe Daniela y que la relación es laboral', () =
   assert.match(p, /la relación con Daniela y con los demás es laboral/)
   assert.doesNotMatch(p, /pareja|novias|celosa|invitás a salir/)
 })
+
+test('extraerCorreo: saca el bloque CORREO del texto (con o sin FIN CORREO)', async () => {
+  const { extraerCorreo, extraerMision, sistema } = await import('./logic.mjs')
+  const r = extraerCorreo('Listo, te lo mando.\nCORREO: Informe de SEO\nPunto 1\nPunto 2\nFIN CORREO\nCualquier cosa avisame.')
+  assert.deepEqual(r.correo, { asunto: 'Informe de SEO', cuerpo: 'Punto 1\nPunto 2' })
+  assert.equal(r.texto, 'Listo, te lo mando.\n\nCualquier cosa avisame.')
+  assert.deepEqual(extraerCorreo('Va.\n**CORREO: «Ideas»**\n1. una').correo, { asunto: 'Ideas', cuerpo: '1. una' })
+  assert.equal(extraerCorreo('sin correo').correo, null)
+  assert.equal(extraerCorreo('CORREO: Solo\nx\nFIN CORREO').texto, 'Te lo mandé por el Correo: «Solo».')
+  assert.deepEqual(extraerMision('Arranco ya.\nMISION: Estrategia 2027 de fútbol femenino'), { texto: 'Arranco ya.', mision: 'Estrategia 2027 de fútbol femenino' })
+  const c = { id: 'trabajadores:maria', nombre: 'María', rol: 'r', descripcion: 'd', herramientas: [], registro: [] }
+  assert.match(sistema(c, 'hoy', {}), /MISION: <el objetivo/)
+  assert.doesNotMatch(sistema({ ...c, id: 'up:redactor' }, 'hoy', {}), /MISION:/)
+  assert.match(sistema({ ...c, id: 'up:redactor' }, 'hoy', {}), /Correo de Second Brain/)
+})

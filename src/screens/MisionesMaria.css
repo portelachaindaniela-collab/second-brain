@@ -1,0 +1,44 @@
+/* Misiones de María: anillo de avance + etapas en tramos + un punto por tarea. Violeta = María (su color en la app). */
+.mm { display:flex; flex-direction:column; gap:var(--esp-12); --mm-c:var(--id-violeta); --mm-ok:var(--id-lima); --mm-aviso:var(--id-ambar); }
+.mm-nueva { display:flex; flex-direction:column; gap:var(--esp-8); padding:var(--esp-12); border:1px dashed var(--gray-200); border-radius:var(--radius); background:var(--surface-raised); }
+.mm-nueva textarea { width:100%; resize:vertical; }
+.mm-nueva-pie { display:flex; gap:var(--esp-12); align-items:center; justify-content:space-between; }
+.mm-nueva-pie small { color:var(--gray-500); font-size:var(--letra-12); }
+
+.mm-mision { padding:var(--esp-12) var(--esp-16); border:1px solid var(--gray-200); border-radius:var(--radius); background:var(--surface-raised); display:flex; flex-direction:column; gap:var(--esp-12); }
+.mm-mision.e-error { border-color:var(--mm-aviso); }
+.mm-cab { display:flex; gap:var(--esp-12); align-items:center; }
+.mm-titulos { display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+.mm-titulos strong { color:var(--gray-900); }
+.mm-estado { font-size:var(--letra-12); color:var(--gray-500); }
+.mm-ahora { font-size:var(--letra-12); color:var(--gray-700); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px; }
+.mm-ahora i { width:8px; height:8px; border-radius:50%; background:var(--mm-c); flex:none; animation:mm-late 1.4s ease-in-out infinite; }
+.mm-error { font-size:var(--letra-12); color:var(--gray-700); }
+.mm-acciones { display:flex; gap:var(--esp-8); flex-wrap:wrap; justify-content:flex-end; }
+
+.mm-anillo { width:56px; height:56px; flex:none; }
+.mm-anillo circle { fill:none; stroke-width:6; }
+.mm-anillo-fondo { stroke:var(--gray-200); }
+.mm-anillo-valor { stroke:var(--mm-c); stroke-linecap:round; transform:rotate(-90deg); transform-origin:center; transition:stroke-dashoffset .6s ease; }
+.mm-anillo.e-terminada .mm-anillo-valor { stroke:var(--mm-ok); }
+.mm-anillo.e-error .mm-anillo-valor, .mm-anillo.e-pausada .mm-anillo-valor { stroke:var(--mm-aviso); }
+.mm-anillo text { font-size:13px; font-weight:700; fill:var(--gray-900); }
+
+.mm-etapas { display:grid; grid-template-columns:repeat(var(--n), minmax(0, 1fr)); gap:var(--esp-8); margin:0; padding:0; list-style:none; }
+.mm-etapas li { display:flex; flex-direction:column; gap:6px; padding-top:var(--esp-8); border-top:4px solid var(--gray-200); }
+.mm-etapas li.e-en_curso { border-top-color:color-mix(in srgb, var(--mm-c) 50%, transparent); }
+.mm-etapas li.e-hecha { border-top-color:var(--mm-c); }
+.mm-etapa-titulo { font-size:var(--letra-12); color:var(--gray-700); line-height:1.25; }
+.mm-puntos { display:flex; gap:5px; flex-wrap:wrap; }
+.mm-punto { width:11px; height:11px; border-radius:50%; border:2px solid var(--gray-200); background:transparent; }
+.mm-punto.hecha { background:var(--mm-c); border-color:var(--mm-c); }
+.mm-punto.devuelta { border-color:var(--mm-aviso); }
+.mm-punto.actual { border-color:var(--mm-c); animation:mm-late 1.4s ease-in-out infinite; }
+@keyframes mm-late { 50% { box-shadow:0 0 0 4px color-mix(in srgb, var(--mm-c) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .mm-ahora i, .mm-punto.actual { animation:none; } }
+@media (max-width: 640px) {
+  .mm-cab { flex-wrap:wrap; }
+  .mm-etapas { grid-template-columns:1fr; }
+  .mm-nueva-pie { flex-direction:column; align-items:stretch; }
+}
+.mm .tenue, .correo .tenue { color:var(--gray-500); font-size:var(--letra-12); }

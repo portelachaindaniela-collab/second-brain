@@ -7,6 +7,7 @@ import { limpiarMarcas } from '../../supabase/functions/_shared/oficina.mjs'
 import { ConvocarReunion, AvisoLlegada, VistaSala, VistaTurnos } from './OficinaReunion.jsx'
 import { PLAZO_REUNION_S, MAX_OFICINA } from '../oficina2d/reunion.mjs'
 import { asegurarSemilla } from '../pdg/datos.js'
+import MisionesMaria from './MisionesMaria.jsx'
 import './Oficina.css'
 
 import Oficina2D from './Oficina2D.jsx'
@@ -486,6 +487,9 @@ export function OficinaVista({ cargando, agentes, pendientes, errores = [], ahor
             </button>)}
           </nav>
         </>}
+      </Bloque>
+      <Bloque titulo="Misiones de María" ancho="completo">
+        <MisionesMaria nombres={Object.fromEntries(agentes.map(a => [a.id, a.nombre]))} />
       </Bloque>
       <Bloque titulo="Lo de la oficina" ancho="completo">
         <div id="oficina-hojas">{cargando ? <p className="tenue">Revisando…</p> : <LibroOficina hoja={hojaOficina} setHoja={setHojaOficina} hojas={[

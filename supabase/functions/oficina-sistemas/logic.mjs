@@ -19,7 +19,7 @@ export function accionValida(accion) {
   return false
 }
 const AREAS = ['trabajadores', 'up', 'pdg', 'sistemas', 'admin']
-const ID = /^(trabajadores|up|pdg|sistemas|admin):[a-z_]{1,40}$/
+const ID = /^(trabajadores|up|pdg|sistemas|admin):[a-z0-9_-]{1,40}$/
 
 // ---------- Programar (Sistemas) ----------
 // Al aprobarse un pedido de código, Sistemas lo abre como issue en GitHub con la etiqueta «sistemas»: la Action

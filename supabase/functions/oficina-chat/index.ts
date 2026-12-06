@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { validar, contexto, armarMensajes, proveedores, validarReunion, mensajesReunion, leerRespuestas, leerSolicitudes, extraerSolicitudes, validarActa, mensajesActa, leerActa, pedidosDelActa, sistemaPropuestas, leerPropuestas, separarInternas, sistemaReunionInterna, leerConversacion, MIN_TURNOS_INTERNA, conHistorial, MAX_HISTORIAL, esNegativa, primeroElRespaldo, limpiarMarcas, extraerGrupo, lineasDelGrupo, conNombres, validarGeneral, sistemaGeneral, leerGeneral, leerAclarar, sistemaChatInterno, leerChatInterno, charlaReciente } from "./logic.mjs";
+import { validar, contexto, armarMensajes, proveedores, validarReunion, mensajesReunion, leerRespuestas, leerSolicitudes, extraerSolicitudes, validarActa, mensajesActa, leerActa, pedidosDelActa, sistemaPropuestas, leerPropuestas, separarInternas, sistemaReunionInterna, leerConversacion, MIN_TURNOS_INTERNA, conHistorial, MAX_HISTORIAL, esNegativa, primeroElRespaldo, limpiarMarcas, extraerGrupo, lineasDelGrupo, conNombres, validarGeneral, sistemaGeneral, leerGeneral, leerAclarar, sistemaChatInterno, leerChatInterno, charlaReciente, extraerCorreo, extraerMision, mensajesCorreo, MARIA_ID } from "./logic.mjs";
 import { ErrorIA, conRespaldo, llamarModelo } from "../_shared/ia.mjs";
 import { AGENTES_UP } from "../_shared/oficina.mjs";
 
@@ -351,6 +351,46 @@ async function propuestas(db: any) {
   }
 }
 
+// ---------- Correo de Second Brain ----------
+// Lo que un agente le manda a Daniela desde una charla (bloque CORREO) llega de verdad a su bandeja.
+async function mandarCorreo(db: any, de: string, correo: any) {
+  const { error } = await db.from("sb_correo").insert({ de, para: "daniela", asunto: correo.asunto, cuerpo: correo.cuerpo });
+  if (error) console.error("oficina-chat: no se pudo mandar el correo", error.message);
+  return !error;
+}
+// María toma una misión desde la charla: se crea y la función maria-directora arranca el plan.
+async function arrancarMision(db: any, jwt: string, objetivo: string) {
+  const r = await fetch(`${env.SUPABASE_URL}/functions/v1/maria-directora`, { method: "POST", headers: { Authorization: `Bearer ${jwt}`, apikey: env.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ objetivo }), signal: AbortSignal.timeout(20000) }).catch(e => ({ ok: false, statusText: (e as Error).message } as any));
+  if (!r.ok) console.error("oficina-chat: no se pudo arrancar la misión", r.status ?? "", r.statusText ?? "");
+  return Boolean(r.ok);
+}
+// { correo: id }: Daniela le escribió a un agente por el Correo; el agente contesta en el mismo hilo.
+async function contestarCorreo(db: any, id: number) {
+  const { data: m, error } = await db.from("sb_correo").select("*").eq("id", id).maybeSingle();
+  if (error || !m) return json({ error: "No encontré ese correo." }, 404);
+  if (m.de !== "daniela" || m.para === "daniela") return json({ error: "Ese correo no es para un agente." }, 400);
+  const [equipo, clave] = String(m.para).split(":");
+  const provs = proveedores(env);
+  if (!provs.length) return json({ error: "Falta configurar la IA." }, 503);
+  const raiz = m.hilo_id ?? m.id;
+  const { data: hilo } = await db.from("sb_correo").select("de,asunto,cuerpo,creado").or(`id.eq.${raiz},hilo_id.eq.${raiz}`).order("creado").limit(12);
+  let c: any, hiloOficina: any;
+  try { ({ c, hilo: hiloOficina } = await armarAgente(db, equipo, clave)); } catch (e) { return json({ error: `No se pudo leer la base: ${(e as Error).message}` }, 500); }
+  if (!c) return json({ error: "No encontré a ese agente." }, 404);
+  try {
+    const { resultado } = await conRespaldo(provs, (prov: any) => sinNegativa(prov, { messages: mensajesCorreo(c, hilo || [m], hoyLargo(), hiloOficina), temperature: 0.4, max_tokens: 3500 }, { timeoutMs: 110000 }));
+    const cuerpo = extraerCorreo(limpiarMarcas((resultado as any)?.content)).texto;
+    if (!cuerpo) return json({ error: "La IA no devolvió texto. Probá de nuevo." }, 502);
+    const asunto = /^re:/i.test(m.asunto) ? m.asunto : `Re: ${m.asunto}`;
+    const { data: r, error: eR } = await db.from("sb_correo").insert({ de: m.para, para: "daniela", asunto: asunto.slice(0, 200), cuerpo, hilo_id: raiz, mision_id: m.mision_id }).select("*").single();
+    if (eR) return json({ error: eR.message }, 500);
+    return json({ respuesta: r });
+  } catch (e) {
+    if (e instanceof ErrorIA) return json({ error: e.message }, 502);
+    return json({ error: (e as Error).message }, 500);
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
@@ -367,6 +407,7 @@ Deno.serve(async (req: Request) => {
   if (body?.propuestas) return await propuestas(db);
   if (body?.reunion_interna) return await reunionInterna(db, Number(body.reunion_interna));
   if (body?.general) return await general(db, body);
+  if (body?.correo) return await contestarCorreo(db, Number(body.correo));
   const v: any = validar(body);
   if (!v.ok) return json({ error: v.error }, 400);
   const provs = proveedores(env);
@@ -378,8 +419,12 @@ Deno.serve(async (req: Request) => {
   if (!c) return json({ error: "No encontré a ese agente." }, 404);
 
   try {
-    const { resultado, ia } = await conRespaldo(provs, (prov: any) => sinNegativa(prov, { messages: armarMensajes(c, conHistorial(historial, v.mensajes), hoyLargo(), hilo), temperature: 0.4, max_tokens: 900 }));
-    const { texto: sinGrupo, grupo } = extraerGrupo(limpiarMarcas((resultado as any)?.content));
+    const { resultado, ia } = await conRespaldo(provs, (prov: any) => sinNegativa(prov, { messages: armarMensajes(c, conHistorial(historial, v.mensajes), hoyLargo(), hilo), temperature: 0.4, max_tokens: 2500 }));
+    const { texto: sinCorreo, correo } = extraerCorreo(limpiarMarcas((resultado as any)?.content));
+    const { texto: sinMision, mision } = id === MARIA_ID ? extraerMision(sinCorreo) : { texto: sinCorreo, mision: null };
+    const { texto: sinGrupo, grupo } = extraerGrupo(sinMision);
+    const correoMandado = correo ? await mandarCorreo(db, id, correo) : false;
+    const misionArrancada = mision ? await arrancarMision(db, jwt, mision) : false;
     const { texto, solicitudes: pedidos } = extraerSolicitudes(sinGrupo, id);
     if (!texto) return json({ error: "La IA no devolvió texto. Probá de nuevo." }, 502);
     // Lo que dijo que publicaba en el chat de la oficina, se publica de verdad, con su nombre.
@@ -389,7 +434,7 @@ Deno.serve(async (req: Request) => {
     }
     await guardarConversacion(db, [{ agente: id, de: "daniela", texto: v.mensajes.at(-1).content, lugar: v.lugar }, { agente: id, de: "agente", texto, lugar: v.lugar }]);
     const { solicitudes, internas } = await derivar(db, pedidos);
-    return json({ texto, solicitudes, internas, ia, grupo });
+    return json({ texto, solicitudes, internas, ia, grupo, correo: correoMandado ? correo.asunto : null, mision: misionArrancada ? mision : null });
   } catch (e) {
     if (e instanceof ErrorIA) return json({ error: e.message }, 502);
     return json({ error: (e as Error).message }, 500);
