@@ -34,6 +34,9 @@
 .correo-responder textarea, .correo-redactar textarea, .correo-redactar input, .correo-redactar select { width:100%; }
 .correo-responder-pie { display:flex; gap:var(--esp-8); align-items:center; justify-content:flex-end; }
 .correo-responder-pie small { margin-right:auto; }
+.correo-barra { display:flex; gap:var(--esp-8); align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:var(--esp-8); }
+.correo-barra-der { display:flex; gap:var(--esp-8); align-items:center; margin-left:auto; }
+.correo-incrustado .correo-lista { max-height:420px; overflow-y:auto; }
 @media (max-width: 640px) {
   .correo-fila { grid-template-columns:minmax(0, 1fr) auto; }
   .correo-fila-texto { grid-column:1 / -1; grid-row:2; }

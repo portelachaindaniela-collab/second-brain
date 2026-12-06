@@ -14,7 +14,6 @@ import Eventos from './screens/Eventos.jsx'
 import MiNicho from './screens/MiNicho.jsx'
 import Postulaciones from './screens/Postulaciones.jsx'
 import MisCosas from './screens/MisCosas.jsx'
-import Correo from './screens/Correo.jsx'
 import { puedeMandarDesdeAca, mandarAlAbrir, mandarMiUbicacion } from './miUbicacion.js'
 import Login from './Login.jsx'
 import BS67 from './bs67/BS67.jsx'
@@ -251,8 +250,7 @@ export default function App() {
           <li><button className={`nav-item${pantalla === 'mailcal' ? ' active' : ''}`} onClick={() => setPantalla('mailcal')}>Mail y Calendario</button></li>
           <li><button className="nav-item" onClick={() => setPantalla('escribir')}>Escribir</button></li>
           <li><button className={`nav-item${pantalla === 'trabajadores' ? ' active' : ''}`} onClick={() => setPantalla('trabajadores')}>Trabajadores</button></li>
-          <li><button className={`nav-item${pantalla === 'correo' ? ' active' : ''}`} onClick={() => setPantalla('correo')}>Correo{correoSinLeer > 0 && <span className="nav-contador" aria-label={`${correoSinLeer} sin leer`}>{correoSinLeer}</span>}</button></li>
-          <li><button className={`nav-item${pantalla === 'oficina' ? ' active' : ''}`} onClick={() => setPantalla('oficina')}>Oficina</button></li>
+          <li><button className={`nav-item${pantalla === 'oficina' ? ' active' : ''}`} onClick={() => setPantalla('oficina')}>Oficina{correoSinLeer > 0 && <span className="nav-contador" aria-label={`${correoSinLeer} correos sin leer`}>{correoSinLeer}</span>}</button></li>
           <li><button className={`nav-item${pantalla === 'eventos' ? ' active' : ''}`} onClick={() => setPantalla('eventos')}>Eventos</button></li>
           <li><button className={`nav-item${pantalla === 'postulaciones' ? ' active' : ''}`} onClick={() => setPantalla('postulaciones')}>Postulaciones</button></li>
           <li><button className={`nav-item${pantalla === 'nicho' ? ' active' : ''}`} onClick={() => setPantalla('nicho')}>Mi nicho</button></li>
@@ -321,7 +319,6 @@ export default function App() {
             {pantalla === 'mailcal' && 'Mail y Calendario'}
             {pantalla === 'trabajadores' && 'Trabajadores'}
             {pantalla === 'oficina' && 'Oficina'}
-            {pantalla === 'correo' && 'Correo'}
             {pantalla === 'eventos' && 'Eventos'}
             {pantalla === 'postulaciones' && 'Postulaciones'}
             {pantalla === 'nicho' && 'Mi nicho'}
@@ -343,8 +340,7 @@ export default function App() {
             sincronizar={() => sincronizarGoogle('app_manual')} sincronizando={sincronizando} errorSync={errorSync} /></div>}
           {pantallasVisitadas.has('flujo') && <div hidden={pantalla !== 'flujo'}><Flujo key={revisionBot} proyectos={proyectos} pantallasWeb={pantallasWeb} abrirPantalla={abrirPantalla} abrirHtml={() => htmlInput.current?.click()} /></div>}
           {pantallasVisitadas.has('trabajadores') && <div hidden={pantalla !== 'trabajadores'}><Trabajadores /></div>}
-          {pantallasVisitadas.has('oficina') && <div hidden={pantalla !== 'oficina'}><Oficina key={session.user.id} /></div>}
-          {pantallasVisitadas.has('correo') && <div hidden={pantalla !== 'correo'}><Correo key={session.user.id} alLeer={contarCorreo} /></div>}
+          {pantallasVisitadas.has('oficina') && <div hidden={pantalla !== 'oficina'}><Oficina key={session.user.id} alLeerCorreo={contarCorreo} /></div>}
           {pantallasVisitadas.has('eventos') && <div hidden={pantalla !== 'eventos'}><Eventos /></div>}
           {pantallasVisitadas.has('postulaciones') && <div hidden={pantalla !== 'postulaciones'}><Postulaciones /></div>}
           {pantallasVisitadas.has('nicho') && <div hidden={pantalla !== 'nicho'}><MiNicho /></div>}

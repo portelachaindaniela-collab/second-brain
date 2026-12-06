@@ -120,7 +120,8 @@ function Redactar({ lista, alMandar, cerrar }) {
   </form>
 }
 
-export default function Correo({ alLeer }) {
+// incrustado: dentro de la Oficina (sin cabecera de pantalla ni misiones, que la Oficina ya muestra).
+export default function Correo({ alLeer, incrustado = false }) {
   const [correos, setCorreos] = useState(null)
   const [gente, setGente] = useState({ trabajadores: [], pdg: [] })
   const [filtro, setFiltro] = useState('recibidos')
@@ -160,6 +161,36 @@ export default function Correo({ alLeer }) {
   const abrirMision = id => { setFiltro('misiones'); const h = todos.find(x => x.mision_id === id); if (h) setAbierto(h.raiz) }
   const cantidad = sinLeer(correos || [])
 
+  const filtros = <div className="correo-filtros">
+    {FILTROS.map(([v, l]) => <button key={v} className={`btn btn-sm${filtro === v ? ' btn-primary' : ''}`} onClick={() => setFiltro(v)}>{l}</button>)}
+  </div>
+  const bandeja = redactando ? <Redactar lista={lista} alMandar={id => { setAbierto(id); cargar() }} cerrar={() => setRedactando(false)} />
+    : hilo ? <Hilo key={hilo.raiz} hilo={hilo} nombres={nombres} alCambiar={cargar} volver={() => setAbierto(null)} />
+      : <>
+        <input className="correo-buscar" type="search" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar en el correo" aria-label="Buscar en el correo" />
+        {correos === null ? <p className="tenue">Cargando…</p>
+          : visibles.length === 0 ? <p className="tenue">{filtro === 'misiones' ? 'Todavía no hay misiones. Encargale una a María.' : 'Nada por acá todavía.'}</p>
+            : <ul className="correo-lista">{visibles.map(h => <li key={h.raiz}>
+              <button className={`correo-fila${h.sinLeer ? ' nuevo' : ''}`} onClick={() => { setAbierto(h.raiz); setRedactando(false) }}>
+                <span className="correo-fila-de">{nombreDe(h.conQuien, nombres)}{h.mensajes.length > 1 && <em> {h.mensajes.length}</em>}</span>
+                <span className="correo-fila-texto"><strong>{h.asunto}</strong><span> — {String(h.ultimo.cuerpo).replace(/[#*`>]/g, '').slice(0, 140)}</span></span>
+                <span className="correo-fila-cuando">{cuando(h.ultimo.creado)}</span>
+              </button>
+            </li>)}</ul>}
+      </>
+
+  if (incrustado) return <div className="correo correo-incrustado">
+    {error && <p role="alert" className="feedback-error">{error}</p>}
+    <div className="correo-barra">
+      {!hilo && !redactando ? filtros : <span className="tenue">{hilo ? 'Conversación' : 'Correo nuevo'}</span>}
+      <span className="correo-barra-der">
+        {cantidad > 0 && <small>{cantidad} sin leer</small>}
+        {!redactando && <button className="btn btn-sm btn-primary" onClick={() => { setRedactando(true); setAbierto(null) }}>Escribir</button>}
+      </span>
+    </div>
+    {bandeja}
+  </div>
+
   return <div className="correo">
     <CabeceraPantalla sobretitulo="Second Brain" titulo="Correo" subtitulo="Lo que te mandan María y los agentes. No hay correo de afuera: todo queda acá."
       cargando={correos === null}
@@ -167,23 +198,8 @@ export default function Correo({ alLeer }) {
       accion={<button className="btn btn-primary" onClick={() => { setRedactando(true); setAbierto(null) }}>Escribir</button>} />
     {error && <p role="alert" className="feedback-error">{error}</p>}
     <Bloques disposicion="principal">
-      <Bloque titulo={hilo ? 'Conversación' : redactando ? 'Correo nuevo' : 'Bandeja'} accion={!hilo && !redactando && <div className="correo-filtros">
-        {FILTROS.map(([v, l]) => <button key={v} className={`btn btn-sm${filtro === v ? ' btn-primary' : ''}`} onClick={() => setFiltro(v)}>{l}</button>)}
-      </div>}>
-        {redactando ? <Redactar lista={lista} alMandar={id => { setAbierto(id); cargar() }} cerrar={() => setRedactando(false)} />
-          : hilo ? <Hilo key={hilo.raiz} hilo={hilo} nombres={nombres} alCambiar={cargar} volver={() => setAbierto(null)} />
-            : <>
-              <input className="correo-buscar" type="search" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar en el correo" aria-label="Buscar en el correo" />
-              {correos === null ? <p className="tenue">Cargando…</p>
-                : visibles.length === 0 ? <p className="tenue">{filtro === 'misiones' ? 'Todavía no hay misiones. Encargale una a María acá al lado.' : 'Nada por acá todavía.'}</p>
-                  : <ul className="correo-lista">{visibles.map(h => <li key={h.raiz}>
-                    <button className={`correo-fila${h.sinLeer ? ' nuevo' : ''}`} onClick={() => { setAbierto(h.raiz); setRedactando(false) }}>
-                      <span className="correo-fila-de">{nombreDe(h.conQuien, nombres)}{h.mensajes.length > 1 && <em> {h.mensajes.length}</em>}</span>
-                      <span className="correo-fila-texto"><strong>{h.asunto}</strong><span> — {String(h.ultimo.cuerpo).replace(/[#*`>]/g, '').slice(0, 140)}</span></span>
-                      <span className="correo-fila-cuando">{cuando(h.ultimo.creado)}</span>
-                    </button>
-                  </li>)}</ul>}
-            </>}
+      <Bloque titulo={hilo ? 'Conversación' : redactando ? 'Correo nuevo' : 'Bandeja'} accion={!hilo && !redactando && filtros}>
+        {bandeja}
       </Bloque>
       <Bloque titulo="Misiones de María">
         <MisionesMaria nombres={nombres} abrirCorreo={abrirMision} limite={4} />

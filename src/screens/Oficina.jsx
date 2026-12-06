@@ -8,6 +8,7 @@ import { ConvocarReunion, AvisoLlegada, VistaSala, VistaTurnos } from './Oficina
 import { PLAZO_REUNION_S, MAX_OFICINA } from '../oficina2d/reunion.mjs'
 import { asegurarSemilla } from '../pdg/datos.js'
 import MisionesMaria from './MisionesMaria.jsx'
+import Correo from './Correo.jsx'
 import './Oficina.css'
 
 import Oficina2D from './Oficina2D.jsx'
@@ -74,7 +75,7 @@ async function cargarOficina() {
   }
 }
 
-export default function Oficina() {
+export default function Oficina({ alLeerCorreo }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const [ahora, setAhora] = useState(() => Date.now())
@@ -487,6 +488,9 @@ export function OficinaVista({ cargando, agentes, pendientes, errores = [], ahor
             </button>)}
           </nav>
         </>}
+      </Bloque>
+      <Bloque titulo="Correo" ancho="completo">
+        <Correo incrustado alLeer={alLeerCorreo} />
       </Bloque>
       <Bloque titulo="Misiones de María" ancho="completo">
         <MisionesMaria nombres={Object.fromEntries(agentes.map(a => [a.id, a.nombre]))} />

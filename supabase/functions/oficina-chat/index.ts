@@ -419,7 +419,7 @@ Deno.serve(async (req: Request) => {
   if (!c) return json({ error: "No encontré a ese agente." }, 404);
 
   try {
-    const { resultado, ia } = await conRespaldo(provs, (prov: any) => sinNegativa(prov, { messages: armarMensajes(c, conHistorial(historial, v.mensajes), hoyLargo(), hilo), temperature: 0.4, max_tokens: 2500 }));
+    const { resultado, ia } = await conRespaldo(provs, (prov: any) => sinNegativa(prov, { messages: armarMensajes(c, conHistorial(historial, v.mensajes), hoyLargo(), hilo), temperature: 0.4, max_tokens: 6000 }, { timeoutMs: 110000 }));
     const { texto: sinCorreo, correo } = extraerCorreo(limpiarMarcas((resultado as any)?.content));
     const { texto: sinMision, mision } = id === MARIA_ID ? extraerMision(sinCorreo) : { texto: sinCorreo, mision: null };
     const { texto: sinGrupo, grupo } = extraerGrupo(sinMision);

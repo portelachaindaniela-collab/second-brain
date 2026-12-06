@@ -373,3 +373,13 @@ test('extraerCorreo: saca el bloque CORREO del texto (con o sin FIN CORREO)', as
   assert.doesNotMatch(sistema({ ...c, id: 'up:redactor' }, 'hoy', {}), /MISION:/)
   assert.match(sistema({ ...c, id: 'up:redactor' }, 'hoy', {}), /Correo de Second Brain/)
 })
+
+test('sistema: el agente hace el trabajo que le piden en el momento (y si es un video, el guion completo)', () => {
+  const c = contexto('pdg', 'video', { agente: { nombre: 'Video', rol: 'Guiones de video', instrucciones: 'Entregá guion plano por plano.' } })
+  const s = sistema(c, 'hoy')
+  assert.match(s, /HACELO AHORA, completo/)
+  assert.match(s, /Nunca contestes «lo hago»/)
+  assert.match(s, /el guion completo, plano por plano/)
+  assert.match(s, /no se pide permiso para trabajar/)
+  assert.match(s, /Entregá guion plano por plano/)
+})
