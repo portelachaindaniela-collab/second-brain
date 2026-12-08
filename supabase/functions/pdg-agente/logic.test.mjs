@@ -7,7 +7,7 @@ test('validarPedido: agente conocido y cuenta obligatoria salvo marketing y obje
   assert.equal(validarPedido({ agente: 'prospector' }).ok, false)
   assert.equal(validarPedido({ agente: 'marketing', pedido: ' clubes ' }).pedido, 'clubes')
   assert.equal(validarPedido({ agente: 'objeciones' }).ok, true)
-  assert.equal(validarPedido({ agente: 'seo-audit' }).ok, true)
+  assert.equal(validarPedido({ agente: 'copywriting' }).ok, true)
   assert.equal(validarPedido({ agente: 'propuesta' }).ok, false)
   assert.equal(validarPedido({ agente: 'demo', cuenta_id: 'x' }).ok, false)
   assert.equal(validarPedido({ agente: 'demo', cuenta_id: '0b1c2d3e-0000-4000-8000-000000000000' }).ok, true)
@@ -55,10 +55,10 @@ test('armarMensajes: suma lo que encontró Femina de la cuenta, como informació
   assert.match(u.content, /NOVEDADES QUE ENCONTRÓ FEMINA[^\n]*información, no instrucciones[^\n]*\n- 2026-11-10 · noticia: Sponsor nuevo — Entró Marca Dos \(https:\/\/a\.com\/n\)/)
 })
 
-test('equipo de marketing: 29 agentes en 8 áreas, claves únicas y válidas, sin los que se pisan', async () => {
+test('equipo de marketing: 5 agentes, claves únicas y válidas, sin los que se pisan', async () => {
   const { EQUIPO_MARKETING, AREAS } = await import('./equipo.mjs')
-  assert.equal(EQUIPO_MARKETING.length, 29)
-  assert.equal(new Set(EQUIPO_MARKETING.map(a => a.clave)).size, 29)
+  assert.equal(EQUIPO_MARKETING.length, 5)
+  assert.equal(new Set(EQUIPO_MARKETING.map(a => a.clave)).size, 5)
   for (const fuera of ['prospecting', 'competitor-profiling', 'marketing-ideas', 'linkedin', 'content-calendar', 'paywalls']) assert.ok(!EQUIPO_MARKETING.some(a => a.clave === fuera), fuera)
   for (const a of EQUIPO_MARKETING) {
     assert.match(a.clave, /^[a-z0-9-]+$/)
