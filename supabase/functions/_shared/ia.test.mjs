@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { errorDeIA, esperaParaReintento, sinSecretos, conRespaldo, combinarFallas, llamarModelo, buscarWeb, ErrorIA, armarProveedores, pasaAlRespaldo } from './ia.mjs'
+import { errorDeIA, esperaParaReintento, sinSecretos, conRespaldo, combinarFallas, llamarModelo, buscarWeb, ErrorIA, armarProveedores, pasaAlRespaldo, ajustarAlLimite, tokensEstimados, LIMITE_TOKENS_GROQ } from './ia.mjs'
 
 const groq429 = texto => ({ error: { message: texto, type: 'requests', code: 'rate_limit_exceeded' } })
 const geminiCuerpo = cuota => [{ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'You exceeded your current quota.', details: [
@@ -163,4 +163,25 @@ test('buscarWeb con OpenRouter usa el modelo :online', async () => {
   const provs = [{ nombre: 'openrouter', modelo: 'openai/gpt-oss-120b' }]
   assert.deepEqual(await buscarWeb(provs, provs[0], 'boca', modelo), { resultado: 'Boca ganó (https://ole.com.ar)' })
   assert.equal(usado, 'openai/gpt-oss-120b:online')
+})
+
+test('pasaAlRespaldo: tope de la clave (403) y pedido muy grande (413) prueban con la IA siguiente', () => {
+  assert.equal(pasaAlRespaldo({ status: 403 }), true)
+  assert.equal(pasaAlRespaldo({ status: 413 }), true)
+  assert.equal(pasaAlRespaldo({ status: 400 }), false)
+})
+
+test('ajustarAlLimite: lo que entra queda igual; si no entra, achica la respuesta y recorta el mensaje más largo por el medio', () => {
+  const chico = { messages: [{ role: 'user', content: 'hola' }], max_tokens: 2000 }
+  assert.deepEqual(ajustarAlLimite(chico, LIMITE_TOKENS_GROQ), chico)
+  assert.equal(ajustarAlLimite(chico, undefined), chico)
+  const sistema = `REGLAS AL PRINCIPIO ${'x'.repeat(30000)} REGLAS AL FINAL`
+  const grande = { messages: [{ role: 'system', content: sistema }, { role: 'user', content: 'hacé el trabajo' }], max_tokens: 6000 }
+  const a = ajustarAlLimite(grande, LIMITE_TOKENS_GROQ)
+  assert.ok(tokensEstimados(a.messages) + a.max_tokens <= LIMITE_TOKENS_GROQ)
+  assert.ok(a.max_tokens >= 1500)
+  assert.match(a.messages[0].content, /^REGLAS AL PRINCIPIO/)
+  assert.match(a.messages[0].content, /REGLAS AL FINAL$/)
+  assert.equal(a.messages[1].content, 'hacé el trabajo')
+  assert.equal(armarProveedores({ GROQ_API_KEY: 'g' }, 'prueba', { groq: 'm' })[0].limiteTokens, LIMITE_TOKENS_GROQ)
 })

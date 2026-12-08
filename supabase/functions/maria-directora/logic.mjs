@@ -1,7 +1,7 @@
 // María directora: lógica pura (prompts, lectura del plan, qué toca después). index.ts hace las llamadas y guarda.
 // Una misión avanza de a un paso por vuelta: planificar → una tarea por vuelta (el agente la hace y María la revisa)
 // → cerrar (María escribe el documento final). Todo lo que hacen queda como borrador: nada sale para afuera.
-import { armarProveedores, GROQ_URL, OPENROUTER_URL } from '../_shared/ia.mjs'
+import { armarProveedores, GROQ_URL, OPENROUTER_URL, LIMITE_TOKENS_GROQ } from '../_shared/ia.mjs'
 
 export const MARIA = 'trabajadores:maria'
 export const MAX_TAREAS = 14
@@ -14,7 +14,7 @@ const NO_EN_MISIONES = ['femina', 'prospector', 'demo', 'propuesta']
 export function proveedoresMaria(env) {
   const lista = []
   if (env.OPENROUTER_API_KEY) lista.push({ nombre: 'openrouter', funcion: 'maria-directora', url: OPENROUTER_URL, clave: env.OPENROUTER_API_KEY, modelo: env.MARIA_MODELO || 'anthropic/claude-sonnet-5.5' })
-  if (env.GROQ_API_KEY) lista.push({ nombre: 'groq', funcion: 'maria-directora', url: GROQ_URL, clave: env.GROQ_API_KEY, modelo: 'openai/gpt-oss-120b' })
+  if (env.GROQ_API_KEY) lista.push({ nombre: 'groq', funcion: 'maria-directora', url: GROQ_URL, clave: env.GROQ_API_KEY, modelo: 'openai/gpt-oss-120b', limiteTokens: LIMITE_TOKENS_GROQ })
   return lista
 }
 // Para investigar en internet: el mismo modelo de María con búsqueda web de OpenRouter (":online").
