@@ -111,7 +111,7 @@ function Simulacion({ red, texto, pieza, urls }) {
     <article className="up-sim up-sim-ig">
       <header><Avatar /><div><b>{USUARIO}</b></div><LogoRed red="instagram" /></header>
       <div className="up-sim-foto">
-        {placas.length ? (
+        {placas.length && /\.mp4$/i.test(placas[0]) ? <video src={placas[0]} controls playsInline preload="metadata" /> : placas.length ? (
           <>
             <img src={placas[placa] || placas[0]} alt={`Placa ${placa + 1} de ${placas.length}`} />
             {placas.length > 1 && (
@@ -122,7 +122,7 @@ function Simulacion({ red, texto, pieza, urls }) {
               </div>
             )}
           </>
-        ) : <p>{formato === 'reel' ? 'Reel: el video lo subís vos.' : vacio ? 'Sin placas todavía.' : 'Las placas se arman unos minutos después de guardar este texto.'}</p>}
+        ) : <p>{formato === 'reel' ? 'Reel: el diseñador arma el video unos minutos después de guardar este texto.' : vacio ? 'Sin placas todavía.' : 'Las placas se arman unos minutos después de guardar este texto.'}</p>}
       </div>
       <MediaSim adjuntos={pieza?.adjuntos} urls={urls} />
       {vacio ? <p className="up-sim-vacio">Todavía no hay texto para Instagram.</p> : (

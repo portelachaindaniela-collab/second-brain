@@ -1,7 +1,7 @@
 name: UP · Diseñador
 
-# Arma las placas de los carruseles de UP. Cada 15 minutos pregunta a la Edge Function up-disenador si hay
-# carruseles con texto nuevo; solo si hay, instala Chromium, renderiza y sube las placas.
+# Arma las placas de los carruseles y los videos de los reels de UP. Cada 15 minutos pregunta a la Edge Function
+# up-disenador si hay piezas con texto nuevo; solo si hay, instala Chromium, renderiza y sube (ffmpeg ya viene en ubuntu).
 on:
   schedule:
     - cron: '7-59/15 * * * *'

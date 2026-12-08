@@ -383,3 +383,29 @@ test('sistema: el agente hace el trabajo que le piden en el momento (y si es un 
   assert.match(s, /no se pide permiso para trabajar/)
   assert.match(s, /Entregá guion plano por plano/)
 })
+
+test('extraerPiezas: saca los bloques y arma cada pieza como el Redactor de UP', async () => {
+  const { extraerPiezas, avisoPiezas } = await import('./logic.mjs')
+  const r = extraerPiezas('Listo.\nPIEZA: carrusel | 2026-12-20 | Agenda\nPlaca 1. Hola\ntexto uno\nPlaca 2. Chau\ntexto dos\nCaption: miralo\nFIN PIEZA\nPIEZA: x | ayer | t\nuno\n---\ndos\nFIN PIEZA\nPIEZA: tiktok | 2026-12-20 | t\nalgo\nFIN PIEZA', 'pdg:ana', '2026-12-08')
+  assert.equal(r.texto, 'Listo.')
+  assert.equal(r.piezas.length, 2)
+  assert.deepEqual(r.piezas[0].contenido, { formato: 'carrusel', placas: [{ titulo: 'Hola', texto: 'texto uno' }, { titulo: 'Chau', texto: 'texto dos' }], caption: 'miralo', autor: 'pdg:ana' })
+  assert.equal(r.piezas[0].red, 'instagram')
+  assert.equal(r.piezas[1].fecha, '2026-12-09')
+  assert.equal(r.piezas[1].texto, '1/ uno\n\n2/ dos')
+  assert.match(avisoPiezas([{ red: 'instagram', formato: 'reel', fecha: '2026-12-20' }]), /reel en video\) el 20\/12\. El Diseñador arma el video/)
+})
+
+test('extraerPiezas: un reel con escenas y fondo', async () => {
+  const { extraerPiezas } = await import('./logic.mjs')
+  const { piezas } = extraerPiezas('PIEZA: reel | 2026-12-10 | x\nEscena 1. Arranca\n(Fondo: cancha)\nEscena 2. Sigue\nCaption: dale\nFIN PIEZA', 'a', '2026-12-08')
+  assert.deepEqual(piezas[0].contenido.escenas, [{ texto: 'Arranca', fondo: 'cancha' }, { texto: 'Sigue', fondo: '' }])
+})
+
+test('textoNumeros: resume Google y lo publicado', async () => {
+  const { textoNumeros } = await import('./logic.mjs')
+  const t = textoNumeros({ sitios: [{ site_url: 's', nombre: 'PDG' }], dias: [{ site_url: 's', clics: 3, impresiones: 100, posicion: 10 }, { site_url: 's', clics: 1, impresiones: 50, posicion: 12 }], detalle: [{ site_url: 's', tipo: 'busqueda', clave: 'pdg', clics: 2, impresiones: 9 }], publicadas: [{ id: 'p', red: 'linkedin', texto: 'Hola' }], metricas: [{ pieza_id: 'p', impresiones: 40, reacciones: 2 }] })
+  assert.match(t, /PDG\), últimos 2 días: 4 clics, 150 impresiones, posición promedio 11\.0\. Búsquedas que más traen: «pdg» \(2 clics\)/)
+  assert.match(t, /1 en linkedin\. Lo que mejor anduvo: «Hola» \(linkedin, 40 impresiones, 2 reacciones\)/)
+  assert.equal(textoNumeros({}), '')
+})

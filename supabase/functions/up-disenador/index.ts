@@ -2,12 +2,13 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 import { HEADER_SECRETO } from "../_shared/trabajador.mjs";
-import { FIRMA, BUCKET, MAX_PLACAS, OIDC, oidcValido, placasDeTexto, necesitaDiseno, rutaDeAsset } from "./logic.mjs";
+import { FIRMA, BUCKET, MAX_PLACAS, MAX_ESCENAS, OIDC, oidcValido, placasDeTexto, escenasDeTexto, necesitaDiseno, rutaDeAsset } from "./logic.mjs";
 
 // Diseñador de UP. Lo llama la GitHub Action up-disenador con su token OIDC en x-github-oidc (o, a mano, con
 // x-trabajador-secreto = up_disenador_secreto de Vault):
-// - GET: los carruseles que hay que armar, con sus placas ya leídas del texto.
-// - POST { id, texto, placas: [png en base64] }: sube las placas al bucket público y las guarda en la pieza.
+// - GET: los carruseles y reels que hay que armar, con sus placas o escenas ya leídas del texto.
+// - POST { id, texto, placas: [png en base64] } o { id, texto, video: mp4 en base64 }: lo sube al bucket público y lo
+//   guarda en la pieza.
 
 const llavesGitHub = createRemoteJWKSet(new URL(`${OIDC.emisor}/.well-known/jwks`));
 
@@ -57,6 +58,17 @@ Deno.serve(async (req: Request) => {
     if (error) return json({ error: error.message }, 500);
     const piezas = [];
     for (const p of (data || []).filter(necesitaDiseno)) {
+      const antetitulo = (p.up_calendario as any)?.tema_semana ?? "";
+      if (p.contenido?.formato === "reel") {
+        const { escenas } = escenasDeTexto(p.texto);
+        if (!escenas.length) {
+          await admin.from("up_piezas").update({ assets: [], assets_texto: p.texto }).eq("id", p.id);
+          await anotar(admin, p, { accion: "no pudo armar", detalle: "El texto no tiene escenas (cada una tiene que empezar con «Escena 1.», «Escena 2.»…)." }, "Sin escenas en el texto.");
+          continue;
+        }
+        piezas.push({ id: p.id, fecha: p.fecha, texto: p.texto, tipo: "reel", antetitulo, escenas: escenas.slice(0, MAX_ESCENAS) });
+        continue;
+      }
       const { placas } = placasDeTexto(p.texto);
       if (!placas.length) {
         // Sin placas legibles no hay nada que armar; se marca para no reintentar hasta que cambie el texto.
@@ -64,7 +76,7 @@ Deno.serve(async (req: Request) => {
         await anotar(admin, p, { accion: "no pudo armar", detalle: "El texto no tiene placas (cada una tiene que empezar con «Placa 1.», «Placa 2.»…)." }, "Sin placas en el texto.");
         continue;
       }
-      piezas.push({ id: p.id, fecha: p.fecha, texto: p.texto, antetitulo: (p.up_calendario as any)?.tema_semana ?? "", placas: placas.slice(0, MAX_PLACAS) });
+      piezas.push({ id: p.id, fecha: p.fecha, texto: p.texto, tipo: "carrusel", antetitulo, placas: placas.slice(0, MAX_PLACAS) });
     }
     return json({ firma: FIRMA, piezas });
   }
@@ -72,8 +84,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "Cuerpo inválido." }, 400); }
-  if (typeof body?.id !== "string" || typeof body?.texto !== "string" || !Array.isArray(body?.placas) || !body.placas.length) {
-    return json({ error: "Faltan id, texto o placas." }, 400);
+  const esVideo = typeof body?.video === "string" && body.video.length > 0;
+  if (typeof body?.id !== "string" || typeof body?.texto !== "string" || (!esVideo && (!Array.isArray(body?.placas) || !body.placas.length))) {
+    return json({ error: "Faltan id, texto, placas o video." }, 400);
   }
 
   const { data: pieza, error } = await admin.from("up_piezas").select("id,owner_id,fecha,texto,estado,assets").eq("id", body.id).maybeSingle();
@@ -83,10 +96,11 @@ Deno.serve(async (req: Request) => {
 
   const marca = Date.now();
   const urls: string[] = [];
-  for (let i = 0; i < body.placas.length; i++) {
-    const ruta = `${pieza.owner_id}/${pieza.id}/${marca}-${i + 1}.png`;
-    const { error: e } = await admin.storage.from(BUCKET).upload(ruta, base64AByte(body.placas[i]), { contentType: "image/png" });
-    if (e) return json({ error: `No se pudo subir la placa ${i + 1}: ${e.message}` }, 500);
+  const archivos = esVideo ? [{ b64: body.video, ext: "mp4", tipo: "video/mp4" }] : body.placas.map((b64: string) => ({ b64, ext: "png", tipo: "image/png" }));
+  for (let i = 0; i < archivos.length; i++) {
+    const ruta = `${pieza.owner_id}/${pieza.id}/${marca}-${i + 1}.${archivos[i].ext}`;
+    const { error: e } = await admin.storage.from(BUCKET).upload(ruta, base64AByte(archivos[i].b64), { contentType: archivos[i].tipo });
+    if (e) return json({ error: `No se pudo subir ${esVideo ? "el video" : `la placa ${i + 1}`}: ${e.message}` }, 500);
     urls.push(admin.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl);
   }
   const { error: eUpd } = await admin.from("up_piezas").update({ assets: urls, assets_texto: body.texto }).eq("id", pieza.id);
@@ -94,6 +108,6 @@ Deno.serve(async (req: Request) => {
 
   const viejas = (pieza.assets || []).map(rutaDeAsset).filter(Boolean);
   if (viejas.length) await admin.storage.from(BUCKET).remove(viejas);
-  await anotar(admin, pieza, { accion: "armó", detalle: `${urls.length} ${urls.length === 1 ? "placa" : "placas"} del carrusel.` });
+  await anotar(admin, pieza, { accion: "armó", detalle: esVideo ? "El video del reel." : `${urls.length} ${urls.length === 1 ? "placa" : "placas"} del carrusel.` });
   return json({ id: pieza.id, assets: urls });
 });

@@ -31,9 +31,9 @@ export const AGENTES_UP = {
     herramientas: ['Reglas de UP', 'Control de largos', 'Ficha de datos'],
   },
   disenador: {
-    nombre: 'Diseñador', rol: 'Arma las placas',
-    descripcion: 'Arma las placas de los carruseles de Instagram desde una GitHub Action que corre cada 15 minutos y las guarda en la pieza.',
-    herramientas: ['GitHub Action «UP · Diseñador»', 'Navegador para renderizar placas'],
+    nombre: 'Diseñador', rol: 'Arma las placas y los videos',
+    descripcion: 'Arma las placas de los carruseles y los videos verticales de los reels de Instagram desde una GitHub Action que corre cada 15 minutos y los guarda en la pieza.',
+    herramientas: ['GitHub Action «UP · Diseñador»', 'Navegador para renderizar placas', 'ffmpeg para armar los videos'],
   },
   publicador: {
     nombre: 'Publicador', rol: 'Publica lo aprobado',

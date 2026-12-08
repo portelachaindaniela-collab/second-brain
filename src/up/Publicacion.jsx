@@ -69,6 +69,7 @@ function CargarMetricas({ pieza, ultima, guardado, cancelar }) {
 function Vista({ pieza }) {
   const [abierto, setAbierto] = useState(false)
   if (pieza.red === 'instagram' && pieza.assets?.length) {
+    if (/\.mp4$/i.test(pieza.assets[0])) return <video className="up-pub-foto" src={pieza.assets[0]} controls playsInline preload="metadata" />
     return <a className="up-pub-foto" href={pieza.assets[0]} target="_blank" rel="noreferrer"><img src={pieza.assets[0]} alt="Primera placa" loading="lazy" /></a>
   }
   const texto = pieza.red === 'instagram' ? captionDe(pieza.texto || '') : pieza.red === 'x' ? postsDeX(pieza.texto || '').join('\n\n') : (pieza.texto || '')

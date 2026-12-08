@@ -78,3 +78,50 @@ document.fonts.ready.then(() => {
 })
 </script></body></html>`
 }
+
+// Reel: escenas verticales (1080x1920) con el mismo estilo de diario; cada escena es un cuadro del video.
+// La primera va como portada (título grande); el resto, una idea por escena. El fondo pedido va como volanta.
+export const ANCHO_REEL = 1080
+export const ALTO_REEL = 1920
+
+function escena({ texto, fondo }, i, total, antetitulo, firma) {
+  const cab = `<div class="cab"><span>${escapar(antetitulo)}</span></div><div class="cab2"></div>`
+  const pie = `<div class="pie"><span class="firma">${escapar(firma)}</span><span>${i + 1} / ${total}</span></div>`
+  const volanta = fondo ? `<div class="volanta">${escapar(fondo)}</div>` : ''
+  const cuerpoEscena = i === 0 ? `<h1 class="ajustar" data-max="1.3">${escapar(texto)}</h1>` : esCifra(texto) ? `<div class="cifra">${escapar(texto)}</div>` : `<div class="frase ajustar" data-max="1.4">${conCifras(texto)}</div>`
+  return `<section class="escena">${cab}<div class="contenido">${volanta}${cuerpoEscena}</div>${pie}</section>`
+}
+
+export function htmlReel({ antetitulo, escenas, firma }) {
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="${FUENTES}"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#ccc}
+.escena{width:${ANCHO_REEL}px;height:${ALTO_REEL}px;background:#F7F4EC;color:#121212;padding:150px 96px 170px;display:flex;flex-direction:column;overflow:hidden}
+.cab{display:flex;padding-bottom:22px;border-bottom:2px solid #121212;margin-bottom:6px;font:700 28px/1.2 'Libre Franklin',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.cab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cab2{border-top:6px double #121212}
+.contenido{flex:1;min-height:0;overflow:hidden;padding:60px 0;display:flex;flex-direction:column;justify-content:center}
+.volanta{font:700 30px/1.3 'Libre Franklin',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6E6A62;margin-bottom:40px}
+h1{font:800 120px/1.04 'Playfair Display',serif;letter-spacing:-.01em}
+.frase{font:400 72px/1.3 'Source Serif 4',serif}
+.cifra{font:800 300px/0.95 'Playfair Display',serif;letter-spacing:-.03em}
+.num{font-family:'Playfair Display',serif;font-weight:800}
+.pie{display:flex;justify-content:space-between;align-items:center;padding-top:24px;border-top:1px solid #DDD8CC;color:#6E6A62;font:600 30px/1 'Libre Franklin',sans-serif;letter-spacing:.04em}
+</style></head><body>${escenas.map((e, i) => escena(e, i, escenas.length, antetitulo, firma)).join('')}
+<script>
+document.fonts.ready.then(() => {
+  for (const c of document.querySelectorAll('.contenido')) {
+    const partes = [...c.querySelectorAll('.ajustar')].map(el => ({ el, base: parseFloat(getComputedStyle(el).fontSize), max: parseFloat(el.dataset.max || '1') }))
+    const escalar = f => partes.forEach(p => { p.el.style.fontSize = (p.base * Math.min(f, p.max)) + 'px' })
+    const entra = () => c.scrollHeight <= c.clientHeight
+    let f = 1
+    while (entra() && partes.some(p => f < p.max)) { f *= 1.04; escalar(f) }
+    for (let n = 0; n < 60 && !entra(); n++) { f *= 0.96; escalar(f) }
+  }
+  document.body.dataset.listo = '1'
+})
+</script></body></html>`
+}
+
+// Cuánto dura cada escena en pantalla: lo justo para leerla (entre 3 y 7 segundos).
+export const duracionEscena = texto => Math.min(7, Math.max(3, 2 + String(texto).length / 20))
