@@ -226,7 +226,15 @@ FIN PIEZA
   Nunca digas que quedó en el calendario o que armaste el video si no escribiste el bloque.`
 
 const TIPO_PIEZA = { linkedin: ['linkedin', 'linkedin'], x: ['x', 'x'], twitter: ['x', 'x'], carrusel: ['instagram', 'carrusel'], instagram: ['instagram', 'carrusel'], reel: ['instagram', 'reel'], video: ['instagram', 'reel'] }
-const BLOQUE_PIEZA = /^\s*\**\s*PIEZA\s*:\s*(.+?)\s*\**\s*$([\s\S]*?)^\s*\**\s*FIN PIEZA\s*\**\s*$/gimu
+// Acepta el bloque aunque el modelo lo escriba como título (### PIEZA:) o en negrita.
+const BLOQUE_PIEZA = /^[ \t]*#{0,6}[ \t]*\**[ \t]*PIEZA[ \t]*:[ \t]*(.+?)[ \t]*\**[ \t]*$([\s\S]*?)^[ \t]*#{0,6}[ \t]*\**[ \t]*FIN PIEZA[ \t]*\**[ \t]*$/gimu
+// El cuerpo sin citas de Markdown (> al principio de cada línea), sin espacios al final y sin un rótulo suelto
+// arriba («**Post completo:**»).
+function limpiarCuerpo(cuerpo) {
+  const lineas = String(cuerpo ?? '').split('\n').map(l => l.replace(/^[ \t]*>[ \t]?/, '').trimEnd())
+  while (lineas.length && (!lineas[0].trim() || /^\s*\*\*[^*\n]{1,80}:?\*\*:?\s*$/.test(lineas[0]) || /^-{3,}$/.test(lineas[0].trim()))) lineas.shift()
+  return lineas.join('\n').trim()
+}
 const sumarDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 function separarCaption(cuerpo) {
   const [antes, ...resto] = String(cuerpo).split(/^\s*\**Caption\**\s*:[ \t]*/im)
@@ -244,7 +252,7 @@ function bloques(texto, palabra) {
 // Diseñador, el Revisor y el Publicador la tratan igual que a las suyas.
 export function armarPiezaDeAgente(tipo, cuerpo) {
   const t = TIPO_PIEZA[String(tipo ?? '').trim().toLowerCase()]
-  const limpio = String(cuerpo ?? '').trim()
+  const limpio = limpiarCuerpo(cuerpo)
   if (!t || !limpio) return null
   const [red, formato] = t
   if (formato === 'linkedin') return { red, texto: limpio.slice(0, 3000), contenido: { formato } }

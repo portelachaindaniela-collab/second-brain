@@ -409,3 +409,14 @@ test('textoNumeros: resume Google y lo publicado', async () => {
   assert.match(t, /1 en linkedin\. Lo que mejor anduvo: «Hola» \(linkedin, 40 impresiones, 2 reacciones\)/)
   assert.equal(textoNumeros({}), '')
 })
+
+test('extraerPiezas: acepta la pieza escrita como título, con rótulo y con el texto citado', async () => {
+  const { extraerPiezas } = await import('./logic.mjs')
+  const texto = 'Mensaje de la semana.\n\n---  \n\n### PIEZA: LinkedIn | 2026-12-12 | Datos en vivo  \n\n**Post completo (≤ 3000 caracteres):**  \n\n> ⚽️ **El mayor obstáculo** es la información.  \n>   \n> Hablemos.  \n\n**FIN PIEZA**'
+  const { texto: resto, piezas } = extraerPiezas(texto, 'pdg:product-marketing', '2026-12-09')
+  assert.equal(piezas.length, 1)
+  assert.equal(piezas[0].red, 'linkedin')
+  assert.equal(piezas[0].fecha, '2026-12-12')
+  assert.equal(piezas[0].texto, '⚽️ **El mayor obstáculo** es la información.\n\nHablemos.')
+  assert.match(resto, /^Mensaje de la semana\./)
+})

@@ -216,7 +216,9 @@ async function avanzar(id: number) {
     cambios = m.estado === "planificando" ? await planificar(m) : m.estado === "trabajando" ? await trabajar(m) : await cerrar(m);
     if (cambios.plan) cambios.plan = { ...cambios.plan, fallas: 0 };
   } catch (e) {
-    const fallas = (m.plan?.fallas ?? 0) + 1;
+    // Si la IA se quedó sin cupo (del día, del minuto o sin créditos) no es una falla de la misión: espera y sigue sola.
+    const sinCupo = e instanceof ErrorIA && ((e as any).info?.limite || (e as any).info?.status === 402);
+    const fallas = (m.plan?.fallas ?? 0) + (sinCupo ? 0 : 1);
     const msg = e instanceof ErrorIA ? e.message : (e as Error).message;
     console.error(`maria-directora: misión ${id} falló (${fallas}): ${msg}`);
     cambios = { plan: { ...m.plan, fallas }, error: msg };
