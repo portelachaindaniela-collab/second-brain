@@ -77,3 +77,15 @@ test('equipo de marketing: los límites apuntan a agentes que existen y quedan e
     assert.ok(a.instrucciones.includes(`Hasta dónde llegás: ${limite}`), clave)
   }
 })
+
+test('armarMensajes suma las reglas extra y los números cuando vienen', async () => {
+  const { armarMensajes, DE_MARKETING } = await import('./logic.mjs')
+  const agente = { nombre: 'Redacción publicitaria', rol: 'x', instrucciones: 'y' }
+  const [s, u] = armarMensajes({ manual: 'm', agente, cuenta: null, pedido: 'p', hoy: 'hoy', reglas: 'REGLA PIEZA', numeros: 'Clics: 10' })
+  assert.match(s.content, /REGLA PIEZA/)
+  assert.match(u.content, /LO QUE DANIELA TIENE MEDIDO[\s\S]*Clics: 10/)
+  const [s2, u2] = armarMensajes({ manual: 'm', agente, cuenta: null, pedido: 'p', hoy: 'hoy' })
+  assert.doesNotMatch(s2.content, /REGLA/)
+  assert.doesNotMatch(u2.content, /MEDIDO/)
+  assert.ok(DE_MARKETING.includes('copywriting') && DE_MARKETING.includes('video') && !DE_MARKETING.includes('prospector'))
+})

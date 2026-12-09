@@ -202,7 +202,8 @@ export function recomendacion(solicitud) {
     : 'Riesgo normal: revisalo y aprobalo si coincide con lo que querés.'
 }
 
-export function agentesSistemas({ solicitudes = [], conexiones = [], operador = [] } = {}, ahora = Date.now()) {
+// github: la última corrida de cada Action del repo (oficina_github, la escribe operador-github cada hora).
+export function agentesSistemas({ solicitudes = [], conexiones = [], operador = [], github = [] } = {}, ahora = Date.now()) {
   const id = clave => idAgente('sistemas', clave)
   const base = (clave, nombre, rol, descripcion, herramientas) => ({ id: id(clave), equipo: 'sistemas', clave, nombre, rol, descripcion, color: null, herramientas, sinCharla: true })
 
@@ -238,14 +239,19 @@ export function agentesSistemas({ solicitudes = [], conexiones = [], operador = 
   const conProblemas = operador.filter(j => j.activo && (j.estado === 'failed' || j.fallas_24h >= 2))
   const sinCorrer = operador.filter(j => j.activo && !j.ultima)
   const corriendo = operador.filter(j => j.estado === 'running' || j.estado === 'starting').length
+  const actionsFallando = github.filter(g => g.conclusion === 'failure')
   const op = {
-    ...base('operador', 'Operador', 'Vigila las tareas programadas', 'Mira cada tarea programada del servidor: si corrió y cuántas veces falló en las últimas 24 horas. Ojo: «corrió» quiere decir que se disparó; si el trabajador falló adentro, lo cuenta María.', ['Tareas programadas del servidor']),
-    estado: conProblemas.length ? 'error' : corriendo ? 'trabajando' : operador.length ? 'libre' : 'nuevo',
+    ...base('operador', 'Operador', 'Vigila las tareas programadas y las Actions', 'Mira cada tarea programada del servidor (si corrió y cuántas veces falló en las últimas 24 horas) y cada hora las Actions de GitHub (Diseñador, publicar la web, Sistemas). Si una Action falla, te explica qué pasó y te deja el arreglo para aprobar en Sistemas.', ['Tareas programadas del servidor', 'Corridas de las Actions de GitHub']),
+    estado: conProblemas.length || actionsFallando.length ? 'error' : corriendo ? 'trabajando' : operador.length ? 'libre' : 'nuevo',
     ultima: Math.max(0, ...operador.map(j => ms(j.ultima) ?? 0)) || null,
-    ahora: conProblemas.length ? `Con problemas: ${conProblemas.map(j => j.jobname).join(', ')}.`
+    ahora: actionsFallando.length ? `Falla en GitHub: ${actionsFallando.map(g => `«${g.nombre}» (${g.breve || 'sin explicación todavía'})`).join(', ')}.${conProblemas.length ? ` Y con problemas: ${conProblemas.map(j => j.jobname).join(', ')}.` : ''}`
+      : conProblemas.length ? `Con problemas: ${conProblemas.map(j => j.jobname).join(', ')}.`
       : operador.length ? `${plural(operador.filter(j => j.activo).length, 'tarea activa', 'tareas activas')}, sin fallas en las últimas 24 horas${sinCorrer.length ? ` (${plural(sinCorrer.length, 'no corrió nunca', 'no corrieron nunca')})` : ''}.` : 'Todavía no leí las tareas.',
-    tareas: [...conProblemas, ...operador.filter(j => !conProblemas.includes(j))].slice(0, 8).map(j => ({ at: ms(j.ultima), texto: `${j.jobname}: ${j.corridas_24h} corridas y ${j.fallas_24h} fallas en 24 h${!j.activo ? ' · desactivada' : ''}`, nivel: conProblemas.includes(j) ? 'error' : 'ok' })),
-    conProblemas,
+    tareas: [
+      ...actionsFallando.map(g => ({ at: ms(g.at), texto: `Action «${g.nombre}»: ${g.explicacion || 'falló'}`, nivel: 'error' })),
+      ...[...conProblemas, ...operador.filter(j => !conProblemas.includes(j))].map(j => ({ at: ms(j.ultima), texto: `${j.jobname}: ${j.corridas_24h} corridas y ${j.fallas_24h} fallas en 24 h${!j.activo ? ' · desactivada' : ''}`, nivel: conProblemas.includes(j) ? 'error' : 'ok' })),
+    ].slice(0, 8),
+    conProblemas, actionsFallando,
   }
   return [mesa, guardian, op]
 }
@@ -341,6 +347,9 @@ export function teToca({ alertas = [], piezas = [], chequeo = null, trabajos = [
   return lista.sort((a, b) => (a.nivel === b.nivel ? 0 : a.nivel === 'error' ? -1 : 1))
 }
 
+// Las tareas que siguen abiertas (las cerradas solas, porque nadie las podía hacer, ya no cuentan).
+export const ABIERTA = ['pendiente', 'en_curso']
+
 // Junta los datos crudos que carga la pantalla (ver cargarOficina en screens/Oficina.jsx) en el plantel y lo que te toca.
 export function armarOficina(d, ahora) {
   const agentes = [
@@ -348,7 +357,7 @@ export function armarOficina(d, ahora) {
     ...agentesUp(d.upCorridas, d.chequeo, ahora),
     ...agentesPdg(d.pdgAgentes, d.pdgTrabajos, ahora, d.femina),
     ...agentesAdmin(d.admin ?? [], ahora),
-    ...agentesSistemas({ solicitudes: d.solicitudes ?? [], conexiones: d.conexiones ?? [], operador: d.operador ?? [] }, ahora),
+    ...agentesSistemas({ solicitudes: d.solicitudes ?? [], conexiones: d.conexiones ?? [], operador: d.operador ?? [], github: d.github ?? [] }, ahora),
   ]
   const alertas = calcularAlertas({ trabajadores: d.trabajadores, corridasPor: d.corridasPor, ahora, salud: d.salud })
   const pendientes = teToca({ alertas, piezas: d.piezas, chequeo: d.chequeo, trabajos: d.pdgTrabajos, cuentas: d.pdgCuentas, hoy: d.hoy })
@@ -358,11 +367,12 @@ export function armarOficina(d, ahora) {
   const [, guardian, operador] = agentes.filter(a => a.equipo === 'sistemas')
   for (const c of guardian.vencidas) pendientes.push({ nivel: 'error', texto: `Guardián de claves: venció la conexión ${c.origen}. Volvé a conectarla.`, donde: 'UP › Redes', agente: guardian.id })
   for (const c of guardian.porVencer) pendientes.push({ nivel: 'aviso', texto: `Guardián de claves: la conexión ${c.origen} vence ${c.dias === 0 ? 'hoy' : `en ${plural(c.dias, 'día', 'días')}`}.`, donde: 'UP › Redes', agente: guardian.id })
+  for (const g of operador.actionsFallando) pendientes.push({ nivel: 'error', texto: `Operador: falló la Action «${g.nombre}»${g.breve ? `: ${g.breve}` : ''}.${g.solicitud_id ? ' Te dejé el arreglo para aprobar en Sistemas.' : ''}`, donde: 'Oficina › Sistemas', agente: operador.id })
   if (operador.conProblemas.length) pendientes.push({ nivel: 'error', texto: `Operador: ${plural(operador.conProblemas.length, 'tarea programada con problemas', 'tareas programadas con problemas')} (${operador.conProblemas.map(j => j.jobname).join(', ')})`, donde: 'Oficina › Sistemas', agente: operador.id })
   // Tareas de las reuniones: las que vencen en 3 días o ya vencieron, con el supervisor que se encarga.
   const hoy = d.hoy ?? hoyAR(ahora)
   const en3 = new Date(Date.parse(`${hoy}T12:00:00Z`) + 3 * 86400_000).toISOString().slice(0, 10)
-  for (const t of (d.tareas ?? []).filter(t => t.estado !== 'hecha' && t.vence && t.vence <= en3)) {
+  for (const t of (d.tareas ?? []).filter(t => ABIERTA.includes(t.estado) && t.vence && t.vence <= en3)) {
     const sup = agentes.find(a => a.id === t.responsable)
     pendientes.push({ nivel: t.vence < hoy ? 'error' : 'aviso', texto: `${t.vence < hoy ? 'Venció' : t.vence === hoy ? 'Vence hoy' : `Vence el ${t.vence}`}: ${t.tarea}${sup ? ` (a cargo de ${sup.nombre.split(' (')[0]})` : ''}`, donde: 'Oficina › Archivo', agente: sup?.id })
   }
@@ -375,7 +385,8 @@ export function armarOficina(d, ahora) {
     grupos.get(k).push(t)
   }
   for (const lista of grupos.values()) {
-    if (!lista.every(t => t.estado === 'hecha') || lista.some(t => t.presentada)) continue
+    // Las cerradas solas (nadie las podía hacer) no frenan la presentación, pero tiene que haber alguna hecha.
+    if (!lista.every(t => t.estado === 'hecha' || t.estado === 'cerrada') || !lista.some(t => t.estado === 'hecha') || lista.some(t => t.presentada)) continue
     const sup = agentes.find(a => a.id === lista[0].supervisor)
     if (!sup) continue
     const acta = (d.actas ?? []).find(a => a.id === lista[0].acta_id)
@@ -429,7 +440,7 @@ export function eventosOficina({ actas = [], tareas = [], solicitudes = [], reun
     if (x.estado === 'aprobada') lista.push({ fecha: x.accion.fecha, tipo: 'agendada', texto: x.accion.tema || x.titulo, id: `pedido-${x.id}` })
     else if (x.estado === 'pendiente') lista.push({ fecha: x.accion.fecha, tipo: 'propuesta', texto: `${x.accion.tema || x.titulo} (espera tu OK)`, id: `pedido-${x.id}` })
   }
-  for (const t of tareas) if (t.vence) lista.push({ fecha: t.vence, tipo: t.estado === 'hecha' ? 'hecha' : 'vence', texto: t.tarea, id: `tarea-${t.id}` })
+  for (const t of tareas) if (t.vence && t.estado !== 'cerrada') lista.push({ fecha: t.vence, tipo: t.estado === 'hecha' ? 'hecha' : 'vence', texto: t.tarea, id: `tarea-${t.id}` })
   const orden = { reunion: 0, agendada: 1, interna: 2, propuesta: 3, vence: 4, hecha: 5 }
   return lista.sort((a, b) => a.fecha.localeCompare(b.fecha) || orden[a.tipo] - orden[b.tipo])
 }

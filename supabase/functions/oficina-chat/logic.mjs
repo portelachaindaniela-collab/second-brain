@@ -676,6 +676,9 @@ Armá el plan que salió de la conversación, sin inventar nada que no se haya d
   tareas en su equipo: para cada tarea poné el área (trabajadores, up, pdg, sistemas o admin), quién de ese equipo la hace
   (responsable: el id exacto de la lista de abajo) y la fecha límite (vence, AAAA-MM-DD). Si Daniela dijo una fecha,
   respetala; si no, poné una razonable antes de que arranque lo planeado. Ninguna fecha antes de hoy.
+  Solo tareas que el responsable pueda hacer con lo que hace: escribir, investigar, armar piezas o preparar material.
+  Nada de configurar, programar, cambiar tablas, Actions, conexiones o cuentas, ni mandar mails o invitaciones: eso va
+  en «sistemas». Nada de tareas para «avisarle» o «mandarle» algo a Daniela: ella lee el acta.
 - sistemas: lo que habría que programar en la app para que funcione solo, como pedidos técnicos claros (qué tiene que
   hacer la app, con qué datos y qué se vería): Sistemas los programa cuando Daniela los aprueba. Lista vacía si no hace falta.
 - calendario: solo si se armó un calendario de redes (UP), los días con su tema: fecha, tema, redes (de linkedin, x,

@@ -2,12 +2,15 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { conRespaldo, llamarModelo, ErrorIA } from "../_shared/ia.mjs";
 import { HEADER_SECRETO } from "../_shared/trabajador.mjs";
-import { armarMensajes as mensajesAgentePdg } from "../pdg-agente/logic.mjs";
+import { armarMensajes as mensajesAgentePdg, DE_MARKETING } from "../pdg-agente/logic.mjs";
 import {
   MARIA, plantel, validarObjetivo, proveedoresMaria, proveedoresAgentes, conBusqueda, mensajesPlan, leerPlan, planEnTexto,
   siguienteTarea, faltanTareas, pedidoTarea, mensajesInvestigar, mensajesRevision, leerRevision, aplicarResultado, etapaTerminada,
-  mensajesCierre, resumenDe, recortar,
+  mensajesCierre, resumenDe, recortar, semanaBA, rutinasPendientes, pedidoRutina, MARCA_RUTINA, resumenSemana, ASUNTO_RESUMEN,
+  tareaHacible, pedidoDeTarea, PLAN_TAREAS, OBJETIVO_TAREAS,
 } from "./logic.mjs";
+import { REGLA_PIEZAS } from "../oficina-chat/logic.mjs";
+import { leerNumeros, conPiezas } from "../_shared/salida.ts";
 
 // María directora. Con sesión: { objetivo } crea una misión; { mision_id, indicacion } le suma una indicación de
 // Daniela; { mision_id, accion: 'pausar' | 'seguir' | 'avanzar' }. Con el secreto (cron cada 3 minutos): avanza un paso
@@ -17,6 +20,7 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const env = Deno.env.toObject();
 const TZ = "America/Argentina/Buenos_Aires";
+const hoyISO = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const hoy = () => new Intl.DateTimeFormat("es-AR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
 const ACTIVAS = ["planificando", "trabajando", "cerrando"];
@@ -66,15 +70,15 @@ async function trabajar(m: any) {
   if (!tarea) return faltanTareas(plan) ? { estado: "error", error: "Quedaron tareas que esperan a otras que no se pueden hacer." } : { estado: "cerrando" };
   const nombre = plan.nombres?.[tarea.agente] ?? tarea.agente;
   let resultado: string, trabajo_id: string | null = null;
-  if (tarea.agente === MARIA) {
+  const clave = tarea.agente === MARIA ? null : tarea.agente.split(":")[1];
+  const [agente, manual] = clave ? await Promise.all([
+    admin.from("pdg_agentes").select("nombre,rol,instrucciones").eq("owner_id", m.owner_id).eq("clave", clave).maybeSingle().then((r: any) => r.data),
+    manualDe(m.owner_id),
+  ]) : [null, ""];
+  // Si el agente ya no está en el equipo (se retiró), la tarea la hace María en vez de trabar la misión.
+  if (!agente) {
     ({ texto: resultado } = await pensar(conBusqueda(proveedoresMaria(env)), mensajesInvestigar({ plan, tarea, objetivo: m.objetivo, indicaciones: m.indicaciones, hoy: hoy() }), 4000, 140000));
   } else {
-    const clave = tarea.agente.split(":")[1];
-    const [{ data: agente }, manual] = await Promise.all([
-      admin.from("pdg_agentes").select("nombre,rol,instrucciones").eq("owner_id", m.owner_id).eq("clave", clave).maybeSingle(),
-      manualDe(m.owner_id),
-    ]);
-    if (!agente) throw new Error(`No encontré a ${nombre}.`);
     const pedido = pedidoTarea(plan, tarea, m.objetivo, m.indicaciones);
     const { texto, ia } = await pensar(proveedoresAgentes(env), mensajesAgentePdg({ manual, agente, cuenta: null, pedido, hoy: hoy() }), 4000, 100000);
     resultado = texto;
@@ -101,6 +105,104 @@ async function cerrar(m: any) {
   const resumen = resumenDe(documento);
   await correo(m, `Misión: ${m.plan.titulo} — terminada`, `${resumen ? `${resumen}\n\n` : ""}Terminamos. Abajo va el documento completo${doc ? " (también quedó en tus Docs)" : ""}. Las ideas para redes las podés mandar al calendario de UP desde este correo.\n\n---\n\n${documento}`);
   return { estado: "terminada", documento, doc_id: doc?.id ?? null };
+}
+
+// ---------- Rutina semanal ----------
+const TRABAJANDO = "(Trabajando en esto…)";
+// Una rutina por vuelta para cada dueña: la primera que toca y se puede hacer. Antes de llamar a la IA deja el trabajo
+// anotado (candado: la vuelta siguiente no la repite); si algo falla, lo borra para que se reintente.
+async function rutina(owner: string) {
+  const ahora = new Date();
+  const sem = semanaBA(ahora);
+  // Los candados que quedaron colgados (la función se cortó) se sacan para reintentar.
+  await admin.from("pdg_trabajos").delete().eq("owner_id", owner).eq("texto", TRABAJANDO).lt("created_at", new Date(ahora.getTime() - 10 * 60000).toISOString());
+  const [{ data: equipo }, { data: hechas }] = await Promise.all([
+    admin.from("pdg_agentes").select("clave,nombre,rol,instrucciones").eq("owner_id", owner),
+    admin.from("pdg_trabajos").select("agente").eq("owner_id", owner).like("pedido", `${MARCA_RUTINA}:%`).gte("created_at", sem.desde),
+  ]);
+  const pendientes = rutinasPendientes({ equipo: (equipo || []).map((a: any) => a.clave), hechas: (hechas || []).map((t: any) => t.agente), ahora });
+  for (const r of pendientes as any[]) {
+    let cuenta: any = null;
+    if (r.cuenta) {
+      // La cuenta en esas etapas con la próxima acción más cerca, que este agente no haya tocado en 3 semanas.
+      const { data: recientes } = await admin.from("pdg_trabajos").select("cuenta_id").eq("owner_id", owner).eq("agente", r.clave).not("cuenta_id", "is", null).gte("created_at", new Date(ahora.getTime() - 21 * 86400000).toISOString());
+      const evitar = new Set((recientes || []).map((x: any) => x.cuenta_id));
+      const { data: cuentas } = await admin.from("pdg_cuentas").select("*").eq("owner_id", owner).in("etapa", r.cuenta).order("proxima_fecha", { ascending: true, nullsFirst: false }).order("updated_at").limit(30);
+      cuenta = (cuentas || []).find((c: any) => !evitar.has(c.id)) ?? null;
+      if (!cuenta && !r.sinCuentaIgual) continue;
+    }
+    const agente = (equipo || []).find((a: any) => a.clave === r.clave);
+    const { data: candado, error: eC } = await admin.from("pdg_trabajos").insert({ owner_id: owner, cuenta_id: cuenta?.id ?? null, agente: r.clave, pedido: pedidoRutina(r), texto: TRABAJANDO, modelo: "rutina" }).select("id").single();
+    if (eC) throw new Error(eC.message);
+    try {
+      const [manual, numeros] = await Promise.all([manualDe(owner), r.numeros ? leerNumeros(admin, owner).catch(() => "") : Promise.resolve("")]);
+      const { texto, ia } = await pensar(proveedoresAgentes(env), mensajesAgentePdg({ manual, agente, cuenta, pedido: r.pedido, hoy: hoy(), reglas: r.piezas ? REGLA_PIEZAS : "", numeros }), 4000, 100000);
+      const final = r.piezas ? await conPiezas(admin, texto, `pdg:${r.clave}`, hoyISO(), owner) : texto;
+      const { error } = await admin.from("pdg_trabajos").update({ texto: final, modelo: ia }).eq("id", candado.id);
+      if (error) throw new Error(error.message);
+    } catch (e) {
+      await admin.from("pdg_trabajos").delete().eq("id", candado.id);
+      throw e;
+    }
+    return { rutina: r.clave, cuenta: cuenta?.nombre ?? null };
+  }
+  const hecha = await hacerTarea(owner, equipo || []);
+  if (hecha) return hecha;
+  // Los viernes desde las 17, un solo correo de María con lo que el equipo dejó en borrador en la semana.
+  if (sem.dia === 5 && sem.hora >= 17) {
+    const { data: ya } = await admin.from("sb_correo").select("id").eq("owner_id", owner).eq("de", MARIA).eq("asunto", ASUNTO_RESUMEN).gte("creado", sem.desde).limit(1);
+    if (ya?.length) return null;
+    const { data: trabajos } = await admin.from("pdg_trabajos").select("agente,pedido,texto").eq("owner_id", owner).eq("estado", "borrador").neq("texto", TRABAJANDO).gte("created_at", sem.desde).order("created_at").limit(60);
+    const r = resumenSemana(trabajos || [], Object.fromEntries((equipo || []).map((a: any) => [a.clave, a.nombre])));
+    if (!r) return null;
+    const { error } = await admin.from("sb_correo").insert({ owner_id: owner, de: MARIA, para: "daniela", asunto: r.asunto, cuerpo: recortar(r.cuerpo, 60000) });
+    if (error) throw new Error(error.message);
+    return { resumen: true };
+  }
+  return null;
+}
+// Una tarea de las reuniones que un agente puede hacer solo: la hace, queda en PDG (o le llega a Daniela por correo si
+// es de María) y la tarea pasa a hecha con una nota de dónde está. Mientras trabaja queda «en curso» (candado).
+async function hacerTarea(owner: string, equipo: any[]) {
+  const ahora = Date.now();
+  await admin.from("oficina_tareas").update({ estado: "pendiente", nota: null }).eq("owner_id", owner).eq("estado", "en_curso").eq("nota", TRABAJANDO).lt("actualizada", new Date(ahora - 10 * 60000).toISOString());
+  const { data: tareas } = await admin.from("oficina_tareas").select("id,tarea,responsable,vence,estado").eq("owner_id", owner).eq("estado", "pendiente")
+    .order("vence", { ascending: true, nullsFirst: false }).order("creada").limit(200);
+  const claves = equipo.map((a: any) => a.clave);
+  const t: any = (tareas || []).find((x: any) => tareaHacible(x, claves));
+  if (!t) return null;
+  const quien: any = tareaHacible(t, claves);
+  const { data: tomada } = await admin.from("oficina_tareas").update({ estado: "en_curso", nota: TRABAJANDO, actualizada: new Date().toISOString() }).eq("id", t.id).eq("estado", "pendiente").select("id").maybeSingle();
+  if (!tomada) return null;
+  try {
+    let nota: string;
+    if (quien.tipo === "maria") {
+      const { texto } = await pensar(conBusqueda(proveedoresMaria(env)), mensajesInvestigar({ plan: PLAN_TAREAS, tarea: { encargo: t.tarea, usa: [] }, objetivo: OBJETIVO_TAREAS, hoy: hoy() }), 4000, 140000);
+      const { error } = await admin.from("sb_correo").insert({ owner_id: owner, de: MARIA, para: "daniela", asunto: recortar(`Tarea hecha: ${t.tarea}`, 200), cuerpo: recortar(texto, 60000) });
+      if (error) throw new Error(error.message);
+      nota = "La hizo María: te la mandó por correo.";
+    } else {
+      const agente = equipo.find((a: any) => a.clave === quien.clave);
+      const deMarketing = DE_MARKETING.includes(quien.clave);
+      const [manual, numeros] = await Promise.all([manualDe(owner), deMarketing ? leerNumeros(admin, owner).catch(() => "") : Promise.resolve("")]);
+      const { texto, ia } = await pensar(proveedoresAgentes(env), mensajesAgentePdg({ manual, agente, cuenta: null, pedido: pedidoDeTarea(t), hoy: hoy(), reglas: deMarketing ? REGLA_PIEZAS : "", numeros }), 4000, 100000);
+      const final = deMarketing ? await conPiezas(admin, texto, `pdg:${quien.clave}`, hoyISO(), owner) : texto;
+      const { error } = await admin.from("pdg_trabajos").insert({ owner_id: owner, cuenta_id: null, agente: quien.clave, pedido: recortar(pedidoDeTarea(t), 4000), texto: final, modelo: ia });
+      if (error) throw new Error(error.message);
+      nota = `La hizo ${agente.nombre}: está en PDG › Trabajos${/Quedó en el calendario de UP/.test(final) ? " y dejó piezas para aprobar en UP" : ""}.`;
+    }
+    await admin.from("oficina_tareas").update({ estado: "hecha", nota, actualizada: new Date().toISOString() }).eq("id", t.id);
+    return { tarea: t.id, quien: quien.clave ?? "maria" };
+  } catch (e) {
+    await admin.from("oficina_tareas").update({ estado: "pendiente", nota: null }).eq("id", t.id);
+    throw e;
+  }
+}
+
+async function rutinas() {
+  const { data } = await admin.from("pdg_agentes").select("owner_id").limit(1000);
+  const duenas = [...new Set((data || []).map((x: any) => x.owner_id))] as string[];
+  return Promise.all(duenas.map(o => rutina(o).catch(e => { console.error("maria-directora: la rutina falló", (e as Error).message); return { error: (e as Error).message }; })));
 }
 
 // Un paso de una misión, con candado para que dos vueltas no la tomen a la vez.
@@ -144,8 +246,9 @@ Deno.serve(async (req: Request) => {
     const { data: valido } = await admin.rpc("trabajador_secreto_valido", { p_secreto: secreto });
     if (valido !== true) return json({ error: "Secreto inválido." }, 401);
     const { data: activas } = await admin.from("maria_misiones").select("id").in("estado", ACTIVAS).order("actualizada").limit(2);
-    const hechos = await Promise.all((activas || []).map((a: any) => avanzar(a.id)));
-    return json({ hechos });
+    // Además, la rutina semanal del equipo (una por vuelta), sin hacer esperar la respuesta.
+    const [hechos, rutina] = await Promise.all([Promise.all((activas || []).map((a: any) => avanzar(a.id))), body?.esperar ? rutinas() : (enSegundoPlano(rutinas()), null)]);
+    return json({ hechos, rutina });
   }
 
   const jwt = req.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? "";

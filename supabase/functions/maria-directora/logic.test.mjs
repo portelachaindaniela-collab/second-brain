@@ -68,3 +68,45 @@ test('validarObjetivo y proveedores de María', () => {
   assert.equal(conBusqueda(p)[0].modelo, 'anthropic/claude-sonnet-5.5:online')
   assert.equal(conBusqueda(p)[1].modelo, 'openai/gpt-oss-120b')
 })
+
+test('rutina semanal: toca lo de hoy desde las 9 y lo atrasado de la semana, sin repetir ni retirados', async () => {
+  const { rutinasPendientes, semanaBA, pedidoRutina, RUTINAS } = await import('./logic.mjs')
+  // martes 9/12/2026 10:00 en Buenos Aires
+  const martes10 = new Date('2026-12-08T13:00:00Z')
+  assert.deepEqual(semanaBA(martes10), { dia: 2, hora: 10, lunes: '2026-12-07', desde: '2026-12-07T03:00:00.000Z' })
+  const equipo = ['marketing-plan', 'copywriting', 'video', 'prospector']
+  assert.deepEqual(rutinasPendientes({ equipo, hechas: ['prospector'], ahora: martes10 }).map(r => r.clave), ['marketing-plan', 'copywriting'])
+  // martes 8:00: lo del lunes sí, lo del martes todavía no
+  assert.deepEqual(rutinasPendientes({ equipo, ahora: new Date('2026-12-08T11:00:00Z') }).map(r => r.clave), ['marketing-plan', 'prospector'])
+  // sábado: nada
+  assert.deepEqual(rutinasPendientes({ equipo, ahora: new Date('2026-12-12T15:00:00Z') }), [])
+  assert.ok(!rutinasPendientes({ equipo: ['seo-audit'], ahora: martes10 }).length)
+  assert.match(pedidoRutina(RUTINAS[0]), /^Rutina semanal: /)
+})
+
+test('resumen de la semana: uno por agente, con lo principal y cuántos dejaron piezas', async () => {
+  const { resumenSemana } = await import('./logic.mjs')
+  assert.equal(resumenSemana([]), null)
+  const r = resumenSemana([
+    { agente: 'copywriting', pedido: 'Rutina semanal: Escribí los posts', texto: '## Posts\nTres posts sobre datos del fútbol femenino para LinkedIn y X.\n\n📅 Quedó en el calendario de UP para que lo apruebes: LinkedIn el 10/12.' },
+    { agente: 'video', pedido: 'Armá un reel', texto: 'Un reel de 5 escenas sobre la Primera A femenina y sus números.' },
+  ], { copywriting: 'Redacción publicitaria' })
+  assert.match(r.cuerpo, /2 trabajos en PDG \(1 con piezas/)
+  assert.match(r.cuerpo, /### Redacción publicitaria \(1\)\n- Escribí los posts/)
+  assert.match(r.cuerpo, /### video \(1\)/)
+})
+
+test('tareas de las reuniones: las hace el agente que escribe; lo técnico, mandar o configurar no', async () => {
+  const { tareaHacible, pedidoDeTarea } = await import('./logic.mjs')
+  const equipo = ['copywriting', 'video', 'femina']
+  const t = (responsable, tarea, estado = 'pendiente') => ({ responsable, tarea, estado })
+  assert.deepEqual(tareaHacible(t('pdg:copywriting', 'Escribir 3 posts sobre la final'), equipo), { tipo: 'pdg', clave: 'copywriting' })
+  assert.deepEqual(tareaHacible(t('trabajadores:maria', 'Investigar ligas femeninas de Europa'), equipo), { tipo: 'maria' })
+  assert.equal(tareaHacible(t('pdg:copywriting', 'Escribir posts', 'hecha'), equipo), null)
+  assert.equal(tareaHacible(t('pdg:femina', 'Cargar prospectos'), equipo), null)
+  assert.equal(tareaHacible(t('pdg:product-marketing', 'Escribir mensaje'), equipo), null, 'no está en el equipo')
+  assert.equal(tareaHacible(t('up:disenador', 'Diseñar placas'), equipo), null)
+  for (const tecnica of ['Reactivar la GitHub Action del Diseñador', 'Actualizar configuración de Google Sync', 'Enviar invitación para la reunión', 'Crear cuenta Femina en el sistema', 'Integrar 15 feeds RSS'])
+    assert.equal(tareaHacible(t('trabajadores:maria', tecnica), equipo), null, tecnica)
+  assert.match(pedidoDeTarea({ tarea: 'Escribir posts', vence: '2026-12-10' }), /^Tarea de la reunión: Escribir posts \(vence 2026-12-10\)/)
+})

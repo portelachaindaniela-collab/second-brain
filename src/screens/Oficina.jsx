@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { aplicarCorrida, haceCuanto, horaAR } from '../trabajadores.mjs'
-import { comunicados, TIPOS_COMUNICADO, armarOficina, contarEstados, hoyAR, tocanPropuestas, eventosOficina, mesOficina, mesVecino, hojasDePedidos, primerEncuentro, puedenPararte, TEXTO_MOMENTO, pospuestos, POSPONER_ENCUENTRO_MS, vieneATuOficina, lePedisQueVenga, sumarVisita, escenaDeVisitas, quienGolpea, PRIMER_GOLPE_MS, internaQueToca, resumenReunion, recomendacion, riesgoDe, EQUIPOS, ESTADOS } from '../oficina.mjs'
+import { comunicados, TIPOS_COMUNICADO, armarOficina, contarEstados, hoyAR, tocanPropuestas, eventosOficina, mesOficina, mesVecino, hojasDePedidos, primerEncuentro, puedenPararte, TEXTO_MOMENTO, pospuestos, POSPONER_ENCUENTRO_MS, vieneATuOficina, lePedisQueVenga, sumarVisita, escenaDeVisitas, quienGolpea, PRIMER_GOLPE_MS, internaQueToca, resumenReunion, recomendacion, riesgoDe, EQUIPOS, ESTADOS, ABIERTA } from '../oficina.mjs'
 import { CabeceraPantalla, Bloques, Bloque } from '../estructura.jsx'
 import { limpiarMarcas } from '../../supabase/functions/_shared/oficina.mjs'
 import { ConvocarReunion, AvisoLlegada, VistaSala, VistaTurnos } from './OficinaReunion.jsx'
@@ -42,7 +42,7 @@ async function cargarOficina() {
     if (error) { errores.push(`${nombre}: ${error.message}`); return vacio }
     return data ?? vacio
   }
-  const [trabajadores, salud, upCorridas, chequeo, piezas, pdgAgentes, pdgTrabajos, pdgCuentas, admin, solicitudes, actas, tareas, conexiones, operador, feminaCorridas, feminaHallazgos, reuniones, momentos, general] = await Promise.all([
+  const [trabajadores, salud, upCorridas, chequeo, piezas, pdgAgentes, pdgTrabajos, pdgCuentas, admin, solicitudes, actas, tareas, conexiones, operador, feminaCorridas, feminaHallazgos, reuniones, momentos, general, github] = await Promise.all([
     leer('trabajadores', supabase.from('trabajadores').select('*').order('id'), []),
     leer('salud del sistema', supabase.rpc('salud_sistema'), null),
     leer('corridas de UP', supabase.from('up_corridas').select('estado,error,pasos,iniciado_at').order('iniciado_at', { ascending: false }).limit(15), []),
@@ -54,7 +54,7 @@ async function cargarOficina() {
     leer('Administración', supabase.rpc('oficina_administracion'), []),
     leer('Sistemas', supabase.from('oficina_solicitudes').select('id,agente,titulo,detalle,estado,nota,creada,decidida,accion,origen').order('creada', { ascending: false }).limit(40), []),
     leer('actas', supabase.from('oficina_actas').select('id,modo,inicio,fin,asistentes,mensajes,resumen,titulo,plan').order('fin', { ascending: false }).limit(15), []),
-    leer('tareas', supabase.from('oficina_tareas').select('id,acta_id,tarea,area,responsable,supervisor,vence,estado,presentada,actualizada').order('vence', { ascending: true, nullsFirst: false }).limit(150), []),
+    leer('tareas', supabase.from('oficina_tareas').select('id,acta_id,tarea,area,responsable,supervisor,vence,estado,presentada,actualizada,nota').order('vence', { ascending: true, nullsFirst: false }).limit(150), []),
     leer('conexiones', supabase.rpc('oficina_conexiones'), []),
     leer('tareas programadas', supabase.rpc('oficina_operador'), []),
     leer('vueltas de Femina', supabase.from('pdg_femina_corridas').select('estado,iniciada_at,resumen,error').order('iniciada_at', { ascending: false }).limit(8), []),
@@ -62,6 +62,7 @@ async function cargarOficina() {
     leer('reuniones internas', supabase.from('oficina_reuniones').select('id,convoca,asistentes,tema,detalle,fecha,estado,acta_id').order('fecha', { ascending: false }).limit(60), []),
     leer('chats entre compañeros', supabase.from('oficina_momentos').select('id,agentes,tipo,lugar,resumen,fecha,hora,charla').eq('tipo', 'chat').gte('fecha', new Date(ahora - 7 * DIA_MS).toISOString().slice(0, 10)).order('fecha', { ascending: false }).limit(60), []),
     leer('chat de la oficina', supabase.from('oficina_chat_general').select('id,autor,texto,tipo,creado').order('creado', { ascending: false }).order('id', { ascending: false }).limit(200), []),
+    leer('Actions de GitHub', supabase.from('oficina_github').select('workflow,nombre,conclusion,url,at,breve,explicacion,solicitud_id'), []),
   ])
   const corridasPor = {}
   await Promise.all(trabajadores.map(async t => {
@@ -70,7 +71,7 @@ async function cargarOficina() {
   return {
     trabajadores, corridasPor, salud, upCorridas, chequeo, hoy, errores,
     piezas: piezas.map(p => ({ fecha: p.fecha, estado: p.estado, tiene_texto: Boolean(p.texto) })),
-    pdgAgentes, pdgTrabajos: pdgTrabajos.map(t => ({ ...t, cuenta: t.pdg_cuentas })), pdgCuentas, admin, solicitudes, actas, conexiones, operador, tareas,
+    pdgAgentes, pdgTrabajos: pdgTrabajos.map(t => ({ ...t, cuenta: t.pdg_cuentas })), pdgCuentas, admin, solicitudes, actas, conexiones, operador, tareas, github,
     femina: { corridas: feminaCorridas, hallazgos: feminaHallazgos }, reuniones, momentos, general: [...general].reverse(),
   }
 }
@@ -905,21 +906,21 @@ function CalendarioOficina({ eventos, ahora }) {
 // ---------- Actas ----------
 // El Archivo: las actas de las reuniones (el plan que escribió María) y las tareas que salieron, a cargo del supervisor
 // de cada área, con su fecha límite. Las tareas se marcan a mano: empezada o hecha.
-const ESTADO_TAREA = { pendiente: 'Pendiente', en_curso: 'En curso', hecha: 'Hecha' }
+const ESTADO_TAREA = { pendiente: 'Pendiente', en_curso: 'En curso', hecha: 'Hecha', cerrada: 'Cerrada sola' }
 function fechaCorta(f) { return f ? new Date(`${f}T12:00:00Z`).toLocaleDateString('es-AR', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha' }
 function Archivo({ actas, tareas, agentes, escribiendo, cambiarTarea, ahora }) {
   const [abierta, setAbierta] = useState(null)
   const [error, setError] = useState('')
   const quien = id => nombreCorto(agentes.find(a => a.id === id)?.nombre ?? id)
   const hoy = hoyAR(ahora)
-  const abiertas = tareas.filter(t => t.estado !== 'hecha')
+  const abiertas = tareas.filter(t => ABIERTA.includes(t.estado))
   const cambiar = async (t, estado) => { setError(''); try { await cambiarTarea(t.id, estado) } catch (e) { setError(`No se pudo guardar: ${e.message}`) } }
-  const filaTarea = t => <li key={t.id} className={`estado-${t.estado}${t.estado !== 'hecha' && t.vence && t.vence < hoy ? ' vencida' : ''}`}>
+  const filaTarea = t => <li key={t.id} className={`estado-${t.estado}${ABIERTA.includes(t.estado) && t.vence && t.vence < hoy ? ' vencida' : ''}`}>
     <span>{t.tarea}</span>
-    <span className="tenue">La hace {quien(t.responsable)}{t.supervisor && t.supervisor !== t.responsable ? ` · supervisa ${quien(t.supervisor)}` : ''} · {EQUIPOS[t.area]?.nombre ?? t.area} · vence {fechaCorta(t.vence)} · {ESTADO_TAREA[t.estado]}</span>
+    <span className="tenue">La hace {quien(t.responsable)}{t.supervisor && t.supervisor !== t.responsable ? ` · supervisa ${quien(t.supervisor)}` : ''} · {EQUIPOS[t.area]?.nombre ?? t.area} · vence {fechaCorta(t.vence)} · {ESTADO_TAREA[t.estado] ?? t.estado}{t.nota ? ` · ${t.nota}` : ''}</span>
     <span className="oficina-tarea-botones">
       {t.estado === 'pendiente' && <button type="button" className="btn btn-sm" onClick={() => cambiar(t, 'en_curso')}>Empezada</button>}
-      {t.estado !== 'hecha' && <button type="button" className="btn btn-sm" onClick={() => cambiar(t, 'hecha')}>Hecha</button>}
+      {ABIERTA.includes(t.estado) && <button type="button" className="btn btn-sm" onClick={() => cambiar(t, 'hecha')}>Hecha</button>}
     </span>
   </li>
   return <>

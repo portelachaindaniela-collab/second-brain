@@ -22,7 +22,7 @@ export const conBusqueda = provs => provs.map(p => p.nombre === 'openrouter' ? {
 // Los agentes trabajan con la IA de siempre (Groq, con respaldo en OpenRouter).
 export const proveedoresAgentes = env => armarProveedores(env, 'maria-directora', { groq: 'openai/gpt-oss-120b' })
 
-// El equipo que María puede usar: los de PDG que no necesitan una cuenta (Objeciones, Marketing y los 29 de
+// El equipo que María puede usar: los de PDG que no necesitan una cuenta (Objeciones, Marketing y los de
 // marketing) y ella misma para investigar en internet.
 export function plantel(agentesPdg = []) {
   const pdg = agentesPdg.filter(a => !NO_EN_MISIONES.includes(a.clave)).map(a => ({ id: `pdg:${a.clave}`, clave: a.clave, nombre: a.nombre, rol: recortar(a.rol, 220) }))
@@ -214,3 +214,79 @@ export function progreso(m) {
   const pct = m?.estado === 'terminada' ? 100 : m?.estado === 'planificando' ? 2 : Math.round(5 + (hechas / Math.max(1, tareas.length)) * (m?.estado === 'cerrando' ? 90 : 85))
   return { total: tareas.length, hechas, etapas, actual, pct }
 }
+
+// ---------- Rutina semanal ----------
+// Lo que cada agente hace solo cada semana, sin que Daniela se lo pida. dia: 1 = lunes … 5 = viernes (Buenos Aires),
+// desde las 9. numeros: lee lo que Daniela tiene medido. piezas: lo que es para redes queda como pieza en UP.
+// cuenta: trabaja sobre la cuenta de PDG en esas etapas que hace más tiempo que no toca (si no hay ninguna, no corre;
+// Objeciones, si no hay, trabaja en general).
+export const MARCA_RUTINA = 'Rutina semanal'
+export const HORA_RUTINA = 9
+export const RUTINAS = [
+  { clave: 'marketing-plan', dia: 1, numeros: true, pedido: 'Mirá los números y armá el plan de esta semana: qué funcionó, qué no y 3 acciones concretas, cada una con quién del equipo la hace (Redacción publicitaria, Video con IA, Marketing de producto, Investigación de clientes).' },
+  { clave: 'customer-research', dia: 1, pedido: 'Investigá qué les está pasando esta semana a los clientes de PDG (clubes, ligas, agencias, medios y marcas del fútbol femenino): problemas, preguntas que se repiten y las frases que usan. Cerrá con 3 ideas de contenido que respondan a eso.' },
+  { clave: 'prospector', dia: 1, cuenta: ['prospecto'], pedido: 'Investigá esta cuenta: si vale la pena, quién decide y cómo conviene entrarle.' },
+  { clave: 'product-marketing', dia: 2, numeros: true, piezas: true, pedido: 'Elegí una función del Manual y armá su mensaje de la semana: para quién es, qué problema resuelve, la prueba y la frase de una línea. Dejá además un post de LinkedIn listo, como PIEZA.' },
+  { clave: 'copywriting', dia: 2, numeros: true, piezas: true, pedido: 'Escribí los posts de la semana para las redes de Daniela: 2 de LinkedIn y 1 hilo de X sobre fútbol femenino y datos. Dejá cada uno como PIEZA, en días distintos de esta semana.' },
+  { clave: 'video', dia: 3, piezas: true, pedido: 'Armá el reel de la semana: de 4 a 6 escenas cortas y su caption, sobre un dato o una idea fuerte de fútbol femenino. Dejalo como PIEZA reel.' },
+  { clave: 'demo', dia: 3, cuenta: ['contactada', 'demo'], pedido: 'Prepará la demo para esta cuenta: qué mostrar, en qué orden y qué preguntarle.' },
+  { clave: 'marketing', dia: 4, numeros: true, piezas: true, pedido: 'Armá el carrusel de la semana para Instagram (de 5 a 8 placas) sobre lo que más interesa según los números. Dejalo como PIEZA carrusel.' },
+  { clave: 'propuesta', dia: 4, cuenta: ['demo', 'propuesta', 'negociacion'], pedido: 'Armá o actualizá la propuesta para esta cuenta con lo que sabemos.' },
+  { clave: 'objeciones', dia: 5, cuenta: ['propuesta', 'negociacion'], sinCuentaIgual: true, pedido: 'Prepará las respuestas a las objeciones más probables de esta semana (de esta cuenta si hay una; si no, las que más aparecen en el fútbol femenino).' },
+]
+
+// Día de la semana (1 = lunes … 7 = domingo), hora y fecha del lunes de esta semana, en Buenos Aires (UTC−3, sin horario de verano).
+export function semanaBA(ahora = new Date()) {
+  const ba = new Date(ahora.getTime() - 3 * 3600_000)
+  const dia = ba.getUTCDay() || 7
+  const lunes = new Date(ba.getTime() - (dia - 1) * 86400_000).toISOString().slice(0, 10)
+  return { dia, hora: ba.getUTCHours(), lunes, desde: `${lunes}T03:00:00.000Z` }
+}
+
+// Las rutinas que ya tocaban esta semana y todavía no se hicieron, de los que siguen en el equipo.
+// equipo: claves de pdg_agentes; hechas: claves con un trabajo de rutina desde el lunes.
+export function rutinasPendientes({ equipo = [], hechas = [], ahora = new Date(), rutinas = RUTINAS } = {}) {
+  const { dia, hora } = semanaBA(ahora)
+  if (dia > 5) return [] // el fin de semana no trabajan
+  return rutinas.filter(r => equipo.includes(r.clave) && !hechas.includes(r.clave) && (r.dia < dia || (r.dia === dia && hora >= HORA_RUTINA)))
+}
+export const pedidoRutina = r => `${MARCA_RUTINA}: ${r.pedido}`
+
+// Los viernes, María le manda a Daniela un solo correo con lo que el equipo dejó en borrador esa semana.
+export const ASUNTO_RESUMEN = 'Lo que hizo el equipo esta semana'
+export function resumenSemana(trabajos = [], nombres = {}) {
+  if (!trabajos.length) return null
+  const porAgente = new Map()
+  for (const t of trabajos) {
+    if (!porAgente.has(t.agente)) porAgente.set(t.agente, [])
+    porAgente.get(t.agente).push(t)
+  }
+  const bloques = [...porAgente].map(([agente, lista]) => `### ${nombres[agente] ?? agente} (${lista.length})\n` +
+    lista.map(t => `- ${recortar(String(t.pedido ?? 'Sin pedido').replace(/^Rutina semanal:\s*/, ''), 120)}\n  ${recortar(primeraIdea(t.texto), 260)}`).join('\n'))
+  const piezas = trabajos.filter(t => /Quedó en el calendario de UP/.test(t.texto ?? '')).length
+  return {
+    asunto: ASUNTO_RESUMEN,
+    cuerpo: `Esta semana el equipo dejó ${trabajos.length} ${trabajos.length === 1 ? 'trabajo' : 'trabajos'} en PDG${piezas ? ` (${piezas} con piezas para aprobar en el calendario de UP)` : ''}. Va lo principal de cada uno; lo completo está en PDG › Trabajos.\n\n${bloques.join('\n\n')}`,
+  }
+}
+// La primera línea con contenido (sin títulos de Markdown).
+function primeraIdea(texto) {
+  return String(texto ?? '').split('\n').map(l => l.replace(/^[#>*\-\s]+/, '').trim()).find(l => l.length > 20) ?? ''
+}
+
+// ---------- Tareas de las reuniones ----------
+// Las que un agente puede hacer solo: las de María (investiga y escribe) y las de los de PDG que escriben (no Femina ni
+// los que trabajan sobre una cuenta), siempre que no pidan tocar el sistema, mandar algo o configurar: esas no las
+// puede hacer nadie de la oficina y se cierran solas cuando vencen (o van como pedido a Sistemas).
+const TECNICA = /(configur|program|c[oó]digo|tabla|columna|endpoint|github|\baction|script|base de datos|integr|\bapi\b|\bfeeds?\b|rss|conexi[oó]n|token|cuenta en el sistema|crear (la )?cuenta|instal|reactiv|deploy|despleg|\bmail|correo|invitaci|envi[aá]r|mand[aá]r|notificaci|agend|calendario interno|reuni[oó]n)/i
+export const HACEN_TAREAS = ['objeciones', 'marketing', 'customer-research', 'product-marketing', 'marketing-plan', 'copywriting', 'video']
+export function tareaHacible(t, equipo = []) {
+  if (!['pendiente', 'en_curso'].includes(t?.estado) || TECNICA.test(String(t?.tarea ?? ''))) return null
+  if (t.responsable === MARIA) return { tipo: 'maria' }
+  const [area, clave] = String(t.responsable ?? '').split(':')
+  return area === 'pdg' && HACEN_TAREAS.includes(clave) && equipo.includes(clave) ? { tipo: 'pdg', clave } : null
+}
+export const pedidoDeTarea = t => `Tarea de la reunión: ${t.tarea}${t.vence ? ` (vence ${t.vence})` : ''}. Hacela completa ahora, lista para usar.`
+// Para que María la investigue con su mismo prompt de las misiones.
+export const PLAN_TAREAS = { titulo: 'Tareas de las reuniones', tareas: [] }
+export const OBJETIVO_TAREAS = 'Cumplir lo que quedó acordado en las reuniones de la oficina.'

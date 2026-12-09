@@ -11,9 +11,6 @@ export const AREAS = [
   { id: 'social', nombre: 'Social y comunidad' },
 ]
 
-// Formato de ideas que se pueden mandar al calendario de UP con "→ UP".
-const IDEAS = 'Ideas: lista numerada, una por línea, con el formato `1. [segmento] Idea de la publicación en una frase`'
-
 // [clave, área, nombre, botón, qué hace, ejemplo de pedido, pasos, secciones de salida, manda ideas a UP]
 const LISTA = [
   // 1. Inteligencia de mercado
