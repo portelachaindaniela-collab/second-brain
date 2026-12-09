@@ -15,6 +15,7 @@ const MARGEN_FRENTE = 1.6 // adelante de la isla queda lugar para el cartel del 
 const MARGEN_FONDO = 1.1
 const SEPARACION = 0.8
 const ANCHO_MAX = 24
+const ANCHO_MAX_DESCANSO = 28 // el descanso puede estirar un poco la fila para no quedar solo en una fila más adelante
 export const DESCANSO = { ancho: 5.2, fondo: 5.2 }
 
 const columnas = n => Math.max(1, Math.ceil(n / 2))
@@ -45,7 +46,8 @@ export function planoOficina(agentes) {
   // aprovecha el hueco que quede); si no entra en ninguna, empieza otra fila más adelante.
   const filas = []
   for (const c of cajas) {
-    let fila = filas.find(f => f.zonas.length === 0 || f.ancho + SEPARACION + c.ancho <= ANCHO_MAX)
+    const tope = c.equipo === 'descanso' ? ANCHO_MAX_DESCANSO : ANCHO_MAX
+    let fila = filas.find(f => f.zonas.length === 0 || f.ancho + SEPARACION + c.ancho <= tope)
     if (!fila) { fila = { zonas: [], ancho: 0, alto: 0 }; filas.push(fila) }
     fila.zonas.push({ ...c, x: fila.zonas.length ? fila.ancho + SEPARACION : 0 })
     fila.ancho = fila.zonas.at(-1).x + c.ancho
