@@ -619,3 +619,29 @@ video.up-pub-foto { width: 100%; aspect-ratio: 9 / 16; background: #000; }
 .up-sim-imgs span { position: relative; aspect-ratio: 4 / 3; background: var(--up-sim-imagen) center / cover no-repeat; }
 .up-sim-imgs.n1 span { aspect-ratio: 16 / 10; }
 .up-sim-imgs b { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .45); color: var(--blanco); font: 700 var(--letra-20)/1 var(--up-sans); }
+
+/* Clientes: negocios de Google Maps para ofrecerles marketing */
+.up-cli-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--esp-12); align-items: end; margin-bottom: var(--esp-12); }
+.up-cli-form .up-campo { margin-top: 0; }
+.up-cli-oferta { margin: var(--esp-12) 0 var(--esp-24); }
+.up-cli-oferta > .up-link { margin-left: 0; }
+.up-cli-pest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-4); padding-bottom: var(--esp-8); border-bottom: 1px solid var(--up-tinta); }
+.up-cli-pest button { height: 30px; padding: 0 var(--esp-12); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--up-tinta-2); font: 700 var(--letra-11)/1 var(--up-sans); letter-spacing: .06em; text-transform: uppercase; }
+.up-cli-pest button.on { border-color: var(--up-tinta); color: var(--up-tinta); }
+.up-cli-pest button span { margin-left: var(--esp-4); color: var(--up-tinta-3); }
+.up-cli-filtro { width: auto; margin: 0 0 0 auto; }
+.up-cli-lista { list-style: none; margin: 0; padding: 0; }
+.up-cli { padding: var(--esp-16) 0; border-bottom: 1px solid var(--up-filete); }
+.up-cli-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--esp-16); }
+.up-cli-nombre { margin: 0; font: 700 var(--letra-20)/26px var(--up-titulo); }
+.up-cli-meta { margin-top: var(--esp-4); font: 500 var(--letra-12)/18px var(--up-sans); color: var(--up-tinta-3); }
+.up-cli-estado { width: auto; margin-top: 0; }
+.up-cli-datos { display: flex; flex-wrap: wrap; gap: var(--esp-4) var(--esp-12); margin-top: var(--esp-8); font: 500 var(--letra-13)/20px var(--up-sans); }
+.up-cli-datos a { color: var(--up-link); }
+.up-cli-sin { color: var(--up-tinta-3); font-style: italic; }
+.up-cli-faltas { margin: var(--esp-8) 0 0; padding-left: var(--esp-16); font: 400 var(--letra-14)/21px var(--up-serif); color: var(--up-tinta-2); }
+.up-cli-mail { display: flex; flex-direction: column; gap: var(--esp-12); margin-top: var(--esp-12); }
+.up-cli-mail .up-acciones { flex-wrap: wrap; }
+.up-cli-a { display: inline-flex; align-items: center; text-decoration: none; }
+.up-cli-nota { margin: 0; font: italic 400 var(--letra-13)/20px var(--up-serif); color: var(--up-tinta-3); }
+@media (max-width: 640px) { .up-cli-form { grid-template-columns: 1fr; } .up-cli-cab { flex-direction: column; } }

@@ -7,6 +7,7 @@ import Calendario from './Calendario.jsx'
 import Ficha from './Ficha.jsx'
 import Agentes from './Agentes.jsx'
 import Redes from './Redes.jsx'
+import Clientes from './Clientes.jsx'
 import BS67 from '../bs67/BS67.jsx'
 
 const PANTALLAS = [
@@ -17,6 +18,7 @@ const PANTALLAS = [
   { id: 'ficha', label: 'Ficha de datos' },
   { id: 'redes', label: 'Redes' },
   { id: 'agentes', label: 'Agentes' },
+  { id: 'clientes', label: 'Clientes' },
 ]
 
 function fechaConAnio() {
@@ -70,6 +72,7 @@ export default function UpApp({ email, volver }) {
           {pantalla === 'ficha' && <Ficha />}
           {pantalla === 'redes' && <Redes foco={foco} />}
           {pantalla === 'agentes' && <Agentes />}
+          {pantalla === 'clientes' && <Clientes />}
         </main>
       </div>
       <BS67 app="up" alCambiar={() => { setVersion(v => v + 1); contar() }} />
