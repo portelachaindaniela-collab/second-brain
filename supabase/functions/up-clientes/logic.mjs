@@ -4,10 +4,15 @@
 export const MAX_RESULTADOS = 20
 export const CAMPOS_PLACES = [
   'places.id', 'places.displayName', 'places.formattedAddress', 'places.nationalPhoneNumber', 'places.internationalPhoneNumber',
-  'places.websiteUri', 'places.googleMapsUri', 'places.rating', 'places.userRatingCount', 'places.businessStatus', 'nextPageToken',
+  'places.websiteUri', 'places.googleMapsUri', 'places.rating', 'places.userRatingCount', 'places.businessStatus',
+  'places.primaryTypeDisplayName', 'places.regularOpeningHours.weekdayDescriptions', 'places.priceLevel', 'places.location', 'nextPageToken',
 ].join(',')
 export const REDES = ['instagram', 'facebook', 'tiktok', 'linkedin', 'x', 'youtube', 'whatsapp']
 export const SERVICIOS_BASE = 'Manejo de redes sociales (Instagram, Facebook, TikTok), contenido y diseño, mejora de la ficha de Google y de las reseñas, y webs simples.'
+
+// Cómo informa Google Maps el nivel de precios y si el negocio está abierto.
+export const PRECIOS = { PRICE_LEVEL_FREE: 'Gratis', PRICE_LEVEL_INEXPENSIVE: '$', PRICE_LEVEL_MODERATE: '$$', PRICE_LEVEL_EXPENSIVE: '$$$', PRICE_LEVEL_VERY_EXPENSIVE: '$$$$' }
+export const SITUACIONES = { OPERATIONAL: 'Abierto', CLOSED_TEMPORARILY: 'Cerrado temporalmente' }
 
 const limpio = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 
@@ -36,6 +41,12 @@ export function lugarAProspecto(p, { rubro, ciudad }) {
     maps_url: limpio(p.googleMapsUri, 500) || null,
     nota: typeof p.rating === 'number' ? p.rating : null,
     resenas: Number.isInteger(p.userRatingCount) ? p.userRatingCount : 0,
+    categoria: limpio(p.primaryTypeDisplayName?.text, 100) || null,
+    horarios: (p.regularOpeningHours?.weekdayDescriptions || []).map(h => limpio(h, 120)).filter(Boolean).slice(0, 7),
+    precio: PRECIOS[p.priceLevel] || null,
+    situacion: SITUACIONES[p.businessStatus] || null,
+    lat: typeof p.location?.latitude === 'number' ? p.location.latitude : null,
+    lng: typeof p.location?.longitude === 'number' ? p.location.longitude : null,
   }
 }
 

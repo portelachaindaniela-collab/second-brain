@@ -47,3 +47,23 @@ export function linkWhatsapp(c) {
   if (!numero) return null
   return `https://wa.me/${numero}${c.mensaje ? `?text=${encodeURIComponent(c.mensaje)}` : ''}`
 }
+
+// Columnas de la planilla: todo lo que informa Google Maps más lo que encontré en su web.
+export const COLUMNAS_PLANILLA = [
+  ['Negocio', c => c.nombre], ['Categoría', c => c.categoria], ['Rubro buscado', c => c.rubro], ['Ciudad', c => c.ciudad],
+  ['Dirección', c => c.direccion], ['Teléfono', c => c.telefono], ['Mail', c => (c.emails || []).join(', ')], ['Web', c => c.web],
+  ...Object.entries(NOMBRE_RED).map(([red, nombre]) => [nombre, c => c.redes?.[red]]),
+  ['Nota en Google', c => (c.nota != null ? String(c.nota).replace('.', ',') : '')], ['Reseñas', c => c.resenas], ['Precio', c => c.precio],
+  ['Situación', c => c.situacion], ['Horarios', c => (c.horarios || []).join(' | ')], ['Lo que le falta', c => (c.faltas || []).map(f => f.texto).join(' | ')],
+  ['Estado', c => ESTADOS.find(e => e.id === c.estado)?.uno], ['Google Maps', c => c.maps_url],
+]
+
+// Planilla CSV que abren Excel y Google Sheets (separada por punto y coma, con BOM para los acentos).
+export function aCsv(lista) {
+  const celda = v => {
+    const t = String(v ?? '').replace(/\r?\n/g, ' ')
+    return /[;"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
+  }
+  const filas = [COLUMNAS_PLANILLA.map(([t]) => t), ...lista.map(c => COLUMNAS_PLANILLA.map(([, f]) => f(c)))]
+  return '﻿' + filas.map(f => f.map(celda).join(';')).join('\r\n')
+}

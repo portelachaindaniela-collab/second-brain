@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { SERVICIOS_BASE as SERVICIOS_POR_DEFECTO } from '../../supabase/functions/up-clientes/logic.mjs'
-import { ESTADOS, NOMBRE_RED, filtrarClientes, contarPorEstado, busquedas, linkMail, linkWhatsapp } from './clientes.mjs'
+import { ESTADOS, NOMBRE_RED, filtrarClientes, contarPorEstado, busquedas, linkMail, linkWhatsapp, aCsv } from './clientes.mjs'
 
-const CAMPOS = 'id,rubro,ciudad,nombre,direccion,telefono,web,maps_url,nota,resenas,emails,redes,faltas,puntaje,estado,asunto,mensaje,contactado_at'
+const CAMPOS = 'id,rubro,ciudad,nombre,categoria,horarios,precio,situacion,direccion,telefono,web,maps_url,nota,resenas,emails,redes,faltas,puntaje,estado,asunto,mensaje,contactado_at'
 const guardado = (clave, porDefecto) => { try { return localStorage.getItem(clave) ?? porDefecto } catch { return porDefecto } }
 
 async function llamar(body) {
@@ -14,6 +14,40 @@ async function llamar(body) {
   }
   if (data?.error) throw new Error(data.error)
   return data
+}
+
+// Tabla: una fila por negocio con lo que informa Google Maps. Tocar el nombre abre la ficha completa debajo.
+function Tabla({ lista, abierto, abrir, ficha }) {
+  return (
+    <div className="up-cli-tabla-caja">
+      <table className="up-cli-tabla">
+        <thead>
+          <tr><th>Negocio</th><th>Categoría</th><th>Nota</th><th>Reseñas</th><th>Precio</th><th>Teléfono</th><th>Mail</th><th>Web y redes</th><th>Horarios</th><th>Le falta</th></tr>
+        </thead>
+        <tbody>
+          {lista.map(c => [
+            <tr key={c.id} className={abierto === c.id ? 'on' : ''}>
+              <td><button className="up-link up-cli-tabla-nombre" onClick={() => abrir(abierto === c.id ? null : c.id)}>{c.nombre}</button><small>{c.direccion}</small></td>
+              <td>{c.categoria || c.rubro}</td>
+              <td className="num">{c.nota != null ? String(c.nota).replace('.', ',') : '—'}</td>
+              <td className="num">{c.resenas}</td>
+              <td>{c.precio || '—'}</td>
+              <td className="nowrap">{c.telefono || '—'}</td>
+              <td>{c.emails?.length ? c.emails.map(m => <div key={m}>{m}</div>) : '—'}</td>
+              <td>
+                {c.web && <a href={c.web} target="_blank" rel="noreferrer">Web</a>}
+                {Object.entries(c.redes || {}).filter(([, u]) => u !== c.web).map(([red, url]) => <a key={red} href={url} target="_blank" rel="noreferrer">{NOMBRE_RED[red] || red}</a>)}
+                {c.maps_url && <a href={c.maps_url} target="_blank" rel="noreferrer">Maps</a>}
+              </td>
+              <td>{c.horarios?.length ? <span title={c.horarios.join('\n')}>{c.situacion === 'Cerrado temporalmente' ? 'Cerrado temp.' : 'Ver'}</span> : '—'}</td>
+              <td className="num" title={(c.faltas || []).map(f => f.texto).join('\n')}>{c.faltas?.length || 0}</td>
+            </tr>,
+            abierto === c.id && <tr key={`${c.id}-ficha`} className="up-cli-tabla-ficha"><td colSpan={10}><ul className="up-cli-lista">{ficha(c)}</ul></td></tr>,
+          ])}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 function Negocio({ c, servicios, firma, cambiar }) {
@@ -51,7 +85,7 @@ function Negocio({ c, servicios, firma, cambiar }) {
         <div>
           <h3 className="up-cli-nombre">{c.nombre}</h3>
           <div className="up-cli-meta">
-            {c.rubro} · {c.ciudad}
+            {c.categoria || c.rubro} · {c.ciudad}{c.precio && ` · ${c.precio}`}{c.situacion && c.situacion !== 'Abierto' && ` · ${c.situacion}`}
             {c.nota != null ? ` · ★ ${String(c.nota).replace('.', ',')} (${c.resenas} reseñas)` : ' · sin reseñas'}
           </div>
         </div>
@@ -66,6 +100,10 @@ function Negocio({ c, servicios, firma, cambiar }) {
         {c.telefono && <span>{c.telefono}</span>}
         {c.emails?.length > 0 ? <span>{c.emails.join(', ')}</span> : <span className="up-cli-sin">Sin mail en su web</span>}
       </div>
+      {c.direccion && <div className="up-cli-meta">{c.direccion}</div>}
+      {c.horarios?.length > 0 && (
+        <details className="up-cli-horarios"><summary>Horarios</summary><ul>{c.horarios.map(h => <li key={h}>{h}</li>)}</ul></details>
+      )}
       {c.faltas?.length > 0 && (
         <ul className="up-cli-faltas">
           {c.faltas.map(f => <li key={f.clave}>{f.texto}</li>)}
@@ -108,6 +146,21 @@ export default function Clientes() {
   const [servicios, setServicios] = useState(() => guardado('up_clientes_servicios', SERVICIOS_POR_DEFECTO))
   const [firma, setFirma] = useState(() => guardado('up_clientes_firma', ''))
   const [verOferta, setVerOferta] = useState(false)
+  const [vista, setVista] = useState(() => guardado('up_clientes_vista', 'tabla'))
+  const [abierto, setAbierto] = useState(null)
+
+  function cambiarVista(v) {
+    setVista(v)
+    try { localStorage.setItem('up_clientes_vista', v) } catch { /* sin almacenamiento */ }
+  }
+
+  // Baja la lista que se está viendo como planilla (se abre con Excel o Google Sheets).
+  function descargar(filas) {
+    const url = URL.createObjectURL(new Blob([aCsv(filas)], { type: 'text/csv;charset=utf-8' }))
+    const a = Object.assign(document.createElement('a'), { href: url, download: `clientes-${new Date().toISOString().slice(0, 10)}.csv` })
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const cargar = useCallback(() => supabase.from('up_clientes').select(CAMPOS).order('created_at', { ascending: false }).limit(1000)
     .then(({ data, error }) => {
@@ -184,6 +237,11 @@ export default function Clientes() {
         {ESTADOS.map(e => (
           <button key={e.id} className={estado === e.id ? 'on' : ''} onClick={() => setEstado(e.id)}>{e.label} <span>{cuentas[e.id]}</span></button>
         ))}
+        <span className="up-cli-vista">
+          <button className={vista === 'tabla' ? 'on' : ''} onClick={() => cambiarVista('tabla')}>Tabla</button>
+          <button className={vista === 'tarjetas' ? 'on' : ''} onClick={() => cambiarVista('tarjetas')}>Tarjetas</button>
+          <button disabled={!visibles.length} onClick={() => descargar(visibles)}>Descargar planilla</button>
+        </span>
         {busquedas(lista || []).length > 1 && (
           <select className="up-campo up-cli-filtro" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Búsqueda">
             <option value="">Todas las búsquedas</option>
@@ -194,7 +252,9 @@ export default function Clientes() {
 
       {visibles.length === 0
         ? <p className="up-vacio">{estado === 'nuevo' ? 'No hay negocios por contactar. Hacé una búsqueda arriba.' : 'Nada en esta lista.'}</p>
-        : <ul className="up-cli-lista">{visibles.map(c => <Negocio key={c.id} c={c} servicios={servicios} firma={firma} cambiar={cambiar} />)}</ul>}
+        : vista === 'tabla'
+          ? <Tabla lista={visibles} abierto={abierto} abrir={setAbierto} ficha={c => <Negocio key={c.id} c={c} servicios={servicios} firma={firma} cambiar={cambiar} />} />
+          : <ul className="up-cli-lista">{visibles.map(c => <Negocio key={c.id} c={c} servicios={servicios} firma={firma} cambiar={cambiar} />)}</ul>}
     </>
   )
 }
