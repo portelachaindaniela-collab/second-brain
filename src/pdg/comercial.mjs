@@ -1,5 +1,7 @@
 // Cálculos del departamento comercial de PDG (sin React, con tests).
 export { NOMBRE_SEGMENTO, NOMBRE_ETAPA, extraerIdeas } from '../../supabase/functions/pdg-agente/logic.mjs'
+import { EQUIPO_MARKETING } from '../../supabase/functions/pdg-agente/equipo.mjs'
+export { AREAS, EQUIPO_MARKETING } from '../../supabase/functions/pdg-agente/equipo.mjs'
 
 export const ETAPAS = ['prospecto', 'contactada', 'demo', 'propuesta', 'negociacion', 'ganada', 'perdida']
 export const ETAPAS_ABIERTAS = ['prospecto', 'contactada', 'demo', 'propuesta', 'negociacion']
@@ -11,8 +13,14 @@ export const AGENTES_INFO = {
   objeciones: { corto: 'Objeciones', ayuda: 'Responde a lo que frena la venta. Sin objeción, arma las 5 más probables.', pedido: 'Ej.: "ya tenemos datos de Opta"' },
   propuesta: { corto: 'Propuesta', ayuda: 'Redacta la propuesta comercial y técnica con fases y entregables.', pedido: 'Ej.: quieren portal + informe post partido, sin app' },
   femina: { corto: 'Femina', ayuda: 'Trabaja sola todos los días: vigila las webs de tus cuentas, junta noticias de su sector y busca prospectos nuevos. Lo que encuentra está en el Tablero.', pedido: '' },
-  marketing: { corto: 'Marketing', ayuda: 'Escribe ideas y piezas que muestran lo que hace el sistema, listas para mandar a UP.', pedido: 'Ej.: campaña para agencias de representación' },
+  marketing: { corto: 'Marketing', ayuda: 'Escribe ideas y piezas que muestran lo que hace el sistema, listas para mandar a UP.', pedido: 'Ej.: campaña para agencias de representación', up: true },
+  ...Object.fromEntries(EQUIPO_MARKETING.map(a => [a.clave, { corto: a.corto, ayuda: a.ayuda, pedido: a.pedido, area: a.area, up: a.up }])),
 }
+
+// Área de cada agente: los seis originales son Ventas; el resto, la del equipo de marketing.
+export const areaDe = clave => AGENTES_INFO[clave]?.area || 'ventas'
+// Los que necesitan una cuenta sí o sí; el resto corre con o sin cuenta.
+export const PIDEN_CUENTA = ['prospector', 'demo', 'propuesta']
 
 export function hoyISO(d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)

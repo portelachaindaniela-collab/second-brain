@@ -5,7 +5,7 @@
 // mira: hacia dónde mira la persona sentada (0 = hacia +z, π = hacia -z).
 import { generoDe } from '../supabase/functions/_shared/oficina.mjs'
 
-export const ORDEN_EQUIPOS = ['trabajadores', 'up', 'pdg', 'admin', 'sistemas']
+export const ORDEN_EQUIPOS = ['trabajadores', 'up', 'pdg', 'pdg-marketing', 'admin', 'sistemas']
 export const PUESTO = { ancho: 1.4, escritorio: 0.75, fila: 2.5 } // entre columnas, de la silla al centro de la mesa, entre filas
 export const MARIA = 'trabajadores:maria'
 export const OFICINA = { ancho: 5, fondo: 5.2 }
@@ -15,11 +15,12 @@ const MARGEN_FRENTE = 1.6 // adelante de la isla queda lugar para el cartel del 
 const MARGEN_FONDO = 1.1
 const SEPARACION = 0.8
 const ANCHO_MAX = 24
+const ANCHO_MAX_DESCANSO = 28 // el descanso puede estirar un poco la fila para no quedar solo en una fila más adelante
 export const DESCANSO = { ancho: 5.2, fondo: 5.2 }
 
 const columnas = n => Math.max(1, Math.ceil(n / 2))
 
-// agentes: [{ id, equipo }]. Devuelve { zonas, puestos, daniela, ancho, fondo }.
+// agentes: [{ id, equipo, zona? }] (zona: si se sienta en otra isla que la de su equipo). Devuelve { zonas, puestos, daniela, ancho, fondo }.
 // zonas: [{ equipo, x, z, ancho, fondo, sala? }] (x, z: la esquina de atrás a la izquierda). Además de los equipos
 //   están 'descanso', 'oficina-daniela' y 'oficina-maria' (esta última, si María está).
 // puestos: [{ id, equipo, zona, x, z, mira, oficina? }] (x, z: donde se sienta; zona: el equipo de la zona donde está).
@@ -29,8 +30,9 @@ export function planoOficina(agentes) {
   const porEquipo = new Map()
   for (const a of agentes) {
     if (a.id === MARIA) continue
-    if (!porEquipo.has(a.equipo)) porEquipo.set(a.equipo, [])
-    porEquipo.get(a.equipo).push(a)
+    const zona = a.zona ?? a.equipo // el equipo de marketing de PDG tiene su propia isla
+    if (!porEquipo.has(zona)) porEquipo.set(zona, [])
+    porEquipo.get(zona).push(a)
   }
   const equipos = [...porEquipo.keys()].sort((a, b) => rango(a) - rango(b))
   const cajas = equipos.map(e => {
@@ -44,7 +46,8 @@ export function planoOficina(agentes) {
   // aprovecha el hueco que quede); si no entra en ninguna, empieza otra fila más adelante.
   const filas = []
   for (const c of cajas) {
-    let fila = filas.find(f => f.zonas.length === 0 || f.ancho + SEPARACION + c.ancho <= ANCHO_MAX)
+    const tope = c.equipo === 'descanso' ? ANCHO_MAX_DESCANSO : ANCHO_MAX
+    let fila = filas.find(f => f.zonas.length === 0 || f.ancho + SEPARACION + c.ancho <= tope)
     if (!fila) { fila = { zonas: [], ancho: 0, alto: 0 }; filas.push(fila) }
     fila.zonas.push({ ...c, x: fila.zonas.length ? fila.ancho + SEPARACION : 0 })
     fila.ancho = fila.zonas.at(-1).x + c.ancho
@@ -137,6 +140,11 @@ export const ACCESORIOS = {
   'pdg:propuesta': 'monio',
   'pdg:marketing': 'lentes-sol',
   'pdg:femina': 'sombrero',
+  'pdg:customer-research': 'lentes',
+  'pdg:product-marketing': 'corbata',
+  'pdg:marketing-plan': 'monio',
+  'pdg:copywriting': 'boina',
+  'pdg:video': 'visera',
   'admin:search_console': 'lentes',
   'admin:resumen_diario': 'monio',
   'admin:agenda_dulce': 'vincha',

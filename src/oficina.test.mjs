@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agenteTrabajador, agentesUp, agentesPdg, agentesAdmin, teToca, contarEstados, hoyAR, partirId } from './oficina.mjs'
+import { agenteTrabajador, agentesUp, agentesPdg, agentesAdmin, teToca, contarEstados, hoyAR, partirId, agentesSistemas, ABIERTA } from './oficina.mjs'
 
 const ahora = Date.parse('2026-11-11T15:00:00Z')
 const hace = min => new Date(ahora - min * 60_000).toISOString()
@@ -418,4 +418,26 @@ test('comunicados: lo tuyo, lo de las reuniones y los avisos, lo más nuevo prim
   assert.equal(lista[0].titulo, 'Canillita tiene un problema')
   assert.equal(lista[2].titulo, 'Aprobaste: «Calendario de enero»')
   assert.match(lista[3].texto, /Tres posts por semana/)
+})
+
+test('agentesPdg: los de marketing (orden 100 o más) aparecen siempre, en la isla de marketing', () => {
+  const [v, m] = agentesPdg([{ clave: 'demo', nombre: 'Demo', orden: 2 }, { clave: 'seo-audit', nombre: 'Auditoría SEO', orden: 105 }], [], Date.now())
+  assert.equal(v.zona, undefined)
+  assert.equal(m.id, 'pdg:seo-audit')
+  assert.equal(m.zona, 'pdg-marketing')
+  assert.equal(m.estado, 'nuevo')
+})
+
+test('Operador: una Action que falla lo pone en rojo, la explica y va a «Te toca»; las tareas cerradas no cuentan', () => {
+  const [, , op] = agentesSistemas({ github: [
+    { workflow: 'up-disenador.yml', nombre: 'UP · Diseñador', conclusion: 'failure', at: '2026-12-08T20:55:00Z', breve: 'No se pudo instalar Chromium', explicacion: 'GitHub cambió de Ubuntu.', solicitud_id: 7 },
+    { workflow: 'deploy-pages.yml', nombre: 'Publicar en GitHub Pages', conclusion: 'success' },
+  ] })
+  assert.equal(op.estado, 'error')
+  assert.match(op.ahora, /«UP · Diseñador» \(No se pudo instalar Chromium\)/)
+  assert.equal(op.tareas[0].texto, 'Action «UP · Diseñador»: GitHub cambió de Ubuntu.')
+  assert.deepEqual(op.actionsFallando.map(g => g.workflow), ['up-disenador.yml'])
+  const [, , sano] = agentesSistemas({ github: [{ workflow: 'a.yml', nombre: 'A', conclusion: 'success' }] })
+  assert.notEqual(sano.estado, 'error')
+  assert.deepEqual(ABIERTA, ['pendiente', 'en_curso'])
 })

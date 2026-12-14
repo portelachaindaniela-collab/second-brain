@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { proveedor, validarPedido, armarMensajes } from "./logic.mjs";
+import { proveedor, validarPedido, armarMensajes, DE_MARKETING } from "./logic.mjs";
+import { REGLA_PIEZAS } from "../oficina-chat/logic.mjs";
+import { leerNumeros, conPiezas } from "../_shared/salida.ts";
 import { leerWeb } from "./web.mjs";
 
 // Corre un agente comercial de PDG con la sesión de la dueña (RLS) y guarda lo que escribe como borrador.
@@ -8,6 +10,7 @@ import { leerWeb } from "./web.mjs";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const env = Deno.env.toObject();
+const hoyISO = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const hoyAR = () => new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 
 async function llamarModelo(prov: any, messages: unknown[]) {
@@ -56,13 +59,17 @@ Deno.serve(async (req: Request) => {
   if (v.cuenta_id && !c.data) return json({ error: "No encontré esa cuenta." }, 404);
 
   const web = c.data?.web && (v.agente === "prospector" || v.agente === "demo") ? await leerWeb(c.data.web) : {};
+  // Los de marketing deciden con los números y lo que hacen para redes queda como pieza en el calendario de UP.
+  const marketing = DE_MARKETING.includes(v.agente);
+  const numeros = marketing ? await leerNumeros(db).catch((e: Error) => { console.error("pdg-agente: no se pudieron leer los números", e.message); return ""; }) : "";
   const mensajes = armarMensajes({
     manual: m.data?.texto ?? "", agente: a.data, cuenta: c.data, previos: (p.data ?? []).reverse(),
-    textoWeb: (web as any).texto, avisoWeb: (web as any).aviso, novedades: n.data ?? [], pedido: v.pedido, hoy: hoyAR(),
+    textoWeb: (web as any).texto, avisoWeb: (web as any).aviso, novedades: n.data ?? [], pedido: v.pedido, hoy: hoyAR(), reglas: marketing ? REGLA_PIEZAS : "", numeros,
   });
 
   let texto: string;
   try { texto = await llamarModelo(prov, mensajes); } catch (e) { return json({ error: (e as Error).message }, 502); }
+  if (marketing) texto = await conPiezas(db, texto, `pdg:${v.agente}`, hoyISO());
 
   const { data: trabajo, error: eT } = await db.from("pdg_trabajos")
     .insert({ cuenta_id: v.cuenta_id, agente: v.agente, pedido: v.pedido || null, texto, modelo: `${prov.nombre}/${prov.modelo}` })

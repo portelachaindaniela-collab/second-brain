@@ -1,5 +1,5 @@
 import { supabase } from '../supabase.js'
-import { leerAgenteMd, primerDiaLibre, partirIdea, hoyISO } from './comercial.mjs'
+import { leerAgenteMd, primerDiaLibre, partirIdea, hoyISO, EQUIPO_MARKETING } from './comercial.mjs'
 import manualMd from '../../sales-system-pdg/00_context_pdg.md?raw'
 import a1 from '../../sales-system-pdg/agent_01_prospector.md?raw'
 import a2 from '../../sales-system-pdg/agent_02_demo_prep.md?raw'
@@ -11,6 +11,7 @@ import a6 from '../../sales-system-pdg/agent_06_femina.md?raw'
 export const AGENTES_POR_DEFECTO = [
   leerAgenteMd('prospector', a1, 1), leerAgenteMd('demo', a2, 2), leerAgenteMd('objeciones', a3, 3),
   leerAgenteMd('propuesta', a4, 4), leerAgenteMd('marketing', a5, 5), leerAgenteMd('femina', a6, 6),
+  ...EQUIPO_MARKETING.map(({ clave, nombre, rol, instrucciones, orden }) => ({ clave, nombre, rol, instrucciones, orden })),
 ]
 export const MANUAL_POR_DEFECTO = manualMd.trim()
 

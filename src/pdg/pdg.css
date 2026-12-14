@@ -115,6 +115,8 @@ textarea.pdg-campo { resize: vertical; }
 .pdg-notas { white-space: pre-wrap; }
 .pdg-lanzador { background: var(--p-bg2); border: 1px solid var(--p-borde); border-radius: var(--radius-sm); padding: var(--esp-16) var(--esp-16); }
 .pdg-lanzador .pdg-chips button.on { background: var(--p-v); border-color: var(--p-v); }
+.pdg-areas { margin-bottom: var(--esp-12); padding-bottom: var(--esp-12); border-bottom: 1px solid var(--p-borde); }
+.pdg-lanzador .pdg-areas button.on { background: var(--p-texto); border-color: var(--p-texto); }
 .pdg-lanzador-fila { display: flex; gap: var(--esp-12); }
 
 /* Trabajos de los agentes */

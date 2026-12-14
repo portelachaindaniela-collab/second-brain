@@ -15,7 +15,7 @@ export const MAX_ESPERA_REINTENTO_S = 20
 // se dice otro: tiene los mismos). El orden es el de prueba.
 export function armarProveedores(env, funcion, modelos) {
   const lista = []
-  if (env.GROQ_API_KEY) lista.push({ nombre: 'groq', funcion, url: GROQ_URL, clave: env.GROQ_API_KEY, modelo: modelos.groq })
+  if (env.GROQ_API_KEY) lista.push({ nombre: 'groq', funcion, url: GROQ_URL, clave: env.GROQ_API_KEY, modelo: modelos.groq, limiteTokens: LIMITE_TOKENS_GROQ })
   if (env.OPENROUTER_API_KEY) lista.push({ nombre: 'openrouter', funcion, url: OPENROUTER_URL, clave: env.OPENROUTER_API_KEY, modelo: modelos.openrouter || modelos.groq })
   if (env.GEMINI_API_KEY_BS67) lista.push({ nombre: 'gemini', funcion, url: GEMINI_URL, clave: env.GEMINI_API_KEY_BS67, modelo: modelos.gemini })
   return lista
@@ -88,7 +88,32 @@ export function esperaParaReintento(info) {
   return s <= MAX_ESPERA_REINTENTO_S ? Math.max(1, s) : null
 }
 
-export const pasaAlRespaldo = info => info.status === 0 || info.status === 402 || info.status === 429 || info.status >= 500
+// 403: la clave llegó a su tope de gasto (OpenRouter); 413: el pedido no entra en ese modelo. En los dos, el siguiente puede andar.
+export const pasaAlRespaldo = info => info.status === 0 || info.status === 402 || info.status === 403 || info.status === 413 || info.status === 429 || info.status >= 500
+
+// Groq gratis: cada pedido (lo que se manda más lo que puede contestar) tiene que entrar en el límite por minuto del
+// modelo (8000 tokens con gpt-oss-120b). Si no entra, Groq lo rechaza entero (413). Se calcula de más (3 letras por token)
+// para no quedar justo.
+export const LIMITE_TOKENS_GROQ = 7600
+const RESPUESTA_MINIMA = 1500
+export const tokensEstimados = messages => (messages || []).reduce((n, m) => n + Math.ceil(String(m?.content ?? '').length / 3) + 8, 0)
+// Si no entra: primero se achica lo que puede contestar; si igual no entra, se recorta por el medio el mensaje más largo
+// (el principio y el final, donde van las reglas y lo último, quedan enteros).
+export function ajustarAlLimite(cuerpo, limite) {
+  if (!limite || !Array.isArray(cuerpo?.messages)) return cuerpo
+  let messages = cuerpo.messages
+  let prompt = tokensEstimados(messages)
+  if (prompt + RESPUESTA_MINIMA > limite) {
+    const i = messages.reduce((mayor, m, j) => (String(m?.content ?? '').length > String(messages[mayor]?.content ?? '').length ? j : mayor), 0)
+    const texto = String(messages[i].content ?? '')
+    const quedan = Math.max(600, texto.length - (prompt + RESPUESTA_MINIMA - limite) * 3 - 300)
+    const mitad = Math.floor(quedan / 2)
+    messages = messages.map((m, j) => (j === i ? { ...m, content: `${texto.slice(0, mitad)}\n…\n${texto.slice(texto.length - (quedan - mitad))}` } : m))
+    prompt = tokensEstimados(messages)
+  }
+  const max_tokens = cuerpo.max_tokens == null ? cuerpo.max_tokens : Math.max(256, Math.min(cuerpo.max_tokens, limite - prompt))
+  return { ...cuerpo, messages, ...(max_tokens == null ? {} : { max_tokens }) }
+}
 
 export const etiqueta = f => [f.ia, f.status || 'sin respuesta', f.tipo].filter(Boolean).join(' ')
 
@@ -135,7 +160,7 @@ export async function llamarModelo(prov, cuerpo, { timeoutMs = 60000, pedir = fe
       const r = await pedir(prov.url, {
         method: 'POST',
         headers: { Authorization: `Bearer ${prov.clave}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: prov.modelo, ...cuerpo }),
+        body: JSON.stringify({ model: prov.modelo, ...ajustarAlLimite(cuerpo, prov.limiteTokens) }),
         signal: AbortSignal.timeout(timeoutMs),
       })
       const data = await r.json().catch(() => null)

@@ -51,3 +51,11 @@ test('solo acepta el token del workflow del diseñador en master de este repo', 
   assert.equal(oidcValido({ ...ok, repository: 'otra/second-brain' }), false)
   assert.equal(oidcValido(null), false)
 })
+
+test('escenasDeTexto: lee las escenas, el fondo y el caption del reel', async () => {
+  const { escenasDeTexto, necesitaDiseno } = await import('./logic.mjs')
+  const t = 'Escena 1. Arranca\n(Fondo: cancha)\n\nEscena 2. Sigue\n\nCaption:\ndale'
+  assert.deepEqual(escenasDeTexto(t), { escenas: [{ texto: 'Arranca', fondo: 'cancha' }, { texto: 'Sigue', fondo: '' }], caption: 'dale' })
+  assert.equal(necesitaDiseno({ red: 'instagram', contenido: { formato: 'reel' }, texto: t, estado: 'pendiente', assets_texto: null }), true)
+  assert.equal(necesitaDiseno({ red: 'instagram', contenido: { formato: 'fotos' }, texto: t, estado: 'pendiente', assets_texto: null }), false)
+})

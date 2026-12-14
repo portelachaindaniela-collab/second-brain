@@ -8,11 +8,14 @@ import { conResaltados } from './resaltar.jsx'
 
 const CAMPOS_PIEZA = 'id,calendario_id,fecha,red,adjuntos,texto,estado,pregunta,motivo_revision,problemas,intentos_revision,assets,assets_texto,url_publicada,error_publicacion,formato:contenido->>formato'
 
-// Las placas del carrusel. El diseñador las arma con la plantilla cada 15 minutos; si el texto cambió, las vuelve a armar.
+// Las placas del carrusel o el video del reel. El diseñador los arma con la plantilla cada 15 minutos; si el texto
+// cambió, los vuelve a armar.
 function Placas({ pieza }) {
-  if (pieza.formato !== 'carrusel' || !pieza.texto) return null
-  if (pieza.assets_texto !== pieza.texto) return <p className="up-aviso-nota">El diseñador está armando las placas con este texto. Volvé a esta pantalla en unos minutos para verlas.</p>
-  if (!pieza.assets?.length) return <p className="up-aviso-nota up-aviso-error">El diseñador no encontró placas en el texto. Cada una tiene que empezar con «Placa 1.», «Placa 2.»…</p>
+  const reel = pieza.formato === 'reel'
+  if ((pieza.formato !== 'carrusel' && !reel) || !pieza.texto) return null
+  if (pieza.assets_texto !== pieza.texto) return <p className="up-aviso-nota">El diseñador está armando {reel ? 'el video' : 'las placas'} con este texto. Volvé a esta pantalla en unos minutos para {reel ? 'verlo' : 'verlas'}.</p>
+  if (!pieza.assets?.length) return <p className="up-aviso-nota up-aviso-error">{reel ? 'El diseñador no encontró escenas en el texto. Cada una tiene que empezar con «Escena 1.», «Escena 2.»…' : 'El diseñador no encontró placas en el texto. Cada una tiene que empezar con «Placa 1.», «Placa 2.»…'}</p>
+  if (reel) return <div className="up-placas"><video src={pieza.assets[0]} controls playsInline preload="metadata" /></div>
   return (
     <div className="up-placas">
       {pieza.assets.map((url, i) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Placa ${i + 1} de ${pieza.assets.length}`} loading="lazy" /></a>)}
@@ -35,8 +38,8 @@ function Pieza({ red, pieza, principal, titulo, guardar, envio }) {
   const [borrador, setBorrador] = useState('')
   const [ocupada, setOcupada] = useState(false)
   const texto = pieza?.texto || ''
-  // Con las placas armadas, el texto de cada placa ya se lee en las imágenes: abajo va solo el caption.
-  const placasListas = pieza?.formato === 'carrusel' && pieza.assets?.length > 0 && pieza.assets_texto === texto && !pieza.problemas?.length
+  // Con las placas (o el video) armados, el texto ya se lee ahí: abajo va solo el caption.
+  const placasListas = ['carrusel', 'reel'].includes(pieza?.formato) && pieza.assets?.length > 0 && pieza.assets_texto === texto && !pieza.problemas?.length
   const parrafos = (placasListas ? texto.split(/^Caption:[ \t]*$/m)[1] || '' : texto).split(/\n{2,}/).filter(Boolean)
 
   async function cambiar(cambios) {

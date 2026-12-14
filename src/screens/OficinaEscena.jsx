@@ -12,7 +12,7 @@ import './OficinaEscena.css'
 // personajes son de Kenney (CC0). Cada agente está en su puesto haciendo lo que dice su estado: teclea si está
 // trabajando, se agarra la cabeza si tiene un problema, duerme si está pausado y, si está libre, mira alrededor y cada
 // tanto toma un café. Tocar a un agente (o su escritorio, o su cartel) abre su panel.
-const COLOR_EQUIPO = { trabajadores: '#e2b552', up: '#d9734e', pdg: '#3fa98a', admin: '#8a7fc4', sistemas: '#4d6f8f', descanso: '#c9b79c' }
+const COLOR_EQUIPO = { trabajadores: '#e2b552', up: '#d9734e', pdg: '#3fa98a', 'pdg-marketing': '#6d3bff', admin: '#8a7fc4', sistemas: '#4d6f8f', descanso: '#c9b79c' }
 const ALTO_MESA = 0.665
 const nombreCorto = n => String(n).split(' (')[0]
 const reducido = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -149,7 +149,7 @@ export default function OficinaEscena({ agentes, elegidoId = null, abrir }) {
       escena.add(alfombra)
       if (zona.sala || zona.equipo.startsWith('oficina')) vidriar(zona)
       const n = plano.puestos.filter(p => p.zona === zona.equipo).length
-      const titulo = TITULOS[zona.equipo] ?? `${zona.sala ? '🖥 Sala de ' : ''}${EQUIPOS[zona.equipo]?.nombre ?? zona.equipo} · ${n}`
+      const titulo = TITULOS[zona.equipo] ?? `${zona.sala ? '🖥 Sala de ' : ''}${zona.equipo === 'pdg-marketing' ? 'Marketing de PDG' : EQUIPOS[zona.equipo]?.nombre ?? zona.equipo} · ${n}`
       const cartel = etiqueta('oe-equipo', titulo)
       cartel.userData.el.style.setProperty('--equipo', color)
       cartel.position.set(zona.x + zona.ancho / 2, 0.05, zona.z + zona.fondo - 0.45)

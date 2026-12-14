@@ -94,6 +94,7 @@
 .up-placas { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: var(--esp-8); margin: var(--esp-16) 0 var(--esp-8); }
 .up-placas a { display: block; border: 1px solid var(--up-filete); line-height: 0; }
 .up-placas img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.up-placas video { width: 100%; max-width: 280px; aspect-ratio: 9 / 16; background: #000; border: 1px solid var(--up-filete); }
 .up-aviso-error { border-left-color: var(--up-error); background: rgba(163, 48, 42, .07); }
 .up-aviso-ok { border-left-color: var(--up-ok); background: rgba(61, 107, 79, .07); }
 .up-aviso-nota a { color: var(--up-link); }
@@ -474,6 +475,7 @@ h4.up-mono-k { color: var(--up-tinta-2); font-weight: 600; margin-bottom: var(--
 .up-sim-ig .up-sim-texto, .up-sim-ig .up-sim-vacio { padding: 0 var(--esp-12); }
 .up-sim-foto { position: relative; aspect-ratio: 4 / 5; margin-bottom: var(--esp-12); background: var(--up-sim-foto); display: flex; align-items: center; justify-content: center; }
 .up-sim-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.up-sim-foto video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .up-sim-foto p { margin: 0; padding: 0 var(--esp-32); text-align: center; color: var(--up-sim-vacio); font-size: var(--letra-13); }
 .up-sim-pasar { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; align-items: center; gap: var(--esp-12); }
 .up-sim-pasar span { padding: var(--esp-2) var(--esp-8); border-radius: var(--radius); background: rgba(0, 0, 0, .55); color: var(--blanco); font-size: var(--letra-11); }
@@ -504,6 +506,7 @@ h4.up-mono-k { color: var(--up-tinta-2); font-weight: 600; margin-bottom: var(--
 .up-pub-texto { margin: var(--esp-12) 0 var(--esp-4); white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--letra-16)/22px var(--up-serif); color: var(--up-tinta-2); }
 .up-pub-foto { display: block; margin: var(--esp-12) 0 var(--esp-4); line-height: 0; border: 1px solid var(--up-filete); }
 .up-pub-foto img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+video.up-pub-foto { width: 100%; aspect-ratio: 9 / 16; background: #000; }
 .up-pub-vol { margin-top: var(--esp-24); }
 .up-pub-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .up-pub-kpis > div { padding: var(--esp-12) 0; border-bottom: 1px solid var(--up-filete); }

@@ -33,9 +33,28 @@ export function placasDeTexto(texto) {
   return { placas, caption }
 }
 
-// Un carrusel para armar: Instagram, formato carrusel, con texto, sin publicar y con placas viejas (o sin placas).
+// Las escenas de un reel, con el formato que escribe armarPieza: «Escena 1. Texto», abajo «(Fondo: …)» y al final «Caption:».
+export const MAX_ESCENAS = 8
+export function escenasDeTexto(texto) {
+  const [cuerpo, ...resto] = String(texto ?? '').split(/^Caption:[ \t]*$/m)
+  const caption = resto.join('').trim()
+  const escenas = []
+  for (const bloque of cuerpo.split(/^(?=Escena\s+\d+\.)/m)) {
+    const m = bloque.match(/^Escena\s+\d+\.[ \t]*([\s\S]*)$/)
+    if (!m) continue
+    const fondo = m[1].match(/^\(Fondo:\s*(.*?)\)\s*$/m)?.[1]?.trim() ?? ''
+    const texto = m[1].replace(/^\(Fondo:.*$/m, '').trim()
+    if (texto) escenas.push({ texto, fondo })
+  }
+  return { escenas, caption }
+}
+
+// Lo que el Diseñador arma de Instagram: las placas del carrusel o el video del reel.
+export const FORMATOS_DISENO = ['carrusel', 'reel']
+
+// Una pieza para armar: Instagram, carrusel o reel, con texto, sin publicar y con lo armado viejo (o sin armar).
 export function necesitaDiseno(pieza) {
-  return pieza.red === 'instagram' && pieza.contenido?.formato === 'carrusel' && Boolean(pieza.texto)
+  return pieza.red === 'instagram' && FORMATOS_DISENO.includes(pieza.contenido?.formato) && Boolean(pieza.texto)
     && pieza.estado !== 'publicado' && pieza.assets_texto !== pieza.texto
 }
 

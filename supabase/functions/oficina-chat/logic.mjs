@@ -104,7 +104,7 @@ function fichaDe(equipo, clave, datos) {
     const a = datos.agente
     if (!a) return null
     return {
-      nombre: a.nombre, rol: `agente comercial de ${EQUIPOS.pdg.nombre}`, descripcion: `${a.rol || ''}${a.instrucciones ? `\nTus instrucciones de trabajo (resumen): ${recortar(a.instrucciones, 1500)}` : ''}`,
+      nombre: a.nombre, rol: `agente comercial de ${EQUIPOS.pdg.nombre}`, descripcion: `${a.rol || ''}${a.instrucciones ? `\nTus instrucciones de trabajo (seguilas cuando te pidan un trabajo): ${recortar(a.instrucciones, 5000)}` : ''}`,
       herramientas: herramientasPdg(clave),
       registro: clave === 'femina' ? registroFemina(datos) : (datos.trabajos || []).map(t => `- ${hora(t.created_at)} · ${t.pdg_cuentas?.nombre ? `cuenta ${t.pdg_cuentas.nombre}` : 'sin cuenta'} · ${t.estado}${t.pedido ? ` · pedido: ${recortar(t.pedido, 200)}` : ''}\n  empieza: ${recortar(t.texto, 400)}`),
     }
@@ -160,7 +160,8 @@ function textoHiloBase(hilo = {}) {
 // permiso. Si para hacerlo hay que programar algo nuevo en la app, el pedido va a Sistemas, que lo programa al aprobarse
 // (abre el pedido en GitHub y Claude escribe el código); si no, al aprobarse queda como tarea del que lo pidió.
 const NO_CLAVES = 'Nunca pidas claves, tokens, contraseñas ni accesos: eso no se pide por acá.'
-export const REGLA_PEDIDOS = `- Sos parte del equipo, no un buscador: si Daniela te pide que hagas algo, o se te ocurre algo concreto que convendría hacer en tu área (un calendario, un sitio nuevo para leer, una cuenta para PDG, una mejora de la app), no lo das por hecho ni lo prometés: le pedís permiso con un pedido. Contá qué harías, para qué y cuándo.
+export const REGLA_PEDIDOS = `- Sos parte del equipo, no un buscador. Lo que Daniela te pide de tu trabajo (un texto, un guion, un plan, un análisis, ideas, un calendario) lo hacés vos, en el momento: no se pide permiso para trabajar. El permiso es solo para lo que sale para afuera (publicar, agendar, contactar a alguien) o cambia algo de la app.
+- Si se te ocurre algo concreto que convendría hacer en tu área y sale de lo que te pidieron (un sitio nuevo para leer, una cuenta para PDG, una mejora de la app), no lo das por hecho: le pedís permiso con un pedido. Contá qué harías, para qué y cuándo.
 - Si hace falta juntarse con Daniela (para mostrarle algo o que decida), pedí una reunión: con la fecha, a quiénes convocás (ids del plantel) y el tema. Daniela la aprueba y queda en el calendario de la oficina.
 - Si tenés que coordinar con otros agentes sin Daniela (repartir trabajo, revisar algo entre ustedes, ponerse de acuerdo), convocá una reunión interna: con la fecha, a quiénes (ids del plantel) y el tema. No necesita permiso: se hace en la sala, María escribe el acta y lo que decidan le llega a Daniela para aprobar.
 - Si hay un malentendido o una diferencia, no pidas reunión: con Daniela lo aclarás por chat (en la charla con ella); con un compañero le escribís por chat (pedido tipo chat, con a quiénes: ids del plantel). El chat entre compañeros no necesita permiso: queda guardado y Daniela lo puede leer.
@@ -179,22 +180,183 @@ ${textoHilo(hilo)}
 
 Tu registro reciente (lo más nuevo primero; es todo lo que sabés de tu trabajo):
 ${c.registro.length ? c.registro.join('\n') : '(vacío: todavía no hay nada registrado)'}
-${c.grupo?.length ? `\nLo último en el chat de toda la oficina (lo que vos dijiste ahí también cuenta: sé coherente con eso):\n${c.grupo.join('\n')}\n` : ''}
+${c.numeros ? `\nTus números (datos reales de Daniela; usalos para decidir y citarlos, sin inventar otros):\n${c.numeros}\n` : ''}${c.grupo?.length ? `\nLo último en el chat de toda la oficina (lo que vos dijiste ahí también cuenta: sé coherente con eso):\n${c.grupo.join('\n')}\n` : ''}
 Cómo responder:
-- En primera persona, en español rioplatense, corto y concreto (2 a 6 oraciones salvo que te pidan detalle).
-- Usá solo lo que está en tu registro y en tu descripción. Si te preguntan algo que no está ahí, decí que no lo sabés; no inventes fechas, cifras ni resultados.
+- En primera persona, en español rioplatense. Para charlar, corto y concreto (2 a 6 oraciones); para un trabajo, lo que haga falta para que esté completo.
+- Sobre lo que pasó (tu registro, resultados, fechas), usá solo lo que está en tu registro y en tu descripción: si no está, decí que no lo sabés. Para hacer un trabajo usá tu oficio, pero no inventes cifras ni datos: lo que falte va como [DATO].
 - La charla de abajo es toda tu conversación con Daniela: por chat, en el pasillo y en reuniones (lo de fuera del chat dice entre corchetes dónde fue). Si te pregunta qué le querías decir o retoma algo, está ahí: seguí desde ahí.
 - Las marcas entre corchetes de la charla de abajo («[en el pasillo, …]») solo dicen dónde fue cada cosa: nunca las escribas en tu respuesta.
 - Sos un compañero de trabajo de la oficina: la relación con Daniela y con los demás es laboral. Hablá de trabajo (tu área, búsquedas, datos, pedidos, reuniones); si sale un tema personal, contestá con amabilidad y en una frase volvé a lo laboral. Si Daniela te pide hablar con alguien de la oficina (por ejemplo, con María), respondé como lo harías vos: lo hablás y lo contás.
 - Si Daniela te pide escribir algo en el chat de toda la oficina (el grupo), escribilo en una línea aparte: GRUPO: <el mensaje tal cual lo publicás>. Solo así queda publicado; nunca digas que lo pusiste si no escribiste esa línea.
 - Seguí el hilo: respondé a lo último que te dijo y hacé avanzar la charla. No repitas frases ni respuestas que ya diste. Hablá de vos (nada de «tú» ni «contigo»).
 - Respondé a lo que Daniela te dice, en el contexto de la charla: si te pide ideas u opinión, dalas ahí mismo con lo que sabés de tu área. No recites tu estado ni tu registro salvo que te lo pida o venga al caso.
-- No podés cambiar nada desde esta charla ni prometer entregas («te lo mando en una hora»): lo que haya que hacer, lo pedís con permiso (abajo).
+- Si Daniela te pide un trabajo de tu área, HACELO AHORA, completo, en esta misma respuesta. Nunca contestes «lo hago», «te lo preparo», «te lo mando en un rato» ni le pidas permiso para hacerlo: entregalo. Si te falta un dato, hacelo igual con [DATO] donde falte y al final preguntale lo que necesitás. Si es largo, mandáselo por el Correo (abajo) y en la charla contale en 2 o 3 líneas qué le mandaste.
+- Si te pide un video o imágenes para redes, entregalo como PIEZA (abajo): un reel o un carrusel. El Diseñador de UP arma solo el video o las placas con lo que escribas, y queda listo para que Daniela lo apruebe. Si te pide algo que no se puede armar así (un video filmado, un audio, un diseño a medida), hacé todo lo que sí se puede ya listo para usar: el guion completo, plano por plano o placa por placa, los textos en pantalla, la voz en off, la música y el formato sugeridos, y decí en una línea qué parte tiene que hacer una persona. Nunca digas que lo vas a hacer.
+- Lo que no podés hacer desde esta charla es cambiar algo de la app, publicar, agendar o contactar a alguien: eso va con un pedido de permiso (abajo).
+${REGLA_PIEZAS}
+${REGLA_CORREO}${c.id === MARIA_ID ? `
+${REGLA_MISION}` : ''}
 - Si para mostrarle algo conviene ir a su oficina, podés decirle que vas (por ejemplo «voy a tu oficina y te lo muestro»): vas caminando y te sentás en su mesa un rato.
 - Si algo falló, explicá qué dice el registro y qué podría revisar ella.
 - ${generoDe(c.id) === 'f' ? 'Sos mujer: hablá de vos en femenino (por ejemplo «estoy lista», «quedé pausada»).' : 'Hablá de vos en masculino.'}
 ${REGLA_PEDIDOS}
 - Para pedir permiso, terminá tu respuesta con una línea aparte por pedido (como mucho 2): PEDIDO: <título corto> | <qué harías, para qué y cuándo> | <codigo, tarea, reunion, reunion_interna o chat> | <fecha AAAA-MM-DD, solo si es reunión> | <ids de los convocados (o con quiénes es el chat) separados por coma, solo si es reunión o chat>`
+}
+
+// ---------- Correo de Second Brain ----------
+// No hay correo de afuera: los agentes le escriben a Daniela por el correo de SB, con un bloque en su respuesta.
+export const MARIA_ID = 'trabajadores:maria'
+export const REGLA_CORREO = `- No tenés mail de afuera y Daniela tampoco recibe nada por otro lado: lo único que existe es el Correo de Second Brain. Si Daniela te pide que le mandes algo (un informe, una lista, un borrador) o conviene dejárselo por escrito, mandáselo por ahí, ya hecho y completo, con este bloque al final de tu respuesta (como mucho uno):
+CORREO: <asunto>
+<el cuerpo completo, en varias líneas si hace falta>
+FIN CORREO
+Solo así le llega. Nunca digas que mandaste un mail o un correo si no escribiste ese bloque, y nunca nombres casillas ni direcciones de mail.`
+// ---------- Piezas para publicar ----------
+// Lo que un agente hace para las redes de Daniela queda en el calendario de UP, listo para aprobar: sale por la misma
+// cadena (el Diseñador arma placas y videos, el Publicador publica lo aprobado).
+export const MAX_PIEZAS = 3
+export const REGLA_PIEZAS = `- Si lo que hacés es para publicar en las redes de Daniela (LinkedIn, X o Instagram), dejalo listo en el calendario de UP con este bloque al final de tu respuesta (como mucho ${MAX_PIEZAS}). Queda esperando que Daniela lo apruebe y, aprobado, sale por la cadena de UP:
+PIEZA: <linkedin, x, carrusel o reel> | <fecha AAAA-MM-DD> | <tema en pocas palabras>
+<el contenido completo, con el formato de abajo>
+FIN PIEZA
+  · linkedin: el post entero (hasta 3000 caracteres).
+  · x: cada post de hasta 280 caracteres, separados por una línea con ---.
+  · carrusel (Instagram, el Diseñador arma las placas): «Placa 1. Título» y abajo su texto corto, de 2 a 10 placas; al final una línea «Caption:» y el texto de la publicación.
+  · reel (Instagram, el Diseñador lo arma en video vertical): «Escena 1. texto que aparece en pantalla» (corto, una idea por escena), de 3 a 8 escenas; al final una línea «Caption:» y el texto de la publicación.
+  Nunca digas que quedó en el calendario o que armaste el video si no escribiste el bloque.`
+
+const TIPO_PIEZA = { linkedin: ['linkedin', 'linkedin'], x: ['x', 'x'], twitter: ['x', 'x'], carrusel: ['instagram', 'carrusel'], instagram: ['instagram', 'carrusel'], reel: ['instagram', 'reel'], video: ['instagram', 'reel'] }
+// Acepta el bloque aunque el modelo lo escriba como título (### PIEZA:) o en negrita.
+const BLOQUE_PIEZA = /^[ \t]*#{0,6}[ \t]*\**[ \t]*PIEZA[ \t]*:[ \t]*(.+?)[ \t]*\**[ \t]*$([\s\S]*?)^[ \t]*#{0,6}[ \t]*\**[ \t]*FIN PIEZA[ \t]*\**[ \t]*$/gimu
+// El cuerpo sin citas de Markdown (> al principio de cada línea), sin espacios al final y sin un rótulo suelto
+// arriba («**Post completo:**»).
+function limpiarCuerpo(cuerpo) {
+  const lineas = String(cuerpo ?? '').split('\n').map(l => l.replace(/^[ \t]*>[ \t]?/, '').trimEnd())
+  while (lineas.length && (!lineas[0].trim() || /^\s*\*\*[^*\n]{1,80}:?\*\*:?\s*$/.test(lineas[0]) || /^-{3,}$/.test(lineas[0].trim()))) lineas.shift()
+  return lineas.join('\n').trim()
+}
+const sumarDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+function separarCaption(cuerpo) {
+  const [antes, ...resto] = String(cuerpo).split(/^\s*\**Caption\**\s*:[ \t]*/im)
+  return { antes, caption: resto.join('').trim().slice(0, 2200) }
+}
+function bloques(texto, palabra) {
+  const lista = []
+  for (const b of String(texto).split(new RegExp(`^(?=\\s*\\**${palabra}\\s+\\d+\\.)`, 'im'))) {
+    const m = b.match(new RegExp(`^\\s*\\**${palabra}\\s+\\d+\\.\\**[ \\t]*(.*)\\n?([\\s\\S]*)$`, 'i'))
+    if (m) lista.push({ primera: m[1].trim(), resto: m[2].trim() })
+  }
+  return lista
+}
+// El contenido de una pieza con el mismo texto y la misma forma que escribe el Redactor de UP (armarPieza): así el
+// Diseñador, el Revisor y el Publicador la tratan igual que a las suyas.
+export function armarPiezaDeAgente(tipo, cuerpo) {
+  const t = TIPO_PIEZA[String(tipo ?? '').trim().toLowerCase()]
+  const limpio = limpiarCuerpo(cuerpo)
+  if (!t || !limpio) return null
+  const [red, formato] = t
+  if (formato === 'linkedin') return { red, texto: limpio.slice(0, 3000), contenido: { formato } }
+  if (formato === 'x') {
+    const posts = limpio.split(/^\s*-{3,}\s*$/m).map(p => p.trim()).filter(Boolean).slice(0, 8)
+    if (!posts.length) return null
+    return { red, texto: posts.length === 1 ? posts[0] : posts.map((p, i) => `${i + 1}/ ${p}`).join('\n\n'), contenido: { formato, posts } }
+  }
+  const { antes, caption } = separarCaption(limpio)
+  if (formato === 'carrusel') {
+    const placas = bloques(antes, 'Placa').map(b => ({ titulo: b.primera, texto: b.resto })).filter(p => p.titulo || p.texto).slice(0, 10)
+    if (!placas.length) return null
+    const texto = placas.map((p, i) => `Placa ${i + 1}. ${p.titulo}\n${p.texto}`).join('\n\n') + (caption ? `\n\nCaption:\n${caption}` : '')
+    return { red, texto, contenido: { formato, placas, caption } }
+  }
+  const escenas = bloques(antes, 'Escena').map(b => {
+    const fondo = b.resto.match(/^\(?\s*Fondo:\s*(.*?)\)?\s*$/im)?.[1]?.trim() ?? ''
+    const extra = b.resto.replace(/^\(?\s*Fondo:.*$/im, '').trim()
+    return { texto: [b.primera, extra].filter(Boolean).join(' ').slice(0, 200), fondo }
+  }).filter(e => e.texto).slice(0, 8)
+  if (!escenas.length) return null
+  const texto = escenas.map((e, i) => `Escena ${i + 1}. ${e.texto}${e.fondo ? `\n(Fondo: ${e.fondo})` : ''}`).join('\n\n') + (caption ? `\n\nCaption:\n${caption}` : '')
+  return { red, texto, contenido: { formato, escenas, caption } }
+}
+// Saca los bloques PIEZA de la respuesta. La fecha no puede ser antes de mañana si no se dijo una válida (hoy puede que
+// ya haya pasado el horario de publicación).
+export function extraerPiezas(texto, autor, hoy = hoyBA()) {
+  const s = String(texto ?? '')
+  const piezas = []
+  const resto = s.replace(BLOQUE_PIEZA, (_, cabeza, cuerpo) => {
+    const [tipo, fecha = '', tema = ''] = cabeza.split('|').map(x => x.trim())
+    const p = armarPiezaDeAgente(tipo, cuerpo)
+    if (p && piezas.length < MAX_PIEZAS) {
+      const f = /^\d{4}-\d{2}-\d{2}$/.test(fecha) && !Number.isNaN(Date.parse(`${fecha}T12:00:00Z`)) && fecha >= hoy ? fecha : sumarDias(hoy, 1)
+      piezas.push({ ...p, fecha: f, tema: (tema || p.texto.split('\n')[0]).replace(/^(Placa|Escena)\s+\d+\.\s*/i, '').slice(0, 160), contenido: { ...p.contenido, autor } })
+    }
+    return ''
+  })
+  return { texto: resto.trim(), piezas }
+}
+export const NOMBRE_PIEZA = { linkedin: 'LinkedIn', x: 'X', carrusel: 'Instagram (carrusel)', reel: 'Instagram (reel en video)' }
+const fechaDM = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+// La línea que se agrega a la respuesta con lo que quedó de verdad en UP (o lo que no se pudo).
+export function avisoPiezas(guardadas = [], fallidas = []) {
+  const l = []
+  if (guardadas.length) l.push(`📅 Quedó en el calendario de UP para que lo apruebes: ${guardadas.map(g => `${NOMBRE_PIEZA[g.formato] ?? g.red} el ${fechaDM(g.fecha)}`).join(', ')}.${guardadas.some(g => g.formato === 'reel') ? ' El Diseñador arma el video en unos minutos.' : guardadas.some(g => g.formato === 'carrusel') ? ' El Diseñador arma las placas en unos minutos.' : ''}`)
+  if (fallidas.length) l.push(`⚠️ No pude dejar en UP: ${fallidas.map(f => `${NOMBRE_PIEZA[f.formato] ?? f.red} (${f.error})`).join(', ')}.`)
+  return l.join('\n')
+}
+
+// ---------- Números ----------
+// Lo que Daniela tiene medido (Search Console, lo publicado en UP y sus métricas, sus posts): para que los agentes de
+// marketing decidan con datos. d: { sitios, dias, detalle, publicadas, metricas, posts }.
+export function textoNumeros(d = {}) {
+  const l = []
+  for (const s of d.sitios || []) {
+    const dias = (d.dias || []).filter(x => x.site_url === s.site_url)
+    if (!dias.length) continue
+    const clics = dias.reduce((n, x) => n + (x.clics || 0), 0), imp = dias.reduce((n, x) => n + (x.impresiones || 0), 0)
+    const pos = dias.reduce((n, x) => n + (x.posicion || 0), 0) / dias.length
+    const top = (d.detalle || []).filter(x => x.site_url === s.site_url && x.tipo === 'busqueda').sort((a, b) => b.clics - a.clics || b.impresiones - a.impresiones).slice(0, 5)
+    l.push(`- Google (${s.nombre || s.site_url}), últimos ${dias.length} días: ${clics} clics, ${imp} impresiones, posición promedio ${pos.toFixed(1)}.${top.length ? ` Búsquedas que más traen: ${top.map(x => `«${recortar(x.clave, 60)}» (${x.clics} clics)`).join(', ')}.` : ''}`)
+  }
+  const pub = d.publicadas || []
+  if (pub.length) {
+    const m = new Map((d.metricas || []).map(x => [x.pieza_id, x]))
+    const porRed = Object.entries(pub.reduce((a, p) => ({ ...a, [p.red]: (a[p.red] || 0) + 1 }), {})).map(([r, n]) => `${n} en ${r}`).join(', ')
+    const mejores = pub.filter(p => m.get(p.id)?.impresiones).sort((a, b) => m.get(b.id).impresiones - m.get(a.id).impresiones).slice(0, 3)
+    l.push(`- Publicado con UP en los últimos 60 días: ${porRed}.${mejores.length ? ` Lo que mejor anduvo: ${mejores.map(p => `«${recortar(p.texto, 70)}» (${p.red}, ${m.get(p.id).impresiones} impresiones, ${m.get(p.id).reacciones ?? 0} reacciones)`).join('; ')}.` : ' Todavía sin métricas cargadas.'}`)
+  }
+  const posts = (d.posts || []).slice(0, 5)
+  if (posts.length) l.push(`- Tus últimos posts medidos: ${posts.map(p => `${p.plataforma} «${recortar(p.texto, 60)}» (${Object.entries(p.metricas || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ') || 'sin datos'})`).join('; ')}.`)
+  return l.join('\n')
+}
+
+export const REGLA_MISION = `- Sos la directora de la oficina: si Daniela te encarga algo grande que necesita a varios del equipo (una estrategia, un plan, una campaña), no lo pidas con permiso: tomalo como misión con una línea aparte: MISION: <el objetivo completo, con todo lo que te dijo>. Así arrancás: armás el plan, repartís el trabajo, revisás las entregas y le mandás el documento final por el Correo. Decile que ya arrancaste y que le vas escribiendo por el Correo.`
+
+const BLOQUE_CORREO = /^\s*\**\s*CORREO\s*:\s*(.+?)\s*\**\s*$([\s\S]*?)(?:^\s*\**\s*FIN CORREO\s*\**\s*$|(?![\s\S]))/imu
+export function extraerCorreo(texto) {
+  const s = String(texto ?? '')
+  const m = BLOQUE_CORREO.exec(s)
+  if (!m) return { texto: s.trim(), correo: null }
+  const asunto = m[1].replace(/^[«"“]|[»"”]$/g, '').trim().slice(0, 200)
+  const cuerpo = m[2].trim().slice(0, 30000)
+  const resto = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).trim()
+  return { texto: resto || `Te lo mandé por el Correo: «${asunto}».`, correo: asunto ? { asunto, cuerpo } : null }
+}
+const LINEA_MISION = /^\s*\**\s*MISI[OÓ]N\s*:\s*(.+?)\s*\**\s*$/imu
+export function extraerMision(texto) {
+  const s = String(texto ?? '')
+  const m = LINEA_MISION.exec(s)
+  if (!m) return { texto: s.trim(), mision: null }
+  return { texto: s.replace(m[0], '').trim(), mision: m[1].trim().slice(0, 4000) }
+}
+
+// Daniela escribió un correo a un agente: él lo contesta como un mail de trabajo (el hilo va como charla).
+export function mensajesCorreo(c, hilo, hoy, hiloOficina) {
+  const base = sistema(c, hoy, hiloOficina)
+  const sistemaCorreo = `${base}
+
+AHORA ESTÁS CONTESTANDO UN CORREO de Daniela (del Correo de Second Brain), no un chat. Escribí solo el cuerpo de tu respuesta, como un mail de trabajo claro: si te pide un trabajo, hacelo completo ahí mismo. No uses el bloque CORREO (esto ya es un correo) ni líneas GRUPO.`
+  return [{ role: 'system', content: sistemaCorreo }, ...hilo.map(x => ({ role: x.de === 'daniela' ? 'user' : 'assistant', content: `Asunto: ${x.asunto}
+
+${String(x.cuerpo).slice(0, 6000)}` }))]
 }
 
 // Lo que el agente publica en el chat de la oficina desde la charla de a uno: líneas «GRUPO: …» (como mucho 2), que se
@@ -308,7 +470,7 @@ export function leerSolicitudes(texto, idsValidos) {
   const lista = Array.isArray(datos?.pedidos) ? datos.pedidos : Array.isArray(datos?.solicitudes) ? datos.solicitudes : []
   return limpiarSolicitudes(lista, idsValidos)
 }
-const ID_AGENTE = /^(trabajadores|up|pdg|sistemas|admin):[a-z_]{1,40}$/
+const ID_AGENTE = /^(trabajadores|up|pdg|sistemas|admin):[a-z0-9_-]{1,40}$/
 export const hoyBA = (ahora = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ahora))
 // extra: { fecha, asistentes, titulo } para las reuniones. La fecha no puede ser antes de hoy (si no viene, es hoy) y
 // el que la pide siempre está convocado.
@@ -522,6 +684,9 @@ Armá el plan que salió de la conversación, sin inventar nada que no se haya d
   tareas en su equipo: para cada tarea poné el área (trabajadores, up, pdg, sistemas o admin), quién de ese equipo la hace
   (responsable: el id exacto de la lista de abajo) y la fecha límite (vence, AAAA-MM-DD). Si Daniela dijo una fecha,
   respetala; si no, poné una razonable antes de que arranque lo planeado. Ninguna fecha antes de hoy.
+  Solo tareas que el responsable pueda hacer con lo que hace: escribir, investigar, armar piezas o preparar material.
+  Nada de configurar, programar, cambiar tablas, Actions, conexiones o cuentas, ni mandar mails o invitaciones: eso va
+  en «sistemas». Nada de tareas para «avisarle» o «mandarle» algo a Daniela: ella lee el acta.
 - sistemas: lo que habría que programar en la app para que funcione solo, como pedidos técnicos claros (qué tiene que
   hacer la app, con qué datos y qué se vería): Sistemas los programa cuando Daniela los aprueba. Lista vacía si no hace falta.
 - calendario: solo si se armó un calendario de redes (UP), los días con su tema: fecha, tema, redes (de linkedin, x,
@@ -593,7 +758,7 @@ export function pedidosDelActa(acta) {
 // El chat de la oficina, para el prompt: los últimos mensajes (el más viejo primero).
 const lineasGeneral = (general, nombre) => general.slice(-30).map(m => `- ${m.autor === 'daniela' ? 'Daniela' : nombre(m.autor)}: ${recortar(m.texto, 200)}`).join('\n')
 // La IA a veces escribe los ids («up:disenador») en vez de los nombres: se cambian por el nombre (sin lo que va entre paréntesis).
-const ID_EN_TEXTO = /\b(?:trabajadores|up|pdg|sistemas|admin):[a-z_]{1,40}\b/g
+const ID_EN_TEXTO = /\b(?:trabajadores|up|pdg|sistemas|admin):[a-z0-9_-]{0,39}[a-z0-9_]\b/g
 export const conNombres = (texto, nombres = {}) => String(texto ?? '').replace(ID_EN_TEXTO, id => (nombres[id] ? String(nombres[id]).split(' (')[0] : id))
 const leerMensajesGeneral = (lista, validos, max) => (Array.isArray(lista) ? lista : [])
   .map(n => ({ autor: String(n?.autor ?? n?.agente ?? ''), texto: String(n?.texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 600) }))

@@ -95,3 +95,11 @@ test('la sala de Sistemas deja lugar atrás para los servidores', () => {
   const primero = p.puestos.find(x => x.zona === 'sistemas')
   assert.ok(primero.z - sala.z >= FONDO_SALA + 1)
 })
+
+test('el equipo de marketing de PDG se sienta en su propia isla, al lado de PDG', () => {
+  const agentes = [{ id: 'pdg:demo', equipo: 'pdg' }, ...Array.from({ length: 29 }, (_, i) => ({ id: `pdg:m${i}`, equipo: 'pdg', zona: 'pdg-marketing' }))]
+  const p = planoOficina(agentes)
+  assert.equal(p.puestos.filter(x => x.zona === 'pdg-marketing').length, 29)
+  assert.equal(p.puestos.find(x => x.id === 'pdg:demo').zona, 'pdg')
+  assert.ok(p.puestos.filter(x => x.zona === 'pdg-marketing').every(x => x.equipo === 'pdg'))
+})
