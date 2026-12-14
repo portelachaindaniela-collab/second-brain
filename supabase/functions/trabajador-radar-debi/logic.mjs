@@ -1,4 +1,4 @@
-// Radar laboral de Debi: busca ofertas en LinkedIn, Bumeran y ZonaJobs, descarta las que no le sirven y escribe las
+// BOOCA, el radar laboral de Debi: busca ofertas en LinkedIn, Bumeran y ZonaJobs, descarta las que no le sirven y escribe las
 // que van en la pestaña oculta "Datos LinkedIn" de su planilla (la pestaña "Ofertas" las muestra sola con una
 // fórmula). Después le manda un mail con las novedades y el link. Acá va todo lo que no llama a la red ni a la base.
 import { armarProveedores } from '../_shared/ia.mjs'
@@ -246,6 +246,7 @@ export function cuerpoMail(nuevas, linkPlanilla) {
 <p>${nuevas.length === 1 ? 'Apareció una oferta nueva que te puede servir:' : `Aparecieron ${nuevas.length} ofertas nuevas que te pueden servir:`}</p>
 <ul style="padding-left:18px">${items}</ul>
 <p>Están todas juntas en tu planilla, de la más nueva a la más vieja:<br><a href="${escapar(linkPlanilla)}" style="font-size:18px">Abrir mi planilla de ofertas</a></p>
+<p>BOOCA</p>
 <p style="color:#777;font-size:13px">Este mail sale solo cuando hay ofertas nuevas.</p>
 </div>`
 }

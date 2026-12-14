@@ -30,6 +30,7 @@
   --id-arena: #e6cf9f;
   --id-fucsia: #e86df2;
   --id-bordo: #e0566e;
+  --id-menta: #7ee0c3;
   /* Paleta de gráficos: todos los gráficos sacan sus colores de la paleta de identidad (la de "Qué trajo cada uno").
      Una serie por trabajador usa el color de ese trabajador; el resto usa estos nombres. */
   --grafico-dato: var(--id-azul);
