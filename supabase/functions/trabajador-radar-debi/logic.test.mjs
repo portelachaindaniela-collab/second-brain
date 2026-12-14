@@ -159,3 +159,56 @@ test('parámetros y permiso de mail', () => {
   assert.equal(u.searchParams.get('scope'), SCOPE_MAIL)
   assert.equal(u.searchParams.get('include_granted_scopes'), 'true')
 })
+
+test('Computrabajo: lee el listado y la fecha relativa', async () => {
+  const { leerListaComputrabajo, fechaRelativa, claveOferta } = await import('./logic.mjs')
+  const html = `<article class="box_offer sel " data-id='B9BBED4AC1BBD0CF61373E686DCF3405'>
+    <h2 class="fs18 fwB prB"><a class="js-o-link fc_base" href="/ofertas-de-trabajo/oferta-de-trabajo-de-analista-de-fraude-en-retiro-B9BBED4AC1BBD0CF61373E686DCF3405#lc=x">
+      Analista de Fraude </a></h2>
+    <p class="dFlex vm_fx fs16 fc_base mt5"><span class="fwB">3,8</span><a class="fc_base t_ellipsis" href="x" offer-grid-article-company-url> Solventa </a></p>
+    <p class="fs16 fc_base mt5">
+        <span class="mr10">Retiro, Capital Federal</span></p>
+    <p class="fs13 fc_aux mt15">Hace  2  d&#xED;as</p></article>`
+  const [o] = leerListaComputrabajo(html, '2026-12-14')
+  assert.equal(o.titulo, 'Analista de Fraude')
+  assert.equal(o.empresa, 'Solventa')
+  assert.equal(o.lugar, 'Retiro, Capital Federal')
+  assert.equal(o.fecha, '2026-12-12')
+  assert.equal(claveOferta(o.link), 'ct:B9BBED4AC1BBD0CF61373E686DCF3405')
+  assert.equal(fechaRelativa('Ayer', '2026-12-14'), '2026-12-13')
+  assert.equal(fechaRelativa('Hace 5 horas', '2026-12-14'), '2026-12-14')
+  assert.equal(fechaRelativa('Hace más de 30 días', '2026-12-14'), '')
+})
+
+test('Computrabajo: el detalle corta antes de lo que es del sitio', async () => {
+  const { leerDetalleComputrabajo } = await import('./logic.mjs')
+  const d = leerDetalleComputrabajo(`<div class="mb40" div-link="oferta"><h2>Descripción de la oferta</h2><p>Buscamos estudiante avanzado.</p>
+    <ul class="disc mbB"><li>Educación mínima: Universitario</li></ul><p class="fc_aux fs13 mbB mtB">Palabras clave: legal</p><p>Ofertas similares</p></div>`)
+  assert.match(d.descripcion, /estudiante avanzado/)
+  assert.match(d.descripcion, /Educación mínima/)
+  assert.doesNotMatch(d.descripcion, /Palabras clave|similares/)
+  assert.equal(leerDetalleComputrabajo('<html>nada</html>'), null)
+})
+
+test('solo acepta el token del workflow de BOOCA en master de este repo', async () => {
+  const { oidcValido } = await import('./logic.mjs')
+  const ok = { repository: 'portelachaindaniela-collab/second-brain', workflow_ref: 'portelachaindaniela-collab/second-brain/.github/workflows/radar-debi.yml@refs/heads/master' }
+  assert.equal(oidcValido(ok), true)
+  assert.equal(oidcValido({ ...ok, workflow_ref: ok.workflow_ref.replace('master', 'otra') }), false)
+  assert.equal(oidcValido({ ...ok, repository: 'otra/second-brain' }), false)
+})
+
+test('de lo que manda la Action solo pasan ofertas de los cuatro portales', async () => {
+  const { ofertasRecibidas } = await import('./logic.mjs')
+  assert.equal(ofertasRecibidas('x'), null)
+  const r = ofertasRecibidas([
+    { portal: 'Bumeran', id: '1', link: 'https://www.bumeran.com.ar/empleos/analista-1234567.html', titulo: 'Analista', fecha: '2026-12-10', descripcion: 'texto' },
+    { portal: 'Otro', link: 'https://malo.com/x' },
+    { portal: 'Linkedin', link: 'https://malo.com/jobs/view/123456789' },
+    { portal: 'Linkedin', id: '4100000000', link: 'https://www.linkedin.com/jobs/view/4100000000', titulo: 'Paralegal', fecha: 'ayer' },
+  ])
+  assert.equal(r.length, 2)
+  assert.deepEqual(r[0].detalle, { descripcion: 'texto', cerrada: false })
+  assert.equal(r[1].detalle, null)
+  assert.equal(r[1].fecha, '')
+})

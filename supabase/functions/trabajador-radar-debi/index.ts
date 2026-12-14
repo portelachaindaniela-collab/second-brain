@@ -1,15 +1,18 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 import { identificarCorrida, abrirCorrida, cerrarCorrida, HEADER_SECRETO } from "../_shared/trabajador.mjs";
 import { conRespaldo, llamarModelo, ErrorIA } from "../_shared/ia.mjs";
 import {
   TRABAJADOR, PESTANA, TERMINOS, DIAS_VIGENCIA, SITIOS_NAVENT, proveedores, claveOferta, urlListaLinkedin, urlDetalleLinkedin,
   leerListaLinkedin, leerDetalleLinkedin, cuerpoBusquedaNavent, ofertaNavent, textoFichaNavent, descartePorTitulo,
   descartePorRequisitos, mensajesIA, leerVeredicto, fila, combinarFilas, asuntoMail, cuerpoMail, mailCrudo, tiene,
-  SCOPE_MAIL, urlPermisoMail, leerParametros, mailValido,
+  SCOPE_MAIL, urlPermisoMail, leerParametros, mailValido, OIDC, oidcValido, ofertasRecibidas,
 } from "./logic.mjs";
 
-// Lo corre pg_cron dos veces por día (con el secreto de Vault) o el botón [correr] del panel (con la sesión).
+// Lo corre la GitHub Action radar-debi (token OIDC en x-github-oidc), que busca en los portales y manda acá las ofertas
+// ya abiertas: desde los servidores de Supabase, Bumeran y LinkedIn no responden. También lo corre pg_cron dos veces por
+// día (con el secreto de Vault) o el botón [correr] del panel (con la sesión): ahí busca por su cuenta como pueda.
 // Escribe en la planilla de Debi con la conexión de Google de la dueña (la planilla es suya) y le manda el mail
 // desde su Gmail. Lo que revisó queda en radar_debi_vistas para no volver a evaluarlo.
 const cors = {
@@ -94,7 +97,30 @@ async function abrir(o: any, estado: any) {
   return o.descripcion ? { descripcion: o.descripcion, cerrada: false } : null;
 }
 
-async function correr(admin: any, ownerId: string) {
+const llavesGitHub = createRemoteJWKSet(new URL(`${OIDC.emisor}/.well-known/jwks`));
+async function deLaAction(admin: any, req: Request) {
+  const token = req.headers.get("x-github-oidc");
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, llavesGitHub, { issuer: OIDC.emisor, audience: OIDC.audiencia });
+    if (!oidcValido(payload)) return { error: "Este workflow no puede correr a BOOCA." };
+  } catch { return { error: "Token de GitHub inválido." }; }
+  const { data } = await admin.from("trabajadores").select("owner_id").eq("clave", TRABAJADOR).maybeSingle();
+  return data?.owner_id ? { ownerId: data.owner_id, origen: "cron", anotar: true } : { error: "BOOCA no está configurado." };
+}
+
+// Lo que ya se revisó o ya está en la planilla: la Action no lo vuelve a abrir.
+async function conocidas(admin: any, ownerId: string, token: string, planilla: string) {
+  const [{ data: vistas, error }, hoja] = await Promise.all([
+    admin.from("radar_debi_vistas").select("clave").eq("owner_id", ownerId),
+    google(token, `https://sheets.googleapis.com/v4/spreadsheets/${planilla}/values/${rango("A2:G")}`),
+  ]);
+  if (error) throw new Error(`No se pudo leer lo ya revisado: ${error.message}`);
+  const existentes: string[][] = hoja?.values ?? [];
+  return { existentes, claves: new Set<string>([...(vistas ?? []).map((v: any) => v.clave), ...existentes.map(f => claveOferta(f?.[5]))]) };
+}
+
+async function correr(admin: any, ownerId: string, recibidas: any[] | null = null) {
   const inicio = Date.now();
   const hoy = hoyAR();
   const { data: config } = await admin.from("trabajadores").select("parametros").eq("clave", TRABAJADOR).maybeSingle();
@@ -106,21 +132,15 @@ async function correr(admin: any, ownerId: string) {
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${p.planilla}/values`;
 
   const desde = new Date(Date.now() - DIAS_VIGENCIA * 86_400_000).toISOString();
-  const [{ data: vistas, error: eVistas }, hoja] = await Promise.all([
-    admin.from("radar_debi_vistas").select("clave").eq("owner_id", ownerId),
-    google(token, `${base}/${rango("A2:G")}`),
-  ]);
-  if (eVistas) throw new Error(`No se pudo leer lo ya revisado: ${eVistas.message}`);
-  const existentes: string[][] = hoja?.values ?? [];
-  const conocidas = new Set([...(vistas ?? []).map((v: any) => v.clave), ...existentes.map(f => claveOferta(f?.[5]))]);
+  const { existentes, claves: yaConocidas } = await conocidas(admin, ownerId, token, p.planilla);
 
   const estado = { linkedinFrenado: false, errores: [] as string[] };
-  const [deLinkedin, deBumeran, deZonaJobs] = await Promise.all([buscarLinkedin(estado), buscarNavent("Bumeran", estado), buscarNavent("ZonaJobs", estado)]);
+  const encontradas = recibidas ?? (await Promise.all([buscarLinkedin(estado), buscarNavent("Bumeran", estado), buscarNavent("ZonaJobs", estado)])).flat();
   const limite = desde.slice(0, 10);
   const candidatas = new Map<string, any>();
-  for (const o of [...deLinkedin, ...deBumeran, ...deZonaJobs]) {
+  for (const o of encontradas) {
     const clave = claveOferta(o.link);
-    if (conocidas.has(clave) || candidatas.has(clave) || (o.fecha && o.fecha < limite)) continue;
+    if (yaConocidas.has(clave) || candidatas.has(clave) || (o.fecha && o.fecha < limite)) continue;
     candidatas.set(clave, o);
   }
 
@@ -138,20 +158,27 @@ async function correr(admin: any, ownerId: string) {
     if (Date.now() - inicio > TIEMPO_MS || cuenta_.ia >= p.max_ia_por_corrida || iaCaida) { cuenta_.pendientes++; continue; }
     const porTitulo = descartePorTitulo(o.titulo);
     if (porTitulo) { await guardar(clave, o, { va: false, motivo: porTitulo }); cuenta_.descartadas++; continue; }
-    const detalle = await abrir(o, estado);
+    const detalle = o.detalle ?? (recibidas ? null : await abrir(o, estado));
     if (!detalle) { cuenta_.sin_detalle++; continue; }
     if (detalle.cerrada) { await guardar(clave, o, { va: false, motivo: "ya cerró" }); cuenta_.descartadas++; continue; }
     const porRequisitos = descartePorRequisitos(detalle.descripcion);
     if (porRequisitos) { await guardar(clave, o, { va: false, motivo: porRequisitos }); cuenta_.descartadas++; continue; }
     let v;
-    try {
-      cuenta_.ia++;
-      const { resultado } = await conRespaldo(provs, (prov: any) => llamarModelo(prov, { messages: mensajesIA({ ...o, descripcion: detalle.descripcion }), temperature: 0.1, max_tokens: 600 }, { timeoutMs: 40000 }));
-      v = leerVeredicto((resultado as any)?.content, o);
-    } catch (e) {
-      if (!(e instanceof ErrorIA)) throw e;
-      iaCaida = e.message; cuenta_.pendientes++; continue;
+    cuenta_.ia++;
+    // La IA gratis tiene un límite por minuto: si lo pasa se espera y se reintenta mientras quede tiempo.
+    for (let intento = 0; ; intento++) {
+      try {
+        const { resultado } = await conRespaldo(provs, (prov: any) => llamarModelo(prov, { messages: mensajesIA({ ...o, descripcion: detalle.descripcion }), temperature: 0.1, max_tokens: 600 }, { timeoutMs: 40000 }));
+        v = leerVeredicto((resultado as any)?.content, o);
+        break;
+      } catch (e) {
+        if (!(e instanceof ErrorIA)) throw e;
+        if ((e as any).info?.limite === "minuto" && intento < 3 && Date.now() - inicio < TIEMPO_MS - 45_000) { await dormir(20_000); continue; }
+        iaCaida = e.message;
+        break;
+      }
     }
+    if (iaCaida) { cuenta_.pendientes++; continue; }
     if (!v) { cuenta_.pendientes++; continue; } // respuesta ilegible: se reintenta en la próxima vuelta
     await guardar(clave, o, v);
     if (v.va) nuevas.push(fila(o, v, hoy)); else cuenta_.descartadas++;
@@ -183,7 +210,8 @@ async function correr(admin: any, ownerId: string) {
     cantidad: nuevas.length,
     payload: {
       nuevas: nuevas.map(f => `${f[1]} · ${f[2]} (${f[4]})`),
-      encontradas: deLinkedin.length + deBumeran.length + deZonaJobs.length,
+      busco: recibidas ? "GitHub" : "Supabase",
+      encontradas: encontradas.length,
       revisar: candidatas.size,
       ...cuenta_,
       borradas_por_viejas: viejas,
@@ -201,13 +229,28 @@ async function correr(admin: any, ownerId: string) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-  let quien;
+  let quien: any;
   const body = await req.json().catch(() => ({}));
   try {
-    quien = await identificarCorrida({ admin, req, clave: TRABAJADOR, body });
+    quien = await deLaAction(admin, req) ?? await identificarCorrida({ admin, req, clave: TRABAJADOR, body });
   } catch (e: any) {
     return json({ error: e?.message ?? String(e) }, e?.status ?? 500);
   }
+  if (quien.error) return json({ error: quien.error }, 401);
+
+  // La Action pregunta qué ya se conoce antes de abrir avisos.
+  if (body?.accion === "conocidas") {
+    if (quien.origen !== "cron") return json({ error: "Esto lo pide la búsqueda automática." }, 400);
+    try {
+      const { data: config } = await admin.from("trabajadores").select("parametros").eq("clave", TRABAJADOR).maybeSingle();
+      const p = leerParametros(config?.parametros);
+      const { data: cuenta } = await admin.from("oauth_accounts").select("*").eq("owner_id", quien.ownerId).eq("provider", "google").maybeSingle();
+      if (!cuenta || !p.planilla) return json({ error: "Falta Google o la planilla." }, 503);
+      const { claves } = await conocidas(admin, quien.ownerId, await tokenGoogle(admin, cuenta), p.planilla);
+      return json({ claves: [...claves] });
+    } catch (e) { return json({ error: (e as Error).message }, 502); }
+  }
+  const recibidas = quien.origen === "cron" ? ofertasRecibidas(body?.ofertas) : null;
 
   // Botón del panel: abre Google para sumar el permiso de mandar mails.
   if (body?.accion === "permiso_mail") {
@@ -222,7 +265,7 @@ Deno.serve(async (req: Request) => {
   let corrida = null;
   try {
     corrida = quien.anotar ? await abrirCorrida(admin, TRABAJADOR) : null;
-    const { cantidad, payload } = await correr(admin, quien.ownerId);
+    const { cantidad, payload } = await correr(admin, quien.ownerId, recibidas);
     await cerrarCorrida(admin, corrida, { estado: "ok", cantidad, payload } as any);
     return json({ id: corrida?.id, estado: "ok", ...payload });
   } catch (e) {

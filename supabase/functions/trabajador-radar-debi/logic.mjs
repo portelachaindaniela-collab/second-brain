@@ -1,4 +1,4 @@
-// BOOCA, el radar laboral de Debi: busca ofertas en LinkedIn, Bumeran y ZonaJobs, descarta las que no le sirven y escribe las
+// BOOCA, el radar laboral de Debi: busca ofertas en LinkedIn, Bumeran, ZonaJobs y Computrabajo, descarta las que no le sirven y escribe las
 // que van en la pestaña oculta "Datos LinkedIn" de su planilla (la pestaña "Ofertas" las muestra sola con una
 // fórmula). Después le manda un mail con las novedades y el link. Acá va todo lo que no llama a la red ni a la base.
 import { armarProveedores } from '../_shared/ia.mjs'
@@ -139,6 +139,48 @@ export function textoFichaNavent(ficha) {
   return { descripcion: lineas.filter(Boolean).join('\n'), cerrada: a.estado ? a.estado !== 'activo' : false }
 }
 
+// ── Computrabajo (HTML armado en el servidor; la búsqueda es difusa, por eso después se filtra por título) ──
+export const CT_BASE = 'https://ar.computrabajo.com'
+export const urlListaComputrabajo = termino => `${CT_BASE}/trabajo-de-${slug(termino)}`
+
+// "Hace 2 días" / "Ayer" / "Hace 5 horas" → aaaa-mm-dd. Lo que no se entiende queda vacío.
+export function fechaRelativa(txt, hoy) {
+  const t = normal(txt)
+  const dias = /hoy|instante|segundo|minuto|hora/.test(t) ? 0 : /ayer/.test(t) ? 1 : Number(t.match(/hace\s+(\d+)\s+dia/)?.[1] ?? NaN)
+  if (!Number.isFinite(dias)) return ''
+  return new Date(Date.parse(`${hoy}T12:00:00Z`) - dias * 86_400_000).toISOString().slice(0, 10)
+}
+
+export function leerListaComputrabajo(html, hoy) {
+  const ofertas = []
+  for (const art of String(html ?? '').split(/<article\s+class="box_offer/).slice(1)) {
+    const a = art.match(/<h2[^>]*>\s*<a[^>]*href="([^"#]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/)
+    if (!a) continue
+    const link = a[1].startsWith('/') ? CT_BASE + a[1] : a[1]
+    const id = art.match(/data-id='([0-9A-F]+)'/i)?.[1] ?? link.match(/-([0-9A-F]{20,})$/i)?.[1]
+    if (!id) continue
+    const empresa = sacar(art, /<a[^>]*offer-grid-article-company-url[^>]*>([\s\S]*?)<\/a>/)
+    ofertas.push({
+      portal: 'Computrabajo', id, link,
+      titulo: textoPlano(a[2]).replace(/\n/g, ' '),
+      empresa: empresa || 'Empresa sin nombre',
+      lugar: sacar(art, /<p class="fs16 fc_base mt5">\s*<span class="mr10">([\s\S]*?)<\/span>/),
+      fecha: fechaRelativa(sacar(art, /<p class="[^"]*fc_aux[^"]*">([\s\S]*?)<\/p>/), hoy),
+    })
+  }
+  return ofertas
+}
+
+// La descripción del aviso y sus requerimientos (lo que sigue, "Palabras clave" y demás, es del sitio).
+export function leerDetalleComputrabajo(html) {
+  const h = String(html ?? '')
+  const i = h.indexOf('div-link="oferta"')
+  if (i < 0) return /ya no est[aá] disponible|oferta (ha )?finalizad|no se encuentra activa/i.test(h) ? { descripcion: '', cerrada: true } : null
+  const bloque = h.slice(i).split(/<p class="fc_aux fs13[^"]*">\s*Palabras clave|<p class="fc_aux fs13">/)[0]
+  const descripcion = textoPlano(bloque.replace(/^[^>]*>/, ''))
+  return descripcion ? { descripcion, cerrada: false } : null
+}
+
 // ── Criterios ──
 // Lo que se ve en el título ya alcanza para descartar sin gastar IA.
 const TITULO_JEFE = /\b(gerente|jefe|jefa|jefatura|head|director[a]?|manager|vp|vice\s*president)\b/
@@ -178,8 +220,8 @@ export function mensajesIA(o) {
   return [
     { role: 'system', content: `Revisás ofertas de trabajo para una estudiante de Abogacía de Buenos Aires a la que le faltan 3 finales: NO es graduada ni tiene matrícula.
 Busca: (1) prevención de fraude y compliance (AML/PLA, KYC, investigación de fraude, riesgo operacional), (2) prevención de fraude en seguros (siniestros, verificación y liquidación de siniestros), (3) puestos para estudiantes de Abogacía (paralegal, asistente legal, pasantías).
-NO VA si: pide como obligatorio estar graduada, título, recibida, matrícula, "degree" o "bachelor" requerido; pide muchos años de experiencia muy específica (por ejemplo 2+ años de paralegal en EE.UU.); es de gerente o jefe; es de ventas; es de otro rubro (sistemas, salud, gastronomía, logística, etc.) o no tiene que ver con las tres búsquedas.
-SÍ VA si el título aparece como "valoramos", "nice to have", "preferred" o "deseable", o si acepta estudiantes avanzados. La zona no descarta.
+NO VA si: pide como obligatorio estar graduada, título, recibida, matrícula, "degree" o "bachelor" requerido; pide más de 5 años de experiencia; es de gerente o jefe; es de ventas; es de otro rubro (sistemas, salud, gastronomía, logística, etc.) o no tiene que ver con las tres búsquedas.
+SÍ VA si el título aparece como "valoramos", "nice to have", "preferred" o "deseable", o si acepta estudiantes avanzados. Ella tiene experiencia laboral: pedir hasta 5 años de experiencia NO descarta. La zona no descarta.
 Contestá SOLO un JSON: {"va": true|false, "motivo": "una frase corta en castellano", "puesto": "el puesto en castellano y simple, sin siglas raras, máximo 70 letras", "area": "Fraude y compliance" | "Seguros" | "Legal"}` },
     { role: 'user', content: `Título: ${o.titulo}\nEmpresa: ${o.empresa}\nLugar: ${o.lugar}\n\nDescripción:\n${String(o.descripcion || '(sin descripción: decidí por el título)').slice(0, 6000)}` },
   ]
@@ -293,3 +335,32 @@ export function leerParametros(p) {
   }
 }
 export const mailValido = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)
+
+// ── La búsqueda la hace la GitHub Action radar-debi (a los servidores de Supabase los portales los bloquean) ──
+// Se identifica con su token OIDC firmado por GitHub: no hay ningún secreto guardado en el repo.
+export const OIDC = {
+  emisor: 'https://token.actions.githubusercontent.com',
+  audiencia: 'radar-debi',
+  repositorio: 'portelachaindaniela-collab/second-brain',
+  workflow: 'portelachaindaniela-collab/second-brain/.github/workflows/radar-debi.yml@refs/heads/master',
+}
+export const oidcValido = c => c?.repository === OIDC.repositorio && c?.workflow_ref === OIDC.workflow
+
+// Lo que manda la Action: solo ofertas de los cuatro portales, con los textos acotados.
+export const MAX_OFERTAS_RECIBIDAS = 200
+const PORTALES = ['Linkedin', 'Bumeran', 'ZonaJobs', 'Computrabajo']
+const corto = (s, n) => String(s ?? '').trim().slice(0, n)
+export function ofertasRecibidas(lista) {
+  if (!Array.isArray(lista)) return null
+  const ofertas = []
+  for (const o of lista.slice(0, MAX_OFERTAS_RECIBIDAS)) {
+    if (!o || !PORTALES.includes(o.portal) || !/^(li|nv|ct):/.test(claveOferta(o.link))) continue
+    ofertas.push({
+      portal: o.portal, id: corto(o.id, 60), link: corto(o.link, 500), titulo: corto(o.titulo, 200),
+      empresa: corto(o.empresa, 150) || 'Empresa sin nombre', lugar: corto(o.lugar, 150),
+      fecha: /^\d{4}-\d{2}-\d{2}$/.test(o.fecha) ? o.fecha : '',
+      detalle: typeof o.descripcion === 'string' ? { descripcion: corto(o.descripcion, 12000), cerrada: o.cerrada === true } : null,
+    })
+  }
+  return ofertas
+}
