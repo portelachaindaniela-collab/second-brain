@@ -247,7 +247,17 @@ function useAcciones(trabajador, actualizado) {
     else if (error && !respuesta?.estado) setAviso({ error: true, texto: respuesta?.error || 'no se pudo disparar el trabajador.' })
   }
 
-  return { ocupado, aviso, alternarActivo, correrAhora }
+  // Para los trabajadores que mandan mails desde tu Gmail (el Radar de Debi): abre Google para sumar ese permiso.
+  async function pedirPermisoMail() {
+    setOcupado('permiso'); setAviso(null)
+    const { data, error } = await supabase.functions.invoke(trabajador.funcion, { body: { accion: 'permiso_mail' } })
+    setOcupado('')
+    if (error || !data?.url) { setAviso({ error: true, texto: data?.error || 'no se pudo pedir el permiso.' }); return }
+    window.open(data.url, '_blank', 'noopener')
+    setAviso({ texto: 'Aprobá el permiso en Google y después tocá «Ejecutar ahora».' })
+  }
+
+  return { ocupado, aviso, alternarActivo, correrAhora, pedirPermisoMail }
 }
 
 function BarraAcciones({ trabajador, actualizado, abrirDetalle }) {
@@ -488,7 +498,8 @@ function PanelTrabajador({ trabajador, corridas, ahora, actualizado, abrirCorrid
   const [pestana, setPestana] = useState('resumen')
   const [menu, setMenu] = useState(false)
   const [editando, setEditando] = useState(false)
-  const { ocupado, aviso, alternarActivo, correrAhora } = useAcciones(trabajador, actualizado)
+  const { ocupado, aviso, alternarActivo, correrAhora, pedirPermisoMail } = useAcciones(trabajador, actualizado)
+  const ultimo = corridas.find(c => c.estado === 'ok')?.payload
   const estado = estadoTrabajador(trabajador, corridas, ahora)
   const vida = vidaDeTrabajador(trabajador, corridas, ahora)
   const { entradas, salidas } = puntas(trabajador, vida, ahora)
@@ -543,6 +554,8 @@ function PanelTrabajador({ trabajador, corridas, ahora, actualizado, abrirCorrid
 
     <div className="panel-pie">
       <button className="btn btn-primary" disabled={!!ocupado || !trabajador.activo} onClick={correrAhora}>{ocupado === 'correr' ? 'Disparando…' : 'Ejecutar ahora'}</button>
+      {ultimo?.falta_permiso_mail && <button className="btn" disabled={!!ocupado} onClick={pedirPermisoMail}>{ocupado === 'permiso' ? 'Abriendo Google…' : 'Dar permiso para mandar mails'}</button>}
+      {ultimo?.planilla && <a className="btn" href={ultimo.planilla} target="_blank" rel="noopener noreferrer">Abrir planilla</a>}
       {aviso && <span className={aviso.error ? 'txt-error' : 'tenue'} role="status">{aviso.texto}</span>}
     </div>
     {editando && <EditarTrabajador trabajador={trabajador} cerrar={() => setEditando(false)} guardado={t => { setEditando(false); actualizado(t) }} />}
