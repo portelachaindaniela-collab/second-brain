@@ -1,0 +1,29 @@
+name: BOOCA · Radar de Debi
+
+# Busca ofertas para Debi en LinkedIn, Bumeran, ZonaJobs y Computrabajo dos veces por día (8:23 y 17:23 de Argentina)
+# y se las manda a la función trabajador-radar-debi, que filtra con la IA y escribe la planilla. Se busca desde acá
+# porque a los servidores de Supabase los portales no les responden.
+on:
+  schedule:
+    - cron: '23 11,20 * * *'
+  workflow_dispatch:
+
+# id-token: la Action se identifica ante BOOCA con un token OIDC de GitHub; no hay secretos que cargar.
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: radar-debi
+  cancel-in-progress: false
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/radar-debi/buscar.mjs

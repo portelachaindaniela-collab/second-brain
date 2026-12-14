@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { huellaAviso, yaAvisado, avisosRecientes, anotarAviso } from "../_shared/avisosEnviados.mjs";
 
 function horaLocal(zona: string) {
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: zona, hour: '2-digit', minute: '2-digit', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -31,11 +32,16 @@ async function ultimoScraperEmpleo(admin: any) {
 }
 
 // El semáforo de la app de Valentina lo arma `trabajador-agenda-valentina`; acá solo va su frase si es de las últimas 30 h.
-async function ultimaAgendaValentina(admin: any) {
+// Si esos mismos problemas ya te llegaron por notificación en las últimas 24 h, no se repiten enteros.
+async function ultimaAgendaValentina(admin: any, ownerId: string) {
   const { data } = await admin.from('trabajos_corridas').select('payload,iniciado_at')
     .eq('trabajador', 'agenda_valentina').eq('estado', 'ok')
     .order('iniciado_at', { ascending: false }).limit(1).maybeSingle();
   if (!data?.payload?.resumen || Date.now() - Date.parse(data.iniciado_at) > 30 * 3600_000) return null;
+  const rojos = (data.payload.avisos ?? []).filter((a: any) => a.nivel === 'rojo').map((a: any) => a.texto);
+  if (rojos.length && yaAvisado(await avisosRecientes(admin, ownerId, 'agenda_valentina'), huellaAviso(rojos))) {
+    return 'La agenda de Valentina sigue con el problema que ya te avisé.';
+  }
   return data.payload.resumen as string;
 }
 
@@ -48,7 +54,7 @@ async function construirResumen(admin: any, ownerId: string) {
     admin.from('emails').select('subject,from_name,from_addr').eq('owner_id', ownerId).eq('is_unread', true).order('received_at', { ascending: false }).limit(200),
     admin.from('mail_reglas').select('tipo,patron').eq('owner_id', ownerId),
     ultimoScraperEmpleo(admin),
-    ultimaAgendaValentina(admin),
+    ultimaAgendaValentina(admin, ownerId),
   ]);
   const evs = eventos.data || [];
   const tas = tareas.data || [];
@@ -102,6 +108,7 @@ Deno.serve(async () => {
         JSON.stringify({ titulo: 'Tu resumen del día', texto }),
       );
       await admin.from('push_subscriptions').update({ ultimo_enviado_en: fecha }).eq('id', sub.id);
+      await anotarAviso(admin, { ownerId: sub.owner_id, origen: 'resumen_diario', titulo: 'Tu resumen del día', texto });
       enviados++;
     } catch (e: any) {
       const status = e?.statusCode;
