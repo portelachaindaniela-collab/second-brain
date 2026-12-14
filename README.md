@@ -1,16 +1,25 @@
-# React + Vite
+# Letra Chica
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Web app que lee contratos de alquiler, pólizas de seguro y contratos de trabajo y marca en criollo los puntos para mirar bien. Todo corre en el navegador (PDF con pdf.js, fotos con tesseract.js): no hay servidor ni base de datos.
 
-Currently, two official plugins are available:
+Stack: Vite + React + Tailwind.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Correr local
 
-## React Compiler
+```
+npm install
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Publicar en GitHub Pages
 
-## Expanding the Oxlint configuration
+1. Crear el repo `letra-chica` en la cuenta `portelachaindaniela-collab` y subir este código a `main`.
+2. El workflow `.github/workflows/deploy.yml` buildea y publica solo en cada push a `main`.
+3. En el repo: Settings → Pages → Source: **GitHub Actions**.
+4. Queda en `https://portelachaindaniela-collab.github.io/letra-chica/`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Pendiente
+
+- `src/config.js`: cargar `CONTACT_WHATSAPP` (con código de país, sin +) y/o `CONTACT_EMAIL` para que funcione el formulario de revisión. Hasta entonces el botón queda desactivado.
+- `src/config.js`: precios de revisión y consulta (vacíos muestran "A confirmar").
+- Las reglas del lector están en `src/analyzer.js` (array `RULES`).
