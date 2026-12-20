@@ -9,7 +9,6 @@ import Metricas from './screens/Metricas.jsx'
 import BusquedasGoogle from './screens/BusquedasGoogle.jsx'
 import Cursos from './screens/Cursos.jsx'
 import Trabajadores from './screens/Trabajadores.jsx'
-import Oficina from './screens/Oficina.jsx'
 import Eventos from './screens/Eventos.jsx'
 import MiNicho from './screens/MiNicho.jsx'
 import Postulaciones from './screens/Postulaciones.jsx'
@@ -44,36 +43,16 @@ export default function App() {
   const [mailCalTab, setMailCalTab] = useState('calendario')
   const [htmlLocal, setHtmlLocal] = useState(null)
   const htmlInput = useRef(null)
-  const creandoRef = useRef(false)
-  const [creando, setCreando] = useState(false)
-  const [errorProyecto, setErrorProyecto] = useState('')
   const [errorGeneral, setErrorGeneral] = useState('')
   const [revisionGoogle, setRevisionGoogle] = useState(0)
   const [revisionBot, setRevisionBot] = useState(0) // sube cuando BS67 cambia algo: las pantallas vuelven a leer
   const [proyectos, setProyectos] = useState([])
-  const [cargandoProyectos, setCargandoProyectos] = useState(true)
   const [pantallasWeb, setPantallasWeb] = useState([])
-  // Correo de Second Brain: cuántos sin leer (lo que te mandan María y los agentes).
-  const [correoSinLeer, setCorreoSinLeer] = useState(0)
-  const contarCorreo = useCallback(async () => {
-    const { count } = await supabase.from('sb_correo').select('id', { count: 'exact', head: true }).eq('para', 'daniela').eq('leido', false)
-    setCorreoSinLeer(count || 0)
-  }, [])
-  const usuaria = session?.user?.id
-  useEffect(() => {
-    if (!usuaria) return
-    contarCorreo()
-    const canal = supabase.channel('sb_correo_menu').on('postgres_changes', { event: '*', schema: 'public', table: 'sb_correo' }, contarCorreo).subscribe()
-    const t = setInterval(contarCorreo, 120000)
-    return () => { supabase.removeChannel(canal); clearInterval(t) }
-  }, [contarCorreo, usuaria])
   const [gruposAbiertos, setGruposAbiertos] = useState({ proyectos: true })
   const [google, setGoogle] = useState(null)
   const [sincronizando, setSincronizando] = useState(false)
   const [errorSync, setErrorSync] = useState('')
   const corridaGoogleVista = useRef(null)
-  const [nuevoProyectoAbierto, setNuevoProyectoAbierto] = useState(false)
-  const [nuevoProyectoNombre, setNuevoProyectoNombre] = useState('')
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [pantallasVisitadas, setPantallasVisitadas] = useState(() => new Set(['hoy']))
 
@@ -118,7 +97,6 @@ export default function App() {
   const cargarProyectos = useCallback(async () => {
     if (!session) return
     const { data, error } = await supabase.from('projects').select('id,name,status,color,summary').order('created_at')
-    setCargandoProyectos(false)
     if (error) { setErrorGeneral('No se pudieron cargar los proyectos: ' + error.message); return }
     setProyectos(data || [])
   }, [session])
@@ -202,20 +180,6 @@ export default function App() {
     setPantalla('mail')
   }
 
-  async function crearProyecto() {
-    const nombre = nuevoProyectoNombre.trim()
-    if (!nombre || creandoRef.current) return
-    creandoRef.current = true; setCreando(true); setErrorProyecto('')
-    try {
-      const { data, error } = await supabase.from('projects').insert({ name: nombre, slug: (nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'proyecto') + '-' + crypto.randomUUID().slice(0, 8) }).select('id,name,status,color,summary').single()
-      if (error) throw error
-      setProyectos(prev => [...prev, data])
-      setNuevoProyectoNombre(''); setNuevoProyectoAbierto(false)
-      abrirProyecto(data.id)
-    } catch (error) { setErrorProyecto('No se pudo crear el proyecto: ' + error.message) }
-    finally { creandoRef.current = false; setCreando(false) }
-  }
-
   async function conectarGoogle() {
     const { data, error } = await supabase.functions.invoke('google-auth', { body: {} })
     let respuesta = data
@@ -250,7 +214,6 @@ export default function App() {
           <li><button className={`nav-item${pantalla === 'mailcal' ? ' active' : ''}`} onClick={() => setPantalla('mailcal')}>Mail y Calendario</button></li>
           <li><button className="nav-item" onClick={() => setPantalla('escribir')}>Escribir</button></li>
           <li><button className={`nav-item${pantalla === 'trabajadores' ? ' active' : ''}`} onClick={() => setPantalla('trabajadores')}>Trabajadores</button></li>
-          <li><button className={`nav-item${pantalla === 'oficina' ? ' active' : ''}`} onClick={() => setPantalla('oficina')}>Oficina{correoSinLeer > 0 && <span className="nav-contador" aria-label={`${correoSinLeer} correos sin leer`}>{correoSinLeer}</span>}</button></li>
           <li><button className={`nav-item${pantalla === 'eventos' ? ' active' : ''}`} onClick={() => setPantalla('eventos')}>Eventos</button></li>
           <li><button className={`nav-item${pantalla === 'postulaciones' ? ' active' : ''}`} onClick={() => setPantalla('postulaciones')}>Postulaciones</button></li>
           <li><button className={`nav-item${pantalla === 'nicho' ? ' active' : ''}`} onClick={() => setPantalla('nicho')}>Mi nicho</button></li>
@@ -258,18 +221,6 @@ export default function App() {
           <li><button className={`nav-item${pantalla === 'busquedas' ? ' active' : ''}`} onClick={() => setPantalla('busquedas')}>Búsquedas en Google</button></li>
           <li><button className={`nav-item${pantalla === 'cursos' ? ' active' : ''}`} onClick={() => setPantalla('cursos')}>Cursos</button></li>
           <li><button className={`nav-item${pantalla === 'miscosas' ? ' active' : ''}`} onClick={() => setPantalla('miscosas')}>Mis cosas</button></li>
-        </ul>
-
-        <div className="nav-group-label">Proyectos</div>
-        <ul className="nav-list">
-          {proyectos.map(p => (
-            <li key={p.id}>
-              <button className={`nav-item${pantalla === 'proyecto' && proyectoId === p.id ? ' active' : ''}`} onClick={() => abrirProyecto(p.id)}>
-                {p.name}
-              </button>
-            </li>
-          ))}
-          <li><button className="nav-item" disabled={cargandoProyectos} onClick={() => { setErrorProyecto(''); setNuevoProyectoAbierto(true) }}>+ Nuevo</button></li>
         </ul>
 
         {GRUPOS.map(g => {
@@ -318,7 +269,6 @@ export default function App() {
             {pantalla === 'flujo' && 'Flujo'}
             {pantalla === 'mailcal' && 'Mail y Calendario'}
             {pantalla === 'trabajadores' && 'Trabajadores'}
-            {pantalla === 'oficina' && 'Oficina'}
             {pantalla === 'eventos' && 'Eventos'}
             {pantalla === 'postulaciones' && 'Postulaciones'}
             {pantalla === 'nicho' && 'Mi nicho'}
@@ -340,7 +290,6 @@ export default function App() {
             sincronizar={() => sincronizarGoogle('app_manual')} sincronizando={sincronizando} errorSync={errorSync} /></div>}
           {pantallasVisitadas.has('flujo') && <div hidden={pantalla !== 'flujo'}><Flujo key={revisionBot} proyectos={proyectos} pantallasWeb={pantallasWeb} abrirPantalla={abrirPantalla} abrirHtml={() => htmlInput.current?.click()} /></div>}
           {pantallasVisitadas.has('trabajadores') && <div hidden={pantalla !== 'trabajadores'}><Trabajadores /></div>}
-          {pantallasVisitadas.has('oficina') && <div hidden={pantalla !== 'oficina'}><Oficina key={session.user.id} alLeerCorreo={contarCorreo} /></div>}
           {pantallasVisitadas.has('eventos') && <div hidden={pantalla !== 'eventos'}><Eventos /></div>}
           {pantallasVisitadas.has('postulaciones') && <div hidden={pantalla !== 'postulaciones'}><Postulaciones /></div>}
           {pantallasVisitadas.has('nicho') && <div hidden={pantalla !== 'nicho'}><MiNicho /></div>}
@@ -360,28 +309,6 @@ export default function App() {
       <BS67 key={session.user.id} app="bs67" pantalla={pantalla} proyectoId={pantalla === 'proyecto' ? proyectoId : null}
         alCambiar={() => { setRevisionBot(r => r + 1); setRevisionGoogle(r => r + 1); cargarProyectos() }} />
 
-      {nuevoProyectoAbierto && (
-        <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && !creando && setNuevoProyectoAbierto(false)}>
-          <div className="modal" style={{ maxWidth: 420 }}>
-            <div className="modal-head">
-              <h3>Nuevo proyecto</h3>
-              <button className="close-x" disabled={creando} onClick={() => setNuevoProyectoAbierto(false)}>✕</button>
-            </div>
-            <div className="modal-body">
-              <div className="field">
-                <label>Nombre</label>
-                <input aria-label="Nombre del proyecto" disabled={creando} value={nuevoProyectoNombre} autoFocus onChange={e => setNuevoProyectoNombre(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && crearProyecto()} placeholder="Nombre del proyecto" />
-              </div>
-            </div>
-            {errorProyecto && <p role="alert" className="feedback-error">{errorProyecto}</p>}
-            <div className="modal-foot">
-              <button className="btn" disabled={creando} onClick={() => setNuevoProyectoAbierto(false)}>Cancelar</button>
-              <button className="btn btn-primary" disabled={creando || !nuevoProyectoNombre.trim()} onClick={crearProyecto}>{creando ? 'Creando…' : 'Crear'}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
