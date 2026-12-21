@@ -114,10 +114,14 @@ export function leerInvestigacion(salida, ficha) {
   return { suficiente: false, datos, pregunta: pregunta || 'No encontré en la ficha lo necesario para este tema. ¿Qué querés contar?' }
 }
 
+// En X, Daniela habla de un tema propio (LinkedIn e Instagram son para su marca personal en general).
+export const ANGULO_X = `En X, Daniela habla de IA, automatización, los proyectos que publica y sus flujos de trabajo. Contá el tema desde ese ángulo: qué armó o automatizó, con qué herramientas, cómo lo resolvió y qué aprendió, siempre con lo que dicen DATOS y RESPUESTA DE DANIELA. Tono directo, de quien construye y comparte el proceso.`
+
 const FORMATOS = {
   linkedin: `Escribí un post de LinkedIn, versión larga: un gancho en la primera línea, desarrollo en párrafos cortos y un cierre. Máximo ${LIMITES.linkedin} caracteres.
 Respondé solo con JSON: {"texto": string}.`,
   x: `Escribí para X: un post corto o un hilo de 2 a 5 posts. Cada post tiene como máximo ${LIMITES.x_post} caracteres. Sin links. Sin hashtags de relleno.
+${ANGULO_X}
 Respondé solo con JSON: {"posts": [string, ...]}.`,
   carrusel: `Escribí el texto de un carrusel de Instagram: entre ${LIMITES.placas_min} y ${LIMITES.placas_max} placas, cada una con un título corto y un texto breve. Además, el texto que acompaña la publicación (caption), de hasta ${LIMITES.instagram_caption} caracteres.
 Respondé solo con JSON: {"placas": [{"titulo": string, "texto": string}, ...], "caption": string}.`,

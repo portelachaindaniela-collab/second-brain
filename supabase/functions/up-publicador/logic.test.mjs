@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hoyAR, horaAR, tocaPublicar, escaparLinkedIn, cuerpoPostLinkedIn, urlPostLinkedIn, motivoErrorLinkedIn } from './logic.mjs'
+import { hoyAR, horaAR, tocaPublicar, elegirParaPublicar, vencida, escaparLinkedIn, cuerpoPostLinkedIn, urlPostLinkedIn, motivoErrorLinkedIn } from './logic.mjs'
 
 test('día y hora de Buenos Aires', () => {
   assert.equal(hoyAR(new Date('2026-10-07T02:30:00Z')), '2026-10-06')
@@ -8,15 +8,29 @@ test('día y hora de Buenos Aires', () => {
   assert.equal(horaAR(new Date('2026-10-06T02:30:00Z')), '23:30')
 })
 
-test('publica solo lo aprobado de hoy, en una red automática y cuando llegó la hora', () => {
+test('publica lo aprobado de hoy (o vencido hace pocos días), en una red automática y cuando llegó la hora', () => {
   const p = { estado: 'aprobado', red: 'linkedin', fecha: '2026-10-06' }
   assert.equal(tocaPublicar(p, '09:00:00', '2026-10-06', '09:00'), true)
   assert.equal(tocaPublicar(p, '09:00:00', '2026-10-06', '08:59'), false)
   assert.equal(tocaPublicar(p, null, '2026-10-06', '23:00'), false)
   assert.equal(tocaPublicar({ ...p, estado: 'pendiente' }, '09:00', '2026-10-06', '10:00'), false)
-  assert.equal(tocaPublicar({ ...p, fecha: '2026-10-05' }, '09:00', '2026-10-06', '10:00'), false)
+  assert.equal(tocaPublicar({ ...p, fecha: '2026-10-05' }, '09:00', '2026-10-06', '10:00'), true, 'lo de ayer aprobado tarde sale en el próximo horario')
+  assert.equal(tocaPublicar({ ...p, fecha: '2026-09-28' }, '09:00', '2026-10-06', '10:00'), false, 'más de 7 días ya no sale solo')
+  assert.equal(tocaPublicar({ ...p, fecha: '2026-10-07' }, '09:00', '2026-10-06', '10:00'), false, 'lo de mañana espera a mañana')
   assert.equal(tocaPublicar({ ...p, red: 'x' }, '09:00', '2026-10-06', '10:00'), false)
   assert.equal(tocaPublicar({ ...p, error_publicacion: 'LinkedIn respondió 500.' }, '09:00', '2026-10-06', '10:00'), false)
+})
+
+test('lo vencido sale de a uno y solo si ese día no sale nada más en esa red', () => {
+  const hoy = '2026-10-10'
+  const de = fecha => ({ id: fecha, fecha, estado: 'aprobado', red: 'linkedin' })
+  assert.equal(vencida(de('2026-10-03'), hoy), true)
+  assert.equal(vencida(de('2026-10-02'), hoy), false)
+  assert.equal(vencida(de(hoy), hoy), false)
+  assert.deepEqual(elegirParaPublicar([de('2026-10-08'), de(hoy), de('2026-10-05')], hoy).map(p => p.id), [hoy], 'la de hoy tiene prioridad')
+  assert.deepEqual(elegirParaPublicar([de('2026-10-08'), de('2026-10-05')], hoy).map(p => p.id), ['2026-10-05'], 'la más vieja primero, una sola')
+  assert.deepEqual(elegirParaPublicar([de('2026-10-08')], hoy, 1), [], 'si hoy ya salió algo, espera a mañana')
+  assert.deepEqual(elegirParaPublicar([de(hoy)], hoy, 1).map(p => p.id), [hoy], 'lo de hoy sale igual, como siempre')
 })
 
 test('escapa los caracteres reservados de LinkedIn', () => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
+import { hoyIso } from './fechas.js'
 import Hoy from './Hoy.jsx'
 import Preguntas from './Preguntas.jsx'
 import Revisor from './Revisor.jsx'
@@ -32,9 +33,9 @@ export default function UpApp({ email, volver }) {
 
   // Cuántos días esperan una respuesta y cuántas piezas quedaron en revisión, para el menú.
   const contar = useCallback(async () => {
-    const { data } = await supabase.from('up_piezas').select('calendario_id,estado').in('estado', ['falta_info', 'revision'])
+    const { data } = await supabase.from('up_piezas').select('calendario_id,estado,fecha').in('estado', ['falta_info', 'revision'])
     setCuentas({
-      falta_info: new Set((data || []).filter(p => p.estado === 'falta_info').map(p => p.calendario_id)).size,
+      falta_info: new Set((data || []).filter(p => p.estado === 'falta_info' && p.fecha >= hoyIso()).map(p => p.calendario_id)).size,
       revision: (data || []).filter(p => p.estado === 'revision').length,
     })
   }, [])

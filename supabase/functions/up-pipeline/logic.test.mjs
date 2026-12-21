@@ -80,6 +80,14 @@ test('parsearJson limpia los bloques de código y falla con texto que no es JSON
   assert.throws(() => parsearJson('hola'))
 })
 
+test('en X el redactor escribe desde el ángulo de IA, automatización y proyectos; en LinkedIn no', () => {
+  const x = promptRedactor({ red: 'x', dia, datos: ficha, respuesta: null })
+  assert.match(x.sistema, /IA, automatización, los proyectos que publica y sus flujos de trabajo/)
+  assert.match(x.sistema, /Cada hecho, número/, 'las reglas de no inventar siguen')
+  const li = promptRedactor({ red: 'linkedin', dia, datos: ficha, respuesta: null })
+  assert.doesNotMatch(li.sistema, /automatización, los proyectos/)
+})
+
 test('promptRedactor incluye la corrección y la versión anterior', () => {
   const p = promptRedactor({ red: 'linkedin', dia, datos: ficha, respuesta: null, correccion: { motivos: '«9»: no está', anterior: 'texto viejo' } })
   assert.match(p.usuario, /«9»: no está/)
