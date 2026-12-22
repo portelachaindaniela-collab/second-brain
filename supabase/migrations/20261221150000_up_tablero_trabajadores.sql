@@ -95,6 +95,9 @@ begin
     perform up_tarea_poner(p, 'daniela', 'esperando', 'Responder la pregunta del Redactor', p.pregunta);
   elsif p.estado = 'revision' then
     perform up_tarea_poner(p, 'daniela', 'esperando', 'Revisar lo que marcó el revisor', p.motivo_revision);
+  elsif p.estado = 'pendiente' and disena and diseno_listo and sin_assets then
+    perform up_tarea_poner(p, 'daniela', 'esperando', 'Corregir el texto para que el Diseñador pueda armarlo',
+      'Cada ' || case when formato = 'reel' then 'escena tiene que empezar con «Escena 1.», «Escena 2.»…' else 'placa tiene que empezar con «Placa 1.», «Placa 2.»…' end);
   elsif p.estado = 'pendiente' and p.texto is not null and (not disena or diseno_listo) then
     perform up_tarea_poner(p, 'daniela', 'esperando', 'Aprobar el post de ' || nombre_red);
   elsif p.estado = 'aprobado' and not automatica then
