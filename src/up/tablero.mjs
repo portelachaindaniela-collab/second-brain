@@ -15,6 +15,17 @@ export const TRABAJADORES = [
 export const ESTADO_TAREA = { trabada: 'Trabada', trabajando: 'Trabajando', esperando: 'En la fila', hecha: 'Hecha' }
 const ORDEN_ESTADO = { trabada: 0, trabajando: 1, esperando: 2, hecha: 3 }
 export const DIAS_HECHAS = 7
+// Más que esto en «trabajando» sin terminar: el trabajador probablemente se cayó a mitad (el Redactor tarda un par de
+// minutos y el Diseñador, menos de 15).
+export const MINUTOS_COLGADA = 30
+
+// Cómo se muestra una tarea: una que lleva demasiado «trabajando» se muestra trabada, con el motivo.
+export function comoSeVe(tarea, ahora = Date.now()) {
+  if (tarea.estado !== 'trabajando' || !tarea.empezada_at) return tarea
+  const minutos = Math.floor((ahora - Date.parse(tarea.empezada_at)) / 60_000)
+  if (minutos < MINUTOS_COLGADA) return tarea
+  return { ...tarea, estado: 'trabada', nota: `Arrancó hace ${minutos >= 120 ? `${Math.floor(minutos / 60)} horas` : `${minutos} minutos`} y no terminó: probablemente se cortó a mitad.` }
+}
 
 function diasAntes(hoy, n) {
   const d = new Date(`${hoy}T12:00:00Z`)
@@ -27,10 +38,10 @@ export function desdeHechas(hoy) { return diasAntes(hoy, DIAS_HECHAS) }
 
 // Una columna por trabajador: sus tareas abiertas (primero lo trabado, después lo que está haciendo, después la fila;
 // dentro de cada grupo, lo más próximo primero) y cuántas terminó en la última semana.
-export function armarTablero(tareas, hoy) {
+export function armarTablero(tareas, hoy, ahora = Date.now()) {
   const desde = desdeHechas(hoy)
   return TRABAJADORES.map(t => {
-    const suyas = (tareas || []).filter(x => x.trabajador === t.id)
+    const suyas = (tareas || []).filter(x => x.trabajador === t.id).map(x => comoSeVe(x, ahora))
     const abiertas = suyas.filter(x => x.estado !== 'hecha')
       .sort((a, b) => ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado] || a.fecha.localeCompare(b.fecha))
     const hechas = suyas.filter(x => x.estado === 'hecha' && String(x.terminada_at || '').slice(0, 10) >= desde).length

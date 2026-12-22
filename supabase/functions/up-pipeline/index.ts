@@ -105,6 +105,12 @@ function crearRegistro(admin: any, dia: { owner_id: string; fecha: string }, ori
   };
 }
 
+// Avisa al Tablero que el Redactor arrancó (o terminó) con estas piezas. Si falla, no frena el trabajo.
+async function marcarTareas(admin: any, ids: string[], trabajando: boolean) {
+  const { error } = await admin.rpc("up_tareas_marcar", { p_piezas: ids, p_trabajador: "redactor", p_trabajando: trabajando });
+  if (error) console.error("up-pipeline: no se pudo marcar el Tablero:", error.message);
+}
+
 type Dia = { id: string; owner_id: string; fecha: string; tema_semana: string; tema_dia: string; redes: string[]; formato_instagram: string; tema_instagram: string | null; fotos_propias: boolean };
 
 async function procesarDia(admin: any, crearLlamar: (alCambiar: (m: string) => Promise<void>) => any, dia: Dia, regenerar: boolean, origen: string) {
@@ -126,6 +132,8 @@ async function procesarDia(admin: any, crearLlamar: (alCambiar: (m: string) => P
 
   const registro = crearRegistro(admin, dia, origen);
   await registro.abrir();
+  const ids = aTrabajar.map((p: any) => p.id);
+  await marcarTareas(admin, ids, true);
   // Si la IA principal se queda sin cuota, el cambio a la de respaldo queda anotado en la corrida.
   const llamar = crearLlamar(m => registro.paso("sistema", "cambió de IA", m));
   await registro.paso("planificador", "planificó", `${redes.map(r => NOMBRE_RED[r]).join(", ")}. Trabaja: ${aTrabajar.map((p: any) => NOMBRE_RED[p.red]).join(", ")}.`);
@@ -141,6 +149,9 @@ async function procesarDia(admin: any, crearLlamar: (alCambiar: (m: string) => P
       await registro.cerrar("error", e instanceof Error ? e.message : String(e));
     }
     throw e;
+  } finally {
+    // Termine bien, cortado o con error, el Tablero vuelve a mostrar cómo quedó cada pieza.
+    await marcarTareas(admin, ids, false);
   }
 }
 

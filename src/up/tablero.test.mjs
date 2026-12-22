@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { armarTablero, resumenTablero, adondeIr, TRABAJADORES, desdeHechas } from './tablero.mjs'
+import { armarTablero, resumenTablero, adondeIr, TRABAJADORES, desdeHechas, comoSeVe } from './tablero.mjs'
 
 const hoy = '2026-12-22'
 const t = (trabajador, estado, fecha, extra = {}) => ({ trabajador, estado, fecha, red: 'linkedin', pedido: 'Escribir el post de LinkedIn', ...extra })
@@ -56,4 +56,17 @@ test('cada tarea tuya lleva a la pantalla donde se resuelve', () => {
   assert.equal(adondeIr(t('daniela', 'esperando', hoy, { pedido: 'Publicarlo vos en X y tocar Publicado' })), 'redes')
   assert.equal(adondeIr(t('daniela', 'hecha', hoy, { pedido: 'Aprobar el post de X' })), null)
   assert.equal(adondeIr(t('redactor', 'trabada', hoy)), null)
+})
+
+test('si un trabajador lleva más de 30 minutos trabajando sin terminar, se muestra trabado con el motivo', () => {
+  const ahora = Date.parse('2026-12-22T15:00:00Z')
+  const recien = t('redactor', 'trabajando', hoy, { empezada_at: '2026-12-22T14:40:00Z' })
+  assert.equal(comoSeVe(recien, ahora).estado, 'trabajando')
+  const colgada = comoSeVe(t('disenador', 'trabajando', hoy, { empezada_at: '2026-12-22T14:25:00Z' }), ahora)
+  assert.equal(colgada.estado, 'trabada')
+  assert.match(colgada.nota, /Arrancó hace 35 minutos y no terminó/)
+  assert.match(comoSeVe(t('disenador', 'trabajando', hoy, { empezada_at: '2026-12-22T10:00:00Z' }), ahora).nota, /hace 5 horas/)
+  assert.equal(comoSeVe(t('redactor', 'esperando', hoy), ahora).estado, 'esperando')
+  const cols = armarTablero([t('disenador', 'trabajando', hoy, { empezada_at: '2026-12-22T14:25:00Z' })], hoy, ahora)
+  assert.equal(cols.find(c => c.id === 'disenador').estado, 'trabada')
 })

@@ -42,10 +42,11 @@ function Columna({ col, ir }) {
 export default function Tablero({ irA }) {
   const [tareas, setTareas] = useState(null)
   const [error, setError] = useState('')
+  const [ahora, setAhora] = useState(() => Date.now())
 
   const cargar = useCallback(async () => {
     const { data, error } = await supabase.from('up_tareas')
-      .select('id,pieza_id,fecha,red,trabajador,estado,pedido,nota,terminada_at,up_piezas(calendario_id)')
+      .select('id,pieza_id,fecha,red,trabajador,estado,pedido,nota,empezada_at,terminada_at,up_piezas(calendario_id)')
       .or(`estado.neq.hecha,terminada_at.gte.${desdeHechas(hoyIso())}`)
       .order('fecha')
     if (error) { setError('No se pudo cargar el tablero: ' + error.message); return }
@@ -60,13 +61,15 @@ export default function Tablero({ irA }) {
     const canal = supabase.channel('up-tablero')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'up_tareas' }, () => { cargar() })
       .subscribe()
-    return () => { supabase.removeChannel(canal) }
+    // Cada minuto se recalcula, para que una tarea que se colgó pase a trabada aunque no cambie nada en la base.
+    const reloj = setInterval(() => setAhora(Date.now()), 60_000)
+    return () => { supabase.removeChannel(canal); clearInterval(reloj) }
   }, [cargar])
 
   if (error) return <p role="alert" className="up-error">{error}</p>
   if (!tareas) return <p className="up-vacio">Cargando…</p>
 
-  const columnas = armarTablero(tareas, hoyIso())
+  const columnas = armarTablero(tareas, hoyIso(), ahora)
   const ir = (destino, t) => irA(destino, { fecha: t.fecha, red: t.red, calendarioId: t.up_piezas?.calendario_id })
 
   return (
