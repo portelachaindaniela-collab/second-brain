@@ -1,7 +1,7 @@
 -- UP: tablero de trabajadores. Cada pieza tiene una tarea por trabajador que la toca (Redactor, Diseñador, vos,
 -- Publicador…). Las entregas entre trabajadores las hace la base sola: cada vez que una pieza cambia (la escribe el
 -- pipeline, la arma el Diseñador, la aprobás desde cualquier pantalla, sale publicada), up_tablero_sincronizar deja
--- las tareas como corresponden. Los trabajadores marcan «trabajando» cuando empiezan (up-pipeline, up-disenador).
+-- las tareas como corresponden. La pantalla es src/up/Tablero.jsx.
 -- Estratega, Filmmaker, Editora y Analista todavía no tienen tareas: se suman cuando empiecen a trabajar.
 create table if not exists public.up_tareas (
   id uuid primary key default gen_random_uuid(),
@@ -50,7 +50,7 @@ returns void language sql security definer set search_path = public as $$
   delete from up_tareas where pieza_id = p.id and trabajador = p_trabajador and estado <> 'hecha';
 $$;
 
--- Quién tiene cada pieza, según cómo está. Es la misma regla que muestra la pantalla Tablero (src/up/tablero.mjs).
+-- Quién tiene cada pieza, según cómo está.
 create or replace function public.up_tablero_sincronizar(p public.up_piezas)
 returns void language plpgsql security definer set search_path = public as $$
 declare

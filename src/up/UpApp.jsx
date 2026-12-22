@@ -7,11 +7,13 @@ import Revisor from './Revisor.jsx'
 import Calendario from './Calendario.jsx'
 import Ficha from './Ficha.jsx'
 import Agentes from './Agentes.jsx'
+import Tablero from './Tablero.jsx'
 import Redes from './Redes.jsx'
 import BS67 from '../bs67/BS67.jsx'
 
 const PANTALLAS = [
   { id: 'hoy', label: 'Hoy' },
+  { id: 'tablero', label: 'Tablero' },
   { id: 'preguntas', label: 'Necesito que me cuentes', cuenta: 'falta_info' },
   { id: 'revisor', label: 'Revisor', cuenta: 'revision' },
   { id: 'calendario', label: 'Calendario' },
@@ -65,6 +67,7 @@ export default function UpApp({ email, volver }) {
         </nav>
         <main className="up-cuerpo" key={version}>
           {pantalla === 'hoy' && <Hoy abrirCalendario={() => setPantalla('calendario')} abrirPreguntas={() => setPantalla('preguntas')} alCambiar={contar} />}
+          {pantalla === 'tablero' && <Tablero irA={(destino, pieza) => { setFoco(destino === 'redes' ? pieza : null); setPantalla(destino) }} />}
           {pantalla === 'preguntas' && <Preguntas alCambiar={contar} />}
           {pantalla === 'revisor' && <Revisor alCambiar={contar} />}
           {pantalla === 'calendario' && <Calendario abrirEdicion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('redes') }} />}
