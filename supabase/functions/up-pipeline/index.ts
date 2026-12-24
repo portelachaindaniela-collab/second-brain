@@ -160,6 +160,8 @@ async function trabajarPiezas(admin: any, llamar: (p: any) => Promise<any>, dia:
   const respuesta = existentes.map((p: any) => p.respuesta).find((r: string | null) => r && r.trim()) ?? null;
   const { data: ficha, error: errorFicha } = await admin.from("up_ficha_datos").select("id,grupo,dato").eq("owner_id", dia.owner_id).order("grupo").order("orden");
   if (errorFicha) throw new Error(errorFicha.message);
+  // Tu guía de voz: si no está o falla, el Redactor escribe igual.
+  const { data: voz } = await admin.from("up_voz").select("como_hablo,no_digo,ejemplos").eq("owner_id", dia.owner_id).maybeSingle();
 
   // Agente 2: investigador, una vez por día.
   const investigacion = leerInvestigacion(await llamar(promptInvestigador({ dia, ficha, respuesta })), ficha);
@@ -176,7 +178,7 @@ async function trabajarPiezas(admin: any, llamar: (p: any) => Promise<any>, dia:
   const resultados: any[] = [];
   for (const p of aTrabajar) {
     try {
-      let pieza = armarPieza(p.red, dia, await llamar(promptRedactor({ red: p.red, dia, datos, respuesta })));
+      let pieza = armarPieza(p.red, dia, await llamar(promptRedactor({ red: p.red, dia, datos, respuesta, voz })));
       await registro.paso("redactor", "escribió", `${pieza.texto.length} caracteres.`, p.red);
       let vueltas = 0;
       let problemas: any[] = [];
@@ -186,7 +188,7 @@ async function trabajarPiezas(admin: any, llamar: (p: any) => Promise<any>, dia:
         await registro.paso("revisor", problemas.length ? "marcó" : "aprobó", problemas.length ? describirProblemas(problemas) : null, p.red);
         if (!problemas.length || vueltas >= MAX_VUELTAS_REVISION) break;
         vueltas++;
-        pieza = armarPieza(p.red, dia, await llamar(promptRedactor({ red: p.red, dia, datos, respuesta, correccion: { motivos: describirProblemas(problemas), anterior: pieza.texto } })));
+        pieza = armarPieza(p.red, dia, await llamar(promptRedactor({ red: p.red, dia, datos, respuesta, correccion: { motivos: describirProblemas(problemas), anterior: pieza.texto }, voz })));
         await registro.paso("redactor", `corrigió (vuelta ${vueltas})`, `${pieza.texto.length} caracteres.`, p.red);
       }
       if (problemas.length) await registro.paso("revisor", "pasó a revisión", "Sigue marcado después de las correcciones; lo decidís vos.", p.red);

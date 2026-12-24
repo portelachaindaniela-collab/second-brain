@@ -137,10 +137,22 @@ export function formatoDe(red, dia) {
   return dia.fotos_propias ? 'fotos' : 'carrusel'
 }
 
+// Tu guía de voz (up_voz): cómo escribe Daniela. Es estilo, no fuente de hechos: los ejemplos pueden traer datos
+// viejos o de otros temas, así que el Redactor no los puede copiar como hechos.
+export function vozComoTexto(voz) {
+  const partes = [
+    ['Cómo habla', voz?.como_hablo],
+    ['Qué no dice nunca', voz?.no_digo],
+    ['Posts suyos de ejemplo (imitá el estilo; no copies frases ni saques hechos de acá)', voz?.ejemplos],
+  ].filter(([, t]) => typeof t === 'string' && t.trim())
+  return partes.map(([titulo, t]) => `${titulo}:\n${t.trim()}`).join('\n\n')
+}
+
 // Agente 3: redactor. `correccion` ({ motivos, anterior }) llega cuando el revisor rechazó la versión anterior.
-/** @param {{ red: string, dia: any, datos: any[], respuesta: string | null, correccion?: { motivos: string, anterior: string } | null }} args */
-export function promptRedactor({ red, dia, datos, respuesta, correccion = null }) {
+/** @param {{ red: string, dia: any, datos: any[], respuesta: string | null, correccion?: { motivos: string, anterior: string } | null, voz?: any }} args */
+export function promptRedactor({ red, dia, datos, respuesta, correccion = null, voz = null }) {
   const formato = formatoDe(red, dia)
+  const guia = vozComoTexto(voz)
   return {
     sistema: `Sos el redactor de UP.\n${REGLAS_COMUNES}\n\n${FORMATOS[formato]}`,
     usuario: `TEMA DE LA SEMANA: ${dia.tema_semana}
@@ -150,7 +162,7 @@ DATOS:
 ${fichaComoTexto(datos) || '(ninguno)'}
 
 RESPUESTA DE DANIELA: ${respuesta || '(ninguna)'}
-${correccion ? `\nEL REVISOR RECHAZÓ LA VERSIÓN ANTERIOR. Corregí esto:\n${correccion.motivos}\n\nVersión anterior:\n${correccion.anterior}` : ''}`,
+${guia ? `\nGUÍA DE VOZ DE DANIELA (cómo escribe; no son datos):\n${guia}\n` : ''}${correccion ? `\nEL REVISOR RECHAZÓ LA VERSIÓN ANTERIOR. Corregí esto:\n${correccion.motivos}\n\nVersión anterior:\n${correccion.anterior}` : ''}`,
   }
 }
 
