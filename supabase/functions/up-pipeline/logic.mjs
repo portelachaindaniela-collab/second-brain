@@ -114,10 +114,14 @@ export function leerInvestigacion(salida, ficha) {
   return { suficiente: false, datos, pregunta: pregunta || 'No encontré en la ficha lo necesario para este tema. ¿Qué querés contar?' }
 }
 
+// En X, Daniela habla de un tema propio (LinkedIn e Instagram son para su marca personal en general).
+export const ANGULO_X = `En X, Daniela habla de IA, automatización, los proyectos que publica y sus flujos de trabajo. Contá el tema desde ese ángulo: qué armó o automatizó, con qué herramientas, cómo lo resolvió y qué aprendió, siempre con lo que dicen DATOS y RESPUESTA DE DANIELA. Tono directo, de quien construye y comparte el proceso.`
+
 const FORMATOS = {
   linkedin: `Escribí un post de LinkedIn, versión larga: un gancho en la primera línea, desarrollo en párrafos cortos y un cierre. Máximo ${LIMITES.linkedin} caracteres.
 Respondé solo con JSON: {"texto": string}.`,
   x: `Escribí para X: un post corto o un hilo de 2 a 5 posts. Cada post tiene como máximo ${LIMITES.x_post} caracteres. Sin links. Sin hashtags de relleno.
+${ANGULO_X}
 Respondé solo con JSON: {"posts": [string, ...]}.`,
   carrusel: `Escribí el texto de un carrusel de Instagram: entre ${LIMITES.placas_min} y ${LIMITES.placas_max} placas, cada una con un título corto y un texto breve. Además, el texto que acompaña la publicación (caption), de hasta ${LIMITES.instagram_caption} caracteres.
 Respondé solo con JSON: {"placas": [{"titulo": string, "texto": string}, ...], "caption": string}.`,
@@ -133,10 +137,22 @@ export function formatoDe(red, dia) {
   return dia.fotos_propias ? 'fotos' : 'carrusel'
 }
 
+// Tu guía de voz (up_voz): cómo escribe Daniela. Es estilo, no fuente de hechos: los ejemplos pueden traer datos
+// viejos o de otros temas, así que el Redactor no los puede copiar como hechos.
+export function vozComoTexto(voz) {
+  const partes = [
+    ['Cómo habla', voz?.como_hablo],
+    ['Qué no dice nunca', voz?.no_digo],
+    ['Posts suyos de ejemplo (imitá el estilo; no copies frases ni saques hechos de acá)', voz?.ejemplos],
+  ].filter(([, t]) => typeof t === 'string' && t.trim())
+  return partes.map(([titulo, t]) => `${titulo}:\n${t.trim()}`).join('\n\n')
+}
+
 // Agente 3: redactor. `correccion` ({ motivos, anterior }) llega cuando el revisor rechazó la versión anterior.
-/** @param {{ red: string, dia: any, datos: any[], respuesta: string | null, correccion?: { motivos: string, anterior: string } | null }} args */
-export function promptRedactor({ red, dia, datos, respuesta, correccion = null }) {
+/** @param {{ red: string, dia: any, datos: any[], respuesta: string | null, correccion?: { motivos: string, anterior: string } | null, voz?: any }} args */
+export function promptRedactor({ red, dia, datos, respuesta, correccion = null, voz = null }) {
   const formato = formatoDe(red, dia)
+  const guia = vozComoTexto(voz)
   return {
     sistema: `Sos el redactor de UP.\n${REGLAS_COMUNES}\n\n${FORMATOS[formato]}`,
     usuario: `TEMA DE LA SEMANA: ${dia.tema_semana}
@@ -146,7 +162,7 @@ DATOS:
 ${fichaComoTexto(datos) || '(ninguno)'}
 
 RESPUESTA DE DANIELA: ${respuesta || '(ninguna)'}
-${correccion ? `\nEL REVISOR RECHAZÓ LA VERSIÓN ANTERIOR. Corregí esto:\n${correccion.motivos}\n\nVersión anterior:\n${correccion.anterior}` : ''}`,
+${guia ? `\nGUÍA DE VOZ DE DANIELA (cómo escribe; no son datos):\n${guia}\n` : ''}${correccion ? `\nEL REVISOR RECHAZÓ LA VERSIÓN ANTERIOR. Corregí esto:\n${correccion.motivos}\n\nVersión anterior:\n${correccion.anterior}` : ''}`,
   }
 }
 

@@ -619,3 +619,44 @@ video.up-pub-foto { width: 100%; aspect-ratio: 9 / 16; background: #000; }
 .up-sim-imgs span { position: relative; aspect-ratio: 4 / 3; background: var(--up-sim-imagen) center / cover no-repeat; }
 .up-sim-imgs.n1 span { aspect-ratio: 16 / 10; }
 .up-sim-imgs b { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .45); color: var(--blanco); font: 700 var(--letra-20)/1 var(--up-sans); }
+
+/* Tablero de trabajadores: una columna por trabajador, lo trabado primero. */
+.up-tablero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--esp-24) var(--esp-16); }
+.up-col { display: flex; flex-direction: column; min-width: 0; padding-top: var(--esp-8); border-top: 2px solid var(--up-tinta); }
+.up-col.c-vos { border-top-width: 4px; }
+.up-col.c-pronto { border-top: 1px dashed var(--up-tinta-3); color: var(--up-tinta-3); }
+.up-col-cab { display: flex; align-items: baseline; justify-content: space-between; gap: var(--esp-8); }
+.up-col-cab h3 { font: 700 var(--letra-20)/26px var(--up-titulo); }
+.up-col-cab span { display: inline-flex; align-items: center; font: 600 var(--letra-11)/1 var(--up-sans); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.up-col-rol { margin: var(--esp-4) 0 var(--esp-12); font: italic 400 var(--letra-13)/18px var(--up-serif); color: var(--up-tinta-3); }
+.up-col ul { display: flex; flex-direction: column; gap: var(--esp-8); margin: 0; padding: 0; list-style: none; }
+.up-col-vacia { font: italic 400 var(--letra-14)/20px var(--up-serif); color: var(--up-tinta-3); }
+.up-col-pie { margin-top: auto; padding-top: var(--esp-12); font: 500 var(--letra-11)/15px var(--up-sans); color: var(--up-tinta-3); }
+.up-led.l-trabada { background: var(--up-error); } .up-led.l-trabajando { background: var(--up-ok); } .up-led.l-esperando { background: var(--up-ambar); }
+.up-tarea { padding: var(--esp-8) var(--esp-12); border-left: 3px solid var(--up-gris-tick); background: rgba(0, 0, 0, .025); }
+.up-tarea.t-trabada { border-left-color: var(--up-error); background: rgba(160, 40, 30, .06); }
+.up-tarea.t-trabajando { border-left-color: var(--up-ok); }
+.up-tarea.t-esperando { border-left-color: var(--up-ambar); }
+.up-tarea-cab { display: flex; justify-content: space-between; gap: var(--esp-8); font: 500 var(--letra-11)/15px var(--up-sans); color: var(--up-tinta-2); }
+.up-tarea-cab span { display: inline-flex; align-items: center; gap: var(--esp-4); min-width: 0; }
+.up-tarea-cab .up-logo { width: 13px; height: 13px; flex: none; }
+.up-tarea-cab b { flex: none; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.up-tarea.t-trabada .up-tarea-cab b { color: var(--up-error); }
+.up-tarea p { margin: var(--esp-4) 0 0; font: 400 var(--letra-14)/20px var(--up-serif); overflow-wrap: anywhere; }
+.up-tarea .up-tarea-nota { font-size: var(--letra-13); line-height: 18px; color: var(--up-tinta-2); }
+.up-tarea .up-btn { height: 28px; margin-top: var(--esp-8); }
+@media (max-width: 1000px) { .up-tablero { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .up-tablero { grid-template-columns: 1fr; } }
+
+/* Galería */
+.up-gal-form { display: grid; grid-template-columns: 2fr 2fr 1fr 80px auto; gap: var(--esp-8); margin: var(--esp-16) 0 var(--esp-24); }
+.up-galeria { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--esp-24) var(--esp-16); }
+.up-gal-item { display: flex; flex-direction: column; gap: var(--esp-4); }
+.up-gal-item small { color: var(--up-tinta-3); }
+.up-gal-item p { margin: 0; font: 400 var(--letra-14)/20px var(--up-serif); color: var(--up-tinta-2); }
+.up-gal-item .up-link { align-self: flex-start; }
+.up-gal-link { display: flex; flex-direction: column; gap: var(--esp-8); color: var(--up-tinta); text-decoration: none; }
+.up-gal-link:hover strong { text-decoration: underline; }
+.up-gal-link img, .up-gal-sin { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); background: rgba(0, 0, 0, .05); }
+.up-gal-sin { display: flex; align-items: center; justify-content: center; color: var(--up-tinta-3); font: 500 var(--letra-14)/1 var(--up-serif); }
+@media (max-width: 760px) { .up-gal-form { grid-template-columns: 1fr 1fr; } .up-gal-form input:first-child { grid-column: 1 / -1; } }

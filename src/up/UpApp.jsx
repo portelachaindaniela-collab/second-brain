@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
+import { hoyIso } from './fechas.js'
 import Hoy from './Hoy.jsx'
 import Preguntas from './Preguntas.jsx'
 import Revisor from './Revisor.jsx'
 import Calendario from './Calendario.jsx'
 import Ficha from './Ficha.jsx'
+import Voz from './Voz.jsx'
+import Galeria from './Galeria.jsx'
 import Agentes from './Agentes.jsx'
+import Tablero from './Tablero.jsx'
 import Redes from './Redes.jsx'
 import BS67 from '../bs67/BS67.jsx'
 
 const PANTALLAS = [
   { id: 'hoy', label: 'Hoy' },
+  { id: 'tablero', label: 'Tablero' },
   { id: 'preguntas', label: 'Necesito que me cuentes', cuenta: 'falta_info' },
   { id: 'revisor', label: 'Revisor', cuenta: 'revision' },
   { id: 'calendario', label: 'Calendario' },
   { id: 'ficha', label: 'Ficha de datos' },
+  { id: 'voz', label: 'Tu voz' },
+  { id: 'galeria', label: 'Galería' },
   { id: 'redes', label: 'Redes' },
   { id: 'agentes', label: 'Agentes' },
 ]
@@ -32,9 +39,9 @@ export default function UpApp({ email, volver }) {
 
   // Cuántos días esperan una respuesta y cuántas piezas quedaron en revisión, para el menú.
   const contar = useCallback(async () => {
-    const { data } = await supabase.from('up_piezas').select('calendario_id,estado').in('estado', ['falta_info', 'revision'])
+    const { data } = await supabase.from('up_piezas').select('calendario_id,estado,fecha').in('estado', ['falta_info', 'revision'])
     setCuentas({
-      falta_info: new Set((data || []).filter(p => p.estado === 'falta_info').map(p => p.calendario_id)).size,
+      falta_info: new Set((data || []).filter(p => p.estado === 'falta_info' && p.fecha >= hoyIso()).map(p => p.calendario_id)).size,
       revision: (data || []).filter(p => p.estado === 'revision').length,
     })
   }, [])
@@ -64,10 +71,13 @@ export default function UpApp({ email, volver }) {
         </nav>
         <main className="up-cuerpo" key={version}>
           {pantalla === 'hoy' && <Hoy abrirCalendario={() => setPantalla('calendario')} abrirPreguntas={() => setPantalla('preguntas')} alCambiar={contar} />}
+          {pantalla === 'tablero' && <Tablero irA={(destino, pieza) => { setFoco(destino === 'redes' ? pieza : null); setPantalla(destino) }} />}
           {pantalla === 'preguntas' && <Preguntas alCambiar={contar} />}
           {pantalla === 'revisor' && <Revisor alCambiar={contar} />}
           {pantalla === 'calendario' && <Calendario abrirEdicion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('redes') }} />}
           {pantalla === 'ficha' && <Ficha />}
+          {pantalla === 'voz' && <Voz />}
+          {pantalla === 'galeria' && <Galeria />}
           {pantalla === 'redes' && <Redes foco={foco} />}
           {pantalla === 'agentes' && <Agentes />}
         </main>
