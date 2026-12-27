@@ -55,6 +55,8 @@ export const LIMITES = {
   instagram_caption: 2200,
   placas_min: 2,
   placas_max: 10,
+  youtube_titulo: 100,
+  youtube_descripcion: 5000,
 }
 
 // Día de hoy en Buenos Aires (el calendario guarda días sin hora).
@@ -69,12 +71,13 @@ export function leerFecha(body) {
   return f
 }
 
-// Agente 1: planificador. LinkedIn y X todos los días; Instagram según formato_instagram.
+// Agente 1: planificador. LinkedIn, X y YouTube si el día los tiene; Instagram según formato_instagram.
 export function planificar(dia) {
   const piezas = []
   if (dia.redes.includes('linkedin')) piezas.push('linkedin')
   if (dia.redes.includes('x')) piezas.push('x')
   if (dia.redes.includes('instagram') && dia.formato_instagram !== 'ninguno') piezas.push('instagram')
+  if (dia.redes.includes('youtube')) piezas.push('youtube')
   return piezas
 }
 
@@ -128,6 +131,11 @@ Respondé solo con JSON: {"placas": [{"titulo": string, "texto": string}, ...], 
 Respondé solo con JSON: {"caption": string}.`,
   reel: `Escribí el guion de un reel vertical: entre 3 y 8 escenas, cada una con el texto que aparece en pantalla (corto) y, si corresponde, qué se muestra de fondo (Daniela hablando a cámara, una captura del proyecto o un fondo liso). Además, el caption, de hasta ${LIMITES.instagram_caption} caracteres.
 Respondé solo con JSON: {"escenas": [{"texto": string, "fondo": string}, ...], "caption": string}.`,
+  youtube: `Preparás un video largo de YouTube en el que Daniela habla a cámara. Escribí:
+- el título, de hasta ${LIMITES.youtube_titulo} caracteres, claro y con gancho, sin clickbait ni mayúsculas de más;
+- la descripción, de hasta ${LIMITES.youtube_descripcion} caracteres: las primeras dos líneas resumen de qué trata el video (se ven antes del «más»), después el desarrollo;
+- el guion: de 4 a 10 partes en orden (apertura, desarrollo y cierre), cada una con lo que Daniela cuenta en esa parte, en sus palabras y en primera persona. Es una guía para hablar, no un texto para leer de corrido.
+Respondé solo con JSON: {"titulo": string, "descripcion": string, "guion": [string, ...]}.`,
 }
 
 export function formatoDe(red, dia) {
@@ -179,6 +187,14 @@ export function armarPieza(red, dia, salida) {
     const texto = posts.length === 1 ? posts[0] : posts.map((p, i) => `${i + 1}/ ${p}`).join('\n\n')
     return { texto, contenido: { formato, posts } }
   }
+  if (formato === 'youtube') {
+    const titulo = String(salida?.titulo ?? '').trim()
+    const descripcion = String(salida?.descripcion ?? '').trim()
+    const guion = (Array.isArray(salida?.guion) ? salida.guion : []).map(g => String(g ?? '').trim()).filter(Boolean)
+    if (!titulo || !descripcion) throw new Error('El redactor no devolvió el título o la descripción del video.')
+    const texto = `Título: ${titulo}\n\nDescripción:\n${descripcion}` + (guion.length ? `\n\nGuion:\n${guion.map((g, i) => `${i + 1}. ${g}`).join('\n')}` : '')
+    return { texto, contenido: { formato, titulo, descripcion, guion } }
+  }
   const caption = String(salida?.caption ?? '').trim()
   if (formato === 'fotos') {
     if (!caption) throw new Error('El redactor no devolvió el caption.')
@@ -206,6 +222,10 @@ export function chequearLargos(red, pieza) {
     if (c.posts.some(p => /https?:\/\/|www\./i.test(p))) problemas.push({ tipo: 'formato', fragmento: null, motivo: 'X no lleva links salvo que los agregues al aprobar.' })
   }
   if (c.caption && c.caption.length > LIMITES.instagram_caption) problemas.push({ tipo: 'formato', fragmento: null, motivo: `El caption tiene ${c.caption.length} caracteres; Instagram admite ${LIMITES.instagram_caption}.` })
+  if (c.formato === 'youtube') {
+    if (c.titulo.length > LIMITES.youtube_titulo) problemas.push({ tipo: 'formato', fragmento: null, motivo: `El título tiene ${c.titulo.length} caracteres; YouTube admite ${LIMITES.youtube_titulo}.` })
+    if (c.descripcion.length > LIMITES.youtube_descripcion) problemas.push({ tipo: 'formato', fragmento: null, motivo: `La descripción tiene ${c.descripcion.length} caracteres; YouTube admite ${LIMITES.youtube_descripcion}.` })
+  }
   if (c.formato === 'carrusel' && (c.placas.length < LIMITES.placas_min || c.placas.length > LIMITES.placas_max)) problemas.push({ tipo: 'formato', fragmento: null, motivo: `El carrusel tiene ${c.placas.length} placas; tiene que tener entre ${LIMITES.placas_min} y ${LIMITES.placas_max}.` })
   return problemas
 }

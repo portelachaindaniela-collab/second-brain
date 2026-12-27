@@ -8,8 +8,8 @@ export const MAX_VUELTAS = 6
 export const MAX_MENSAJES = 20
 export const MAX_TEXTO_LINK = 12_000
 export const GRUPOS_FICHA = ['ReporTV', 'San Luis FC', 'AFA', 'DeporTV', 'Colegiales', 'Proyectos']
-const REDES = ['linkedin', 'x', 'instagram']
-const NOMBRE_RED = { linkedin: 'LinkedIn', x: 'X', instagram: 'Instagram' }
+const REDES = ['linkedin', 'x', 'instagram', 'youtube']
+const NOMBRE_RED = { linkedin: 'LinkedIn', x: 'X', instagram: 'Instagram', youtube: 'YouTube' }
 
 // Groq primero (cuota propia, búsqueda web con Compound), OpenRouter con el mismo modelo y Gemini de respaldo. Ver _shared/ia.mjs.
 // UP_ASISTENTE_MODELO elegía el modelo del único proveedor en uso; ahora corren varios, así que vale para el que
@@ -23,12 +23,12 @@ export function proveedores(env) {
   })
 }
 
-export const GUIA = `Cómo funciona UP (app de publicaciones de Daniela en LinkedIn, X e Instagram, dentro de Second Brain):
-- Calendario: cada publicación tiene un día, un tema y un plan de trabajo; un mismo día puede tener varias publicaciones. A la derecha están los Planes de trabajo, como los calendarios de Google: se tildan para verlos o no (es solo vista; los agentes siguen escribiendo los días de un plan oculto), se crean, se renombran, se les cambia el color y se borran (sus días pasan a «Sin plan»). Con "+ Nueva idea" se carga una idea; tocando un día se puede editar (incluso cambiarle la fecha o el plan), saltear, borrar o tocar "Generar ahora". Un día con algo aprobado o publicado no se mueve ni se borra. Hay vista Mes y vista Lista. Con "Seleccionar" se borran varias a la vez. Con "Importar" se sube un calendario entero: un Excel (.xlsx), un CSV o una tabla pegada (de Sheets, un doc o este chat), una fila por día con las columnas fecha, idea, semana, redes (linkedin, x, instagram o todas), instagram (carrusel o reel), tema_instagram y plan; solo fecha e idea son obligatorias. Si Daniela planifica un calendario con vos, al final dáselo como tabla en Markdown con esas columnas (fechas AAAA-MM-DD) para que la copie y la pegue en Importar. Cada publicación queda del color de su red (gris si está aprobada y no salió); al tocarla se ven el texto, el link y las métricas, que por ahora se cargan a mano.
+export const GUIA = `Cómo funciona UP (app de publicaciones de Daniela en LinkedIn, X, Instagram y YouTube, dentro de Second Brain):
+- Calendario: cada publicación tiene un día, un tema y un plan de trabajo; un mismo día puede tener varias publicaciones. A la derecha están los Planes de trabajo, como los calendarios de Google: se tildan para verlos o no (es solo vista; los agentes siguen escribiendo los días de un plan oculto), se crean, se renombran, se les cambia el color y se borran (sus días pasan a «Sin plan»). Con "+ Nueva idea" se carga una idea; tocando un día se puede editar (incluso cambiarle la fecha o el plan), saltear, borrar o tocar "Generar ahora". Un día con algo aprobado o publicado no se mueve ni se borra. Hay vista Mes y vista Lista. Con "Seleccionar" se borran varias a la vez. Con "Importar" se sube un calendario entero: un Excel (.xlsx), un CSV o una tabla pegada (de Sheets, un doc o este chat), una fila por día con las columnas fecha, idea, semana, redes (linkedin, x, instagram, youtube o todas; «todas» son LinkedIn, X e Instagram), instagram (carrusel o reel), tema_instagram y plan; solo fecha e idea son obligatorias. Si Daniela planifica un calendario con vos, al final dáselo como tabla en Markdown con esas columnas (fechas AAAA-MM-DD) para que la copie y la pegue en Importar. Cada publicación queda del color de su red (gris si está aprobada y no salió); al tocarla se ven el texto, el link y las métricas, que por ahora se cargan a mano.
 - Cada mañana entre las 06:02 y las 07:52 los agentes escriben los borradores del día: planificador (qué piezas van), investigador (elige datos de la Ficha y, si falta algo, pregunta en "Necesito que me cuentes"), redactor y revisor (chequea datos y el largo; corrige hasta 2 veces y si no, lo pasa a "Revisor").
 - Hoy: Daniela lee los borradores, los edita y toca Aprobar. Aprobado no es publicado.
 - Diseñador: arma las placas de los carruseles (GitHub Action cada 15 minutos). Si se edita el texto, las vuelve a armar.
-- Publicador: sube a LinkedIn lo aprobado del día a la hora elegida en Redes (hay que conectar LinkedIn). X e Instagram todavía se publican a mano y se marca "Publicado".
+- Publicador: sube a LinkedIn lo aprobado del día a la hora elegida en Redes (hay que conectar LinkedIn). X, Instagram y YouTube todavía se publican a mano y se marca "Publicado". En YouTube los agentes preparan el título, la descripción y el guion del video largo; Daniela lo graba y lo sube.
 - Ficha de datos: la única fuente de hechos y números de los posts. Los agentes nunca inventan datos.
 - Redes: la mesa de trabajo (editor de cada red con la simulación de cómo se ve; el asistente puede proponer una versión; con «+ Adjuntar» se suma un documento —PDF, PowerPoint o Word, que en LinkedIn se ve como carrusel— o hasta 20 imágenes: en LinkedIn salen con el post programado y en X e Instagram quedan para bajarlas y publicarlas a mano), conectar LinkedIn, elegir horarios y conectar Google Sheets, donde queda el historial de lo publicado con sus métricas.
 - Agentes: la sala de control con el trabajo de cada agente y Noruega.
@@ -195,7 +195,7 @@ export function historialParaModelo(mensajes) {
 // La app manda { redactar: { fecha, red, texto, pedido } }. El modelo devuelve solo el texto nuevo; la dueña decide si
 // lo usa. Los números de la propuesta tienen que estar en el texto actual o en la Ficha: si aparece uno nuevo, se avisa.
 
-export const LIMITE_RED = { linkedin: 3000, x: 280, instagram: 2200 }
+export const LIMITE_RED = { linkedin: 3000, x: 280, instagram: 2200, youtube: 5000 }
 
 export function validarRedaccion(a = {}) {
   if (!REDES.includes(a.red)) return { ok: false, error: 'Falta la red.' }
@@ -208,6 +208,7 @@ const FORMA_RED = {
   linkedin: `LinkedIn: hasta ${LIMITE_RED.linkedin} caracteres; la primera línea tiene que enganchar porque después aparece «ver más». Párrafos cortos.`,
   x: `X: un post de hasta ${LIMITE_RED.x} caracteres o un hilo de 2 a 5 posts, cada uno de hasta ${LIMITE_RED.x}. Si es hilo, escribilo así: «1/ texto», línea en blanco, «2/ texto». Sin links ni hashtags de relleno.`,
   instagram: `Instagram: si el texto trae placas («Placa 1.», «Placa 2.»… y después «Caption:»), mantené esa estructura. El caption, hasta ${LIMITE_RED.instagram} caracteres.`,
+  youtube: `YouTube: mantené la estructura «Título: …», «Descripción:» y «Guion:» (partes numeradas). El título, hasta 100 caracteres; la descripción, hasta ${LIMITE_RED.youtube}. El guion es lo que Daniela cuenta a cámara, en primera persona.`,
 }
 
 export function mensajesRedactar({ red, texto: actual, pedido, tema, ficha }) {

@@ -3,7 +3,7 @@ import { supabase } from '../supabase.js'
 import { NOMBRE_RED } from './pipeline.js'
 import { bloqueoDeDia } from './planes.mjs'
 
-const REDES = ['linkedin', 'x', 'instagram']
+const REDES = ['linkedin', 'x', 'instagram', 'youtube']
 
 // Alta o edición de un día del calendario editorial: la idea entra como un día más y los agentes la toman la mañana
 // de esa fecha (o antes, con "Generar ahora").

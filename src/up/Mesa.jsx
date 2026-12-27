@@ -3,7 +3,7 @@ import { supabase } from '../supabase.js'
 import { LogoRed } from './logos.jsx'
 import { hoyIso, fechaLarga } from './fechas.js'
 import { ESTADOS, NOMBRE_RED, estadoVisible } from './pipeline.js'
-import { medir, postsDeX, captionDe, recorte } from './edicion.mjs'
+import { medir, postsDeX, captionDe, partesYoutube, recorte } from './edicion.mjs'
 import AdjuntosPieza from './AdjuntosPieza.jsx'
 import { pesoLegible } from './adjuntos.mjs'
 
@@ -17,6 +17,7 @@ const PEDIDOS = {
   linkedin: ['Mejorá la primera línea', 'Hacelo más corto', 'Más directo'],
   x: ['Adaptalo a X', 'Armalo como hilo', 'Dejalo en un solo post'],
   instagram: ['Mejorá el caption', 'Hacelo más corto'],
+  youtube: ['Mejorá el título', 'Acortá la descripción', 'Ordená mejor el guion'],
 }
 
 const redesDelDia = d => d.redes.filter(r => r !== 'instagram' || d.formato_instagram !== 'ninguno')
@@ -41,6 +42,7 @@ async function pedirVersion(body) {
 function Contador({ red, texto }) {
   const m = medir(red, texto)
   const detalle = red === 'x' && m.posts.length > 1 ? ` · hilo de ${m.posts.length}` : ''
+  if (red === 'youtube') return <span className={m.excede ? 'excede' : ''}>YouTube · título <b>{m.titulo}</b>/100 · descripción <b>{m.usados}</b>/{m.limite}</span>
   return <span className={m.excede ? 'excede' : ''}>{NOMBRE_RED[red]} <b>{m.usados}</b>/{m.limite}{red === 'x' && m.posts.length > 1 ? ' por post' : ''}{detalle}</span>
 }
 
@@ -99,6 +101,23 @@ function Simulacion({ red, texto, pieza, urls }) {
           )
         })}
         {!vacio && <MediaSim adjuntos={pieza?.adjuntos} urls={urls} />}
+      </article>
+    )
+  }
+  if (red === 'youtube') {
+    const { titulo, descripcion, guion } = partesYoutube(texto)
+    const r = recorte(descripcion, 160)
+    return (
+      <article className="up-sim up-sim-yt">
+        <div className="up-sim-yt-video"><LogoRed red="youtube" /><span>Tu video</span></div>
+        {vacio ? <p className="up-sim-vacio">Todavía no hay texto para YouTube.</p> : (
+          <>
+            <h4 className="up-sim-yt-titulo">{titulo || 'Sin título todavía'}</h4>
+            <header><Avatar /><div><b>{NOMBRE}</b></div></header>
+            <p className="up-sim-texto">{abierto || !r.cortado ? descripcion : r.visible}{r.cortado && !abierto && <>… <button className="up-sim-mas" onClick={() => setAbierto(true)}>más</button></>}</p>
+            {guion && <details className="up-sim-yt-guion"><summary>Guion (no se publica)</summary><p>{guion}</p></details>}
+          </>
+        )}
       </article>
     )
   }
@@ -259,7 +278,7 @@ export default function Mesa({ foco }) {
           </div>
           {!publicada && !pidiendo && !propuesta && <button className="up-btn up-mesa-pedir" disabled={!!ocupado} onClick={() => setPidiendo(true)}>✦ Pedirle al asistente</button>}
           <textarea className="up-mesa-texto" value={texto} onChange={e => escribir(e.target.value)} readOnly={publicada}
-            placeholder={activa === 'x' ? 'Escribí el post. Para un hilo: «1/ …», una línea en blanco, «2/ …»' : activa === 'instagram' && dia.formato_instagram === 'carrusel' ? 'Placa 1. …\nPlaca 2. …\nCaption:\nEl texto de abajo de la foto' : 'Escribí el post…'}
+            placeholder={activa === 'x' ? 'Escribí el post. Para un hilo: «1/ …», una línea en blanco, «2/ …»' : activa === 'instagram' && dia.formato_instagram === 'carrusel' ? 'Placa 1. …\nPlaca 2. …\nCaption:\nEl texto de abajo de la foto' : activa === 'youtube' ? 'Título: …\n\nDescripción:\n…\n\nGuion:\n1. …' : 'Escribí el post…'}
             aria-label={`Texto de ${NOMBRE_RED[activa]}`} />
           <div className="up-mesa-pie">
             <span>{publicada ? 'Ya está publicado: no se edita.' : sinGuardar(activa) ? 'sin guardar' : actual ? 'guardado' : 'sin borrador'}</span>

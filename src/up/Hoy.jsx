@@ -174,6 +174,7 @@ export default function Hoy({ abrirCalendario, abrirPreguntas, alCambiar }) {
                       {dia.redes.includes('instagram') && dia.formato_instagram !== 'ninguno' && (
                         <Pieza red="instagram" titulo={dia.tema_instagram || (dia.redes.length === 1 ? dia.tema_dia : undefined)} pieza={pieza('instagram')} guardar={guardar} envio={datos.envio.instagram} />
                       )}
+                      {dia.redes.includes('youtube') && <Pieza red="youtube" titulo={dia.redes.length === 1 ? dia.tema_dia : undefined} pieza={pieza('youtube')} guardar={guardar} envio={datos.envio.youtube} />}
                     </div>
                   </div>
                 </div>
@@ -210,7 +211,7 @@ export default function Hoy({ abrirCalendario, abrirPreguntas, alCambiar }) {
                 <div className="up-breve-fecha">{f.dia}<b>{f.numero}</b></div>
                 <div>
                   <h4>{d.tema_dia}</h4>
-                  <div className="up-breve-redes"><LogoRed red="linkedin" /><LogoRed red="x" /><LogoRed red="instagram" apagado={!d.redes.includes('instagram')} /></div>
+                  <div className="up-breve-redes"><LogoRed red="linkedin" /><LogoRed red="x" /><LogoRed red="instagram" apagado={!d.redes.includes('instagram')} /><LogoRed red="youtube" apagado={!d.redes.includes('youtube')} /></div>
                 </div>
               </div>
             )

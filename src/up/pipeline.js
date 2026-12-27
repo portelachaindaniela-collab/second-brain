@@ -13,7 +13,7 @@ export async function correrPipeline(fecha, regenerar = false, calendarioId = nu
 }
 
 export const ESTADOS = { pendiente: 'Pendiente', falta_info: 'Falta info', revision: 'En revisión', aprobado: 'Aprobado', publicado: 'Publicado', error: 'Error' }
-export const NOMBRE_RED = { linkedin: 'LinkedIn', x: 'X', instagram: 'Instagram' }
+export const NOMBRE_RED = { linkedin: 'LinkedIn', x: 'X', instagram: 'Instagram', youtube: 'YouTube' }
 
 // Redes en las que el publicador ya sube solo lo aprobado (las demás se publican a mano).
 export const REDES_AUTOMATICAS = ['linkedin']

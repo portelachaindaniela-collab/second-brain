@@ -155,3 +155,15 @@ test('el Redactor recibe tu guía de voz, y sin guía escribe igual', () => {
   const sin = promptRedactor({ red: 'linkedin', dia, datos: ficha, respuesta: null })
   assert.doesNotMatch(sin.usuario, /GUÍA DE VOZ/)
 })
+
+test('YouTube: el planificador lo suma si el día lo tiene y el redactor arma título, descripción y guion', () => {
+  const conYT = { ...dia, redes: ['linkedin', 'youtube'] }
+  assert.deepEqual(planificar(conYT), ['linkedin', 'youtube'])
+  assert.match(promptRedactor({ red: 'youtube', dia: conYT, datos: [], respuesta: null }).sistema, /habla a cámara/)
+  const p = armarPieza('youtube', conYT, { titulo: ' Cómo armé mi equipo de agentes ', descripcion: 'De qué va.\nMás.', guion: ['Apertura', ' ', 'Cierre'] })
+  assert.equal(p.texto, 'Título: Cómo armé mi equipo de agentes\n\nDescripción:\nDe qué va.\nMás.\n\nGuion:\n1. Apertura\n2. Cierre')
+  assert.deepEqual(p.contenido.guion, ['Apertura', 'Cierre'])
+  assert.throws(() => armarPieza('youtube', conYT, { titulo: 'Solo título' }), /descripción/)
+  const largo = armarPieza('youtube', conYT, { titulo: 'a'.repeat(LIMITES.youtube_titulo + 1), descripcion: 'ok' })
+  assert.match(chequearLargos('youtube', largo)[0].motivo, /título/)
+})

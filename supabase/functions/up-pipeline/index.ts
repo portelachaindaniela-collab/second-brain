@@ -23,7 +23,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 // esperar poco se espera una vez; si no, ErrorCuota. Con GROQ_API_KEY, ante cualquiera de los dos la corrida sigue con Groq;
 // sin Groq (o si Groq también se queda sin cuota), se corta y lo que falta queda para la próxima.
 const ESPERAS_SATURADO_MS = [3000, 8000];
-const NOMBRE_RED: Record<string, string> = { linkedin: "LinkedIn", x: "X", instagram: "Instagram" };
+const NOMBRE_RED: Record<string, string> = { linkedin: "LinkedIn", x: "X", instagram: "Instagram", youtube: "YouTube" };
 const ESPERA_CUOTA_MAX_S = 20;
 
 async function gemini(geminiKey: string, modelo: string, prompt: { sistema: string; usuario: string }) {

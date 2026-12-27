@@ -473,6 +473,12 @@ h4.up-mono-k { color: var(--up-tinta-2); font-weight: 600; margin-bottom: var(--
 .up-sim-ig { width: min(100%, 320px); align-self: center; padding: 0 0 var(--esp-12); overflow: hidden; }
 .up-sim-ig header { padding: var(--esp-12) var(--esp-12) 0; }
 .up-sim-ig .up-sim-texto, .up-sim-ig .up-sim-vacio { padding: 0 var(--esp-12); }
+.up-sim-yt { display: flex; flex-direction: column; gap: var(--esp-8); }
+.up-sim-yt-video { aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--esp-8); background: #0F0F0F; color: #fff; border-radius: var(--radius-sm); font-size: var(--letra-12); }
+.up-sim-yt-video .up-logo { width: 40px; height: 40px; }
+.up-sim-yt-titulo { margin: 0; font-size: var(--letra-16); line-height: 22px; font-weight: 600; }
+.up-sim-yt-guion summary { cursor: pointer; color: var(--up-tinta-3); font-size: var(--letra-12); }
+.up-sim-yt-guion p { white-space: pre-wrap; margin: var(--esp-4) 0 0; }
 .up-sim-foto { position: relative; aspect-ratio: 4 / 5; margin-bottom: var(--esp-12); background: var(--up-sim-foto); display: flex; align-items: center; justify-content: center; }
 .up-sim-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .up-sim-foto video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
@@ -489,6 +495,7 @@ h4.up-mono-k { color: var(--up-tinta-2); font-weight: 600; margin-bottom: var(--
 .up i.m-linkedin { background: var(--marca-linkedin); }
 .up i.m-x { background: var(--marca-x); }
 .up i.m-instagram { background: var(--marca-instagram); }
+.up i.m-youtube { background: var(--marca-youtube); }
 .up i.m-aprobado { background: var(--up-gris-aprobado); }
 .up-cal-leyenda-redes { margin-top: var(--esp-8); }
 .up-cal-leyenda-redes i { width: 14px; height: 8px; padding: 0; outline: 0; }
@@ -500,6 +507,7 @@ h4.up-mono-k { color: var(--up-tinta-2); font-weight: 600; margin-bottom: var(--
 .up-pub-redes button.on.r-linkedin { border-bottom-color: var(--marca-linkedin); color: var(--up-tinta); }
 .up-pub-redes button.on.r-x { border-bottom-color: var(--marca-x); color: var(--up-tinta); }
 .up-pub-redes button.on.r-instagram { border-bottom-color: var(--marca-instagram); color: var(--up-tinta); }
+.up-pub-redes button.on.r-youtube { border-bottom-color: var(--marca-youtube); color: var(--up-tinta); }
 .up-pub-redes .up-logo { width: 13px; height: 13px; }
 .up-pub .up-acciones { flex-wrap: wrap; }
 .up-pub .up-btn { padding: 0 var(--esp-12); white-space: nowrap; }
