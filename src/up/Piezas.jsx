@@ -144,14 +144,18 @@ function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
   async function armar() {
     setOcupado('armar'); setAviso('')
     const errores = []
+    let primera = null
     for (const [i, p] of elegidas.entries()) {
       setOcupado(`armar ${i + 1}/${elegidas.length}`)
       const e = await editor({ accion: 'armar', pieza_id: p.id })
       if (e) errores.push(`${p.titulo}: ${e}`)
+      else primera ??= p.id
       alCambiar()
     }
-    if (errores.length) setAviso(errores.join(' · '))
     setOcupado('')
+    // Al terminar se abre la primera pieza armada, con sus variantes para revisar y aprobar.
+    if (primera && !errores.length) abrirPieza(primera)
+    else if (errores.length) setAviso(errores.join(' · ') + (primera ? ' Las demás ya tienen sus variantes: tocá «Ver variantes».' : ''))
   }
 
   return (
@@ -182,7 +186,10 @@ function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
             </div>
           </div>
           <div><div className="up-pz-dato">{p.dato || '—'}</div><div className="up-pz-dato-lab">{p.dato_detalle}</div></div>
-          <div className="up-pz-der"><button className={'up-btn' + (p.elegida ? ' up-btn-p' : '')} aria-pressed={p.elegida} onClick={() => elegir(p)}>{p.elegida ? 'Elegida' : 'Elegir'}</button></div>
+          <div className="up-pz-der">
+            {p.variantes > 0 && <button className="up-btn" onClick={() => abrirPieza(p.id)}>Ver variantes</button>}
+            <button className={'up-btn' + (p.elegida ? ' up-btn-p' : '')} aria-pressed={p.elegida} onClick={() => elegir(p)}>{p.elegida ? 'Elegida' : 'Elegir'}</button>
+          </div>
         </div>
       ))}
       {aviso && <div className="up-error">{aviso}</div>}
