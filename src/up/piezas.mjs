@@ -68,3 +68,10 @@ export function mananaIso(hoy = new Date()) {
   d.setDate(d.getDate() + 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+// Una lectura que lleva más de 5 minutos sin terminar se cortó (la función se quedó sin tiempo): se puede volver a leer.
+export const MINUTOS_LECTURA = 5
+export function estadoMaterial(m, ahora = Date.now()) {
+  if (m.estado === 'leyendo' && ahora - new Date(m.updated_at).getTime() > MINUTOS_LECTURA * 60000) return 'cortado'
+  return m.estado
+}

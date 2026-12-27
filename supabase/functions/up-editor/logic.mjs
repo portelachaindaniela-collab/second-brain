@@ -6,6 +6,8 @@ export const MAX_PIEZAS = 12
 export const LIMITES = { x_post: 280, linkedin: 3000, caption: 2200, placas_min: 2, placas_max: 10, escenas_min: 3, escenas_max: 8 }
 
 const texto = v => String(v ?? '').trim()
+// El dato va en grande: solo el número o el nombre, sin la explicación entre paréntesis (esa va en dato_detalle).
+export const datoCorto = v => texto(v).replace(/\s*\(.*\)\s*$/, '').trim()
 
 // ---------- Datos de PDG ----------
 
@@ -111,7 +113,7 @@ export function promptEditor({ titulo, proyecto, excluir = [] }) {
 Sos el editor de UP. Leés un material entero (un ebook, un documento o una página) y proponés piezas de contenido para redes.
 Cada pieza es UNA idea con UN dato fuerte que se puede contar en un hilo, un video corto, un carrusel, un post de LinkedIn y un artículo web.
 Pilares posibles: deportes, ia, automatizacion, proyectos. Mirá todo desde la IA y la automatización cuando el material lo permita.
-Devolvé SOLO JSON: {"piezas":[{"titulo":"…","pilar":"deportes|ia|automatizacion|proyectos","fuente":"de qué parte del material sale (capítulo, página o sección)","dato":"el número o dato corto","dato_detalle":"qué es ese número, en pocas palabras","resumen":"2 o 3 oraciones con lo que cuenta la pieza, con los datos tal como están en el material"}]}
+Devolvé SOLO JSON: {"piezas":[{"titulo":"…","pilar":"deportes|ia|automatizacion|proyectos","fuente":"de qué parte del material sale (capítulo, página o sección)","dato":"solo el número o el dato corto, sin explicación","dato_detalle":"qué es ese número, en pocas palabras","resumen":"2 o 3 oraciones con lo que cuenta la pieza, con los datos tal como están en el material"}]}
 Entre 6 y ${MAX_PIEZAS} piezas, distintas entre sí. Títulos cortos (hasta 60 caracteres).`,
     usuario: `MATERIAL: ${titulo}${proyecto ? `\nPROYECTO: ${proyecto}` : ''}${excluir.length ? `\nYA PROPUESTAS (no las repitas, buscá otras): ${excluir.join(' · ')}` : ''}\nProponé las piezas.`,
   }
@@ -123,7 +125,7 @@ export function leerPropuestas(salida) {
     titulo: texto(p?.titulo).slice(0, 120),
     pilar: PILARES.includes(texto(p?.pilar).toLowerCase()) ? texto(p.pilar).toLowerCase() : 'proyectos',
     fuente: texto(p?.fuente) || null,
-    dato: texto(p?.dato) || null,
+    dato: datoCorto(p?.dato) || null,
     dato_detalle: texto(p?.dato_detalle) || null,
     resumen: texto(p?.resumen) || null,
   })).filter(p => p.titulo).slice(0, MAX_PIEZAS)
@@ -144,7 +146,7 @@ export function aplicarChequeo(piezas, salida) {
   return piezas.map((p, i) => {
     const c = porI.get(i)
     if (!c || !texto(c.chequeo)) return { ...p, chequeo: null }
-    return { ...p, dato: texto(c.dato) || p.dato, dato_detalle: texto(c.dato_detalle) || p.dato_detalle, resumen: texto(c.resumen) || p.resumen, chequeo: texto(c.chequeo) }
+    return { ...p, dato: datoCorto(c.dato) || p.dato, dato_detalle: texto(c.dato_detalle) || p.dato_detalle, resumen: texto(c.resumen) || p.resumen, chequeo: texto(c.chequeo) }
   })
 }
 
