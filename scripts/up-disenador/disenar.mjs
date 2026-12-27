@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { ANCHO, ALTO, htmlCarrusel, ANCHO_REEL, ALTO_REEL, htmlReel, duracionEscena } from './plantilla.mjs'
+import { htmlCarruselPDG } from './plantilla-pdg.mjs'
 
 const FUNCION = 'https://itultpcdafpxpgtblgfb.supabase.co/functions/v1/up-disenador'
 const APIKEY = 'sb_publishable_jK_ebdVy29E9sKQA4sd3Qw_X4YJJ4Qu'
@@ -29,7 +30,9 @@ async function cabeceras() {
 
 async function renderizar(navegador, pieza, firma) {
   const pagina = await navegador.newPage({ viewport: { width: ANCHO, height: ALTO } })
-  await pagina.setContent(htmlCarrusel({ antetitulo: pieza.antetitulo, placas: pieza.placas, firma }), { waitUntil: 'networkidle' })
+  // El carrusel semanal de PDG lleva la identidad de Point Data Global; el resto, el estilo diario de UP.
+  const armar = pieza.estilo === 'pdg' ? htmlCarruselPDG : htmlCarrusel
+  await pagina.setContent(armar({ antetitulo: pieza.antetitulo, placas: pieza.placas, firma }), { waitUntil: 'networkidle' })
   await pagina.waitForSelector('body[data-listo="1"]')
   const pngs = []
   for (const placa of await pagina.$$('.placa')) pngs.push(await placa.screenshot({ type: 'png' }))

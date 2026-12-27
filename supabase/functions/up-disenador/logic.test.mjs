@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { placasDeTexto, necesitaDiseno, rutaDeAsset, oidcValido } from './logic.mjs'
+import { placasDeTexto, necesitaDiseno, rutaDeAsset, oidcValido, estiloDeDia } from './logic.mjs'
 import { armarPieza } from '../up-pipeline/logic.mjs'
 
 const dia = { formato_instagram: 'carrusel', fotos_propias: false }
@@ -58,4 +58,11 @@ test('escenasDeTexto: lee las escenas, el fondo y el caption del reel', async ()
   assert.deepEqual(escenasDeTexto(t), { escenas: [{ texto: 'Arranca', fondo: 'cancha' }, { texto: 'Sigue', fondo: '' }], caption: 'dale' })
   assert.equal(necesitaDiseno({ red: 'instagram', contenido: { formato: 'reel' }, texto: t, estado: 'pendiente', assets_texto: null }), true)
   assert.equal(necesitaDiseno({ red: 'instagram', contenido: { formato: 'fotos' }, texto: t, estado: 'pendiente', assets_texto: null }), false)
+})
+
+test('el carrusel de PDG lleva su estilo; el resto, el diario', () => {
+  assert.equal(estiloDeDia({ tema_semana: 'Datos del femenino', tema_dia: 'PDG semanal: fecha 3' }), 'pdg')
+  assert.equal(estiloDeDia({ tema_instagram: 'Resumen de Point Data Global' }), 'pdg')
+  assert.equal(estiloDeDia({ tema_semana: 'Aprender en público', tema_dia: 'Cómo armé mi radar laboral' }), 'diario')
+  assert.equal(estiloDeDia(null), 'diario')
 })

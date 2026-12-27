@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 import { HEADER_SECRETO } from "../_shared/trabajador.mjs";
-import { FIRMA, BUCKET, MAX_PLACAS, MAX_ESCENAS, OIDC, oidcValido, placasDeTexto, escenasDeTexto, necesitaDiseno, rutaDeAsset } from "./logic.mjs";
+import { FIRMA, BUCKET, MAX_PLACAS, MAX_ESCENAS, OIDC, oidcValido, placasDeTexto, escenasDeTexto, necesitaDiseno, rutaDeAsset, estiloDeDia } from "./logic.mjs";
 
 // Diseñador de UP. Lo llama la GitHub Action up-disenador con su token OIDC en x-github-oidc (o, a mano, con
 // x-trabajador-secreto = up_disenador_secreto de Vault):
@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     const { data, error } = await admin.from("up_piezas")
-      .select("id,owner_id,fecha,red,texto,estado,contenido,assets,assets_texto,up_calendario(tema_semana)")
+      .select("id,owner_id,fecha,red,texto,estado,contenido,assets,assets_texto,up_calendario(tema_semana,tema_dia,tema_instagram)")
       .eq("red", "instagram").neq("estado", "publicado").not("texto", "is", null).order("fecha");
     if (error) return json({ error: error.message }, 500);
     const piezas = [];
@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
         await anotar(admin, p, { accion: "no pudo armar", detalle: "El texto no tiene placas (cada una tiene que empezar con «Placa 1.», «Placa 2.»…)." }, "Sin placas en el texto.");
         continue;
       }
-      piezas.push({ id: p.id, fecha: p.fecha, texto: p.texto, tipo: "carrusel", antetitulo, placas: placas.slice(0, MAX_PLACAS) });
+      piezas.push({ id: p.id, fecha: p.fecha, texto: p.texto, tipo: "carrusel", estilo: estiloDeDia(p.up_calendario), antetitulo, placas: placas.slice(0, MAX_PLACAS) });
     }
     // La Action arranca a renderizar estas piezas: en el Tablero, el Diseñador pasa a «trabajando».
     await marcarTareas(admin, piezas.map(p => p.id), true);

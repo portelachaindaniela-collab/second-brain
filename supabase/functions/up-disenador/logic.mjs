@@ -64,3 +64,9 @@ export function rutaDeAsset(url) {
   const i = String(url).indexOf(marca)
   return i === -1 ? null : decodeURIComponent(String(url).slice(i + marca.length))
 }
+
+// El carrusel semanal de Point Data Global va con la identidad de PDG: se reconoce por el tema del día en el calendario.
+const ES_PDG = /\bPDG\b|point\s*data\s*global/i
+export function estiloDeDia(dia) {
+  return [dia?.tema_semana, dia?.tema_dia, dia?.tema_instagram].some(t => ES_PDG.test(String(t ?? ''))) ? 'pdg' : 'diario'
+}
