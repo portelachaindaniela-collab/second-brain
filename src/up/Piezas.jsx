@@ -1,0 +1,343 @@
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from '../supabase.js'
+import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, partesDe, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso } from './piezas.mjs'
+
+// Piezas: de un material (PDF, texto o link) el editor propone piezas; de cada pieza salen sus variantes por red.
+// Las variantes aprobadas pasan al calendario y siguen el flujo de siempre en Esta semana.
+const BUCKET = 'up-materiales'
+const NOMBRE_PROYECTO = Object.fromEntries(PROYECTOS)
+const dos = n => String(n).padStart(2, '0')
+const cuando = t => new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
+
+async function editor(body) {
+  const { data, error } = await supabase.functions.invoke('up-editor', { body })
+  if (error) {
+    const detalle = await error.context?.json?.().catch(() => null)
+    return detalle?.error || error.message
+  }
+  return data?.error || null
+}
+
+function Materiales({ materiales, abrir, alCambiar }) {
+  const [archivo, setArchivo] = useState(null)
+  const [link, setLink] = useState('')
+  const [titulo, setTitulo] = useState('')
+  const [proyecto, setProyecto] = useState('pdg')
+  const [ocupado, setOcupado] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const [arrastrando, setArrastrando] = useState(false)
+
+  function elegirArchivo(f) {
+    if (!f) return
+    if (!tipoDeArchivo(f.name)) { setAviso('Por ahora leo PDF y texto (.txt, .md). Un Word o un Google Doc exportalo como PDF.'); return }
+    setArchivo(f); setAviso('')
+    if (!titulo) setTitulo(f.name.replace(/\.[^.]+$/, ''))
+  }
+
+  async function leer() {
+    setOcupado(true); setAviso('')
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      let fila
+      if (archivo) {
+        const ruta = `${user.id}/${Date.now()}-${archivo.name.replace(/[^\w.-]+/g, '_')}`
+        const { error } = await supabase.storage.from(BUCKET).upload(ruta, archivo, { contentType: archivo.type || undefined, upsert: false })
+        if (error) throw new Error('No se pudo subir el archivo: ' + error.message)
+        fila = { titulo: titulo.trim() || archivo.name, tipo: tipoDeArchivo(archivo.name), origen: ruta }
+      } else {
+        fila = { titulo: titulo.trim() || link.trim(), tipo: 'link', origen: link.trim() }
+      }
+      const { data, error } = await supabase.from('up_materiales').insert({ ...fila, proyecto: proyecto || null }).select().single()
+      if (error) throw new Error(error.message)
+      setArchivo(null); setLink(''); setTitulo('')
+      alCambiar()
+      const e = await editor({ accion: 'leer', material_id: data.id })
+      if (e) throw new Error(e)
+      alCambiar()
+      abrir(data.id)
+    } catch (e) {
+      setAviso(e.message)
+      alCambiar()
+    }
+    setOcupado(false)
+  }
+
+  return (
+    <section className="up-pz">
+      <div className="up-pz-ante">Piezas · materiales</div>
+      <h2 className="up-pz-tit">De un material, todas sus piezas</h2>
+      <p className="up-pz-bajada">Subí un ebook, un PDF, un documento o el link de un proyecto. El editor lo lee, propone las piezas y arma cada una para todas las redes, con los datos chequeados.</p>
+      <div className="up-pz-dos">
+        <div>
+          <div className="up-pz-filete">Material nuevo</div>
+          <label
+            className={'up-pz-soltar' + (arrastrando ? ' on' : '')}
+            onDragOver={e => { e.preventDefault(); setArrastrando(true) }}
+            onDragLeave={() => setArrastrando(false)}
+            onDrop={e => { e.preventDefault(); setArrastrando(false); elegirArchivo(e.dataTransfer.files?.[0]) }}
+          >
+            <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" hidden onChange={e => elegirArchivo(e.target.files?.[0])} />
+            <div className="up-pz-soltar-1">{archivo ? archivo.name : 'Arrastrá un PDF o un documento'}</div>
+            <div className="up-pz-soltar-2">{archivo ? 'Tocá para cambiarlo' : 'o pegá un link (un repositorio, una página, un Google Doc)'}</div>
+          </label>
+          <label className="up-pz-lab" htmlFor="pz-link">Link</label>
+          <input id="pz-link" className="up-pz-input" type="text" placeholder="https://…" value={link} disabled={Boolean(archivo)} onChange={e => setLink(e.target.value)} />
+          <label className="up-pz-lab" htmlFor="pz-tit">Nombre del material</label>
+          <input id="pz-tit" className="up-pz-input" type="text" placeholder="Ebook Point Data Global · 2.ª edición" value={titulo} onChange={e => setTitulo(e.target.value)} />
+          <label className="up-pz-lab" htmlFor="pz-proy">¿De qué proyecto es? (para chequear los datos)</label>
+          <select id="pz-proy" className="up-pz-input" value={proyecto} onChange={e => setProyecto(e.target.value)}>
+            {PROYECTOS.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+          </select>
+          {aviso && <div className="up-error">{aviso}</div>}
+          <div className="up-pz-acc">
+            <button className="up-btn up-btn-p" disabled={ocupado || (!archivo && !link.trim())} onClick={leer}>{ocupado ? 'Leyendo…' : 'Leer material'}</button>
+          </div>
+        </div>
+        <div>
+          <div className="up-pz-filete">Materiales leídos<span>{materiales.length}</span></div>
+          {!materiales.length && <div className="up-vacio">Todavía no leíste ningún material.</div>}
+          {materiales.map(m => (
+            <div key={m.id} className="up-pz-mat">
+              <button className="up-pz-fila" onClick={() => abrir(m.id)}>{m.titulo}</button>
+              <div className="up-pz-meta">{{ pdf: 'PDF', texto: 'Texto', link: 'Link' }[m.tipo]} · proyecto {m.proyecto ? NOMBRE_PROYECTO[m.proyecto] : 'ninguno'} · leído el {cuando(m.created_at)}</div>
+              <div className="up-pz-mat-pie">
+                {m.estado === 'leyendo' && <span className="up-pz-estado">EL EDITOR LO ESTÁ LEYENDO…</span>}
+                {m.estado === 'error' && <span className="up-pz-estado e-error">NO SE PUDO LEER: {m.error}</span>}
+                {m.estado === 'listo' && <span className="up-pz-estado">{m.propuestas} PIEZAS PROPUESTAS · {m.elegidas} PARA ARMAR</span>}
+                <span className="up-sp" />
+                <button className="up-btn" onClick={() => abrir(m.id)}>Ver piezas</button>
+              </div>
+            </div>
+          ))}
+          <p className="up-pz-nota">El editor anota de qué parte sale cada pieza. Si un dato se puede chequear en la base del proyecto, lo chequea y usa el número actualizado; si no, lo marca como «sale del material».</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
+  const [ocupado, setOcupado] = useState('')
+  const [aviso, setAviso] = useState('')
+  const elegidas = piezas.filter(p => p.elegida)
+  const lejos = desvios(elegidas)
+
+  async function elegir(p) {
+    const { error } = await supabase.from('up_piezas_madre').update({ elegida: !p.elegida }).eq('id', p.id)
+    if (error) setAviso('No se pudo guardar: ' + error.message)
+    alCambiar()
+  }
+  async function pedirOtras() {
+    setOcupado('otras'); setAviso('')
+    const e = await editor({ accion: 'leer', material_id: material.id, excluir: piezas.map(p => p.titulo) })
+    if (e) setAviso(e)
+    setOcupado(''); alCambiar()
+  }
+  async function armar() {
+    setOcupado('armar'); setAviso('')
+    const errores = []
+    for (const [i, p] of elegidas.entries()) {
+      setOcupado(`armar ${i + 1}/${elegidas.length}`)
+      const e = await editor({ accion: 'armar', pieza_id: p.id })
+      if (e) errores.push(`${p.titulo}: ${e}`)
+      alCambiar()
+    }
+    if (errores.length) setAviso(errores.join(' · '))
+    setOcupado('')
+  }
+
+  return (
+    <section className="up-pz">
+      <button className="up-pz-volver" onClick={volver}>← Materiales</button>
+      <div className="up-pz-ante">{material.titulo}</div>
+      <h2 className="up-pz-tit">El editor propone {piezas.length} piezas</h2>
+      <p className="up-pz-bajada">Elegí cuáles armar. Cada una dice de qué parte del material sale y si su dato está chequeado. Tocá el título para ver sus variantes.</p>
+      <div className={'up-aviso-nota' + (lejos.length ? '' : ' up-aviso-ok')}>
+        <b>Mezcla contra el plan de marketing:</b> de las {elegidas.length} elegidas, {mezcla(elegidas)}. El plan pide {Object.entries(PLAN).map(([k, n]) => `${NOMBRE_PILAR[k].toLowerCase()} ${n}%`).join(' · ')}.
+      </div>
+      <div className="up-pz-filete up-pz-filete-alto">Piezas propuestas<span>{elegidas.length} elegidas</span></div>
+      {piezas.map(p => (
+        <div key={p.id} className="up-pz-pieza">
+          <div className="up-pz-num2">{dos(p.orden)}</div>
+          <div>
+            <button className="up-pz-fila" onClick={() => abrirPieza(p.id)}>{p.titulo}</button>
+            <div className="up-pz-meta">
+              {NOMBRE_PILAR[p.pilar]}{p.fuente && ` · ${p.fuente}`} · <span className={p.chequeo ? 'e-aprobado' : ''}>{p.chequeo ? 'dato chequeado' : 'sale del material'}</span>
+              {p.estado === 'armando' && ' · armando variantes…'}{p.estado === 'lista' && ` · ${p.variantes} variantes`}{p.estado === 'error' && <span className="e-error"> · {p.error}</span>}
+            </div>
+          </div>
+          <div><div className="up-pz-dato">{p.dato || '—'}</div><div className="up-pz-dato-lab">{p.dato_detalle}</div></div>
+          <div className="up-pz-der"><button className={'up-btn' + (p.elegida ? ' up-btn-p' : '')} aria-pressed={p.elegida} onClick={() => elegir(p)}>{p.elegida ? 'Elegida' : 'Elegir'}</button></div>
+        </div>
+      ))}
+      {aviso && <div className="up-error">{aviso}</div>}
+      <div className="up-acciones">
+        <button className="up-btn" disabled={Boolean(ocupado)} onClick={pedirOtras}>{ocupado === 'otras' ? 'Buscando…' : 'Pedir otras piezas'}</button>
+        <button className="up-btn up-btn-p" disabled={Boolean(ocupado) || !elegidas.length} onClick={armar}>{ocupado.startsWith('armar') ? `Armando ${ocupado.slice(6)}…` : `Armar variantes de las ${elegidas.length} elegidas`}</button>
+      </div>
+    </section>
+  )
+}
+
+function Variante({ v, alCambiar }) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState(v.texto)
+  const [copiado, setCopiado] = useState(false)
+  const enviada = v.estado === 'enviada'
+
+  async function guardar(cambios) {
+    await supabase.from('up_variantes').update(cambios).eq('id', v.id)
+    alCambiar()
+  }
+  const nombre = v.red === 'otra' ? v.nombre : NOMBRE_VARIANTE[v.red]
+  return (
+    <article className="up-pz-var">
+      <div className="up-pz-var-cab">{nombre}<span className={enviada || v.estado === 'aprobada' ? 'e-aprobado' : ''}>{enviada ? 'En el calendario' : v.estado === 'aprobada' ? 'Aprobada' : 'Borrador'}</span></div>
+      {v.contenido?.formato && v.red === 'otra' && <div className="up-pz-var-formato">{v.contenido.formato}</div>}
+      {editando
+        ? <textarea className="up-pz-var-texto" value={texto} onChange={e => setTexto(e.target.value)} />
+        : partesDe(v).map((t, i) => (
+          <div key={i} className="up-pz-parte"><span>{t.marca}</span><span>{t.texto}</span></div>
+        ))}
+      {v.alertas?.length > 0 && <div className="up-pz-alerta">{v.alertas.join(' ')}</div>}
+      <div className="up-pz-var-acc">
+        {(v.red === 'web' || v.red === 'otra') && <button className="up-btn" onClick={async () => { await navigator.clipboard.writeText(v.texto); setCopiado(true) }}>{copiado ? 'Copiado' : 'Copiar'}</button>}
+        {!enviada && (editando
+          ? <button className="up-btn" onClick={() => { setEditando(false); guardar({ texto, contenido: v.red === 'otra' ? v.contenido : { ...v.contenido, editado: true } }) }}>Guardar</button>
+          : <button className="up-btn" onClick={() => setEditando(true)}>Editar</button>)}
+        {!enviada && <button className={'up-btn' + (v.estado === 'aprobada' ? ' up-btn-p' : '')} aria-pressed={v.estado === 'aprobada'} onClick={() => guardar({ estado: v.estado === 'aprobada' ? 'borrador' : 'aprobada' })}>{v.estado === 'aprobada' ? 'Aprobada' : 'Aprobar'}</button>}
+      </div>
+    </article>
+  )
+}
+
+// Al editar a mano, el texto manda: el contenido estructurado se rearma desde el texto en el calendario (Publicación).
+function contenidoParaCalendario(v) {
+  if (!v.contenido?.editado) return v.contenido
+  return v.red === 'x' ? { formato: 'x' } : v.red === 'linkedin' ? { formato: 'linkedin' } : { formato: v.contenido.formato }
+}
+
+function Pieza({ material, pieza, variantes, volver, irASemana, alCambiar }) {
+  const [ocupado, setOcupado] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [otra, setOtra] = useState('')
+  const [fecha, setFecha] = useState(mananaIso())
+  const aprobadas = variantes.filter(v => v.estado === 'aprobada')
+
+  async function regenerar() {
+    setOcupado('regenerar'); setAviso('')
+    const e = await editor({ accion: 'armar', pieza_id: pieza.id })
+    if (e) setAviso(e)
+    setOcupado(''); alCambiar()
+  }
+  async function sumar() {
+    setOcupado('sumar'); setAviso('')
+    const e = await editor({ accion: 'variante', pieza_id: pieza.id, nombre: otra.trim() })
+    if (e) setAviso(e); else setOtra('')
+    setOcupado(''); alCambiar()
+  }
+  async function mandar() {
+    setOcupado('mandar'); setAviso('')
+    const { dias } = planDeEnvio(variantes, { pieza: pieza.titulo, material: material.titulo, fecha })
+    try {
+      for (const d of dias) {
+        const { data: cal, error } = await supabase.from('up_calendario').insert(d.calendario).select('id').single()
+        if (error) throw new Error(error.message)
+        const filas = d.variantes.map(v => ({ calendario_id: cal.id, fecha, red: v.red === 'video' ? 'instagram' : v.red, texto: v.texto, contenido: contenidoParaCalendario(v), estado: 'aprobado' }))
+        const { error: e2 } = await supabase.from('up_piezas').insert(filas)
+        if (e2) throw new Error(e2.message)
+        const { error: e3 } = await supabase.from('up_variantes').update({ estado: 'enviada', calendario_id: cal.id }).in('id', d.variantes.map(v => v.id))
+        if (e3) throw new Error(e3.message)
+      }
+      alCambiar()
+      if (dias.length) irASemana()
+      else setAviso('Web y las otras variantes no van al calendario: copialas desde su tarjeta.')
+    } catch (e) {
+      setAviso('No se pudo mandar: ' + e.message)
+      alCambiar()
+    }
+    setOcupado('')
+  }
+
+  const vs = ordenarVariantes(variantes)
+  const alCalendario = aprobadas.filter(v => !['web', 'otra'].includes(v.red)).length
+  return (
+    <section className="up-pz">
+      <button className="up-pz-volver" onClick={volver}>← Piezas de {material.titulo}</button>
+      <div className="up-pz-ante">Pieza {dos(pieza.orden)} · {NOMBRE_PILAR[pieza.pilar]}{pieza.fuente && ` · ${pieza.fuente}`}</div>
+      <div className="up-pz-pieza-cab">
+        <div>
+          <h2 className="up-pz-tit">{pieza.titulo}</h2>
+          <p className="up-pz-bajada up-pz-bajada-chica">Una pieza, sus variantes. Cada red toma el mismo dato y lo cuenta a su manera. Aprobá las que estén listas y mandalas a Esta semana.</p>
+        </div>
+        <div className="up-pz-pieza-dato"><div>{pieza.dato || '—'}</div><div>{pieza.dato_detalle}</div></div>
+      </div>
+      <div className={'up-pz-cheq' + (pieza.chequeo ? ' e-aprobado' : '')}>
+        {pieza.chequeo ? `Dato chequeado en la fuente: ${pieza.chequeo} · consultado el ${new Date(pieza.updated_at).toLocaleDateString('es-AR')}` : `Dato tomado del material${pieza.fuente ? ` (${pieza.fuente})` : ''}. No hay una base para chequearlo.`}
+      </div>
+      {!variantes.length && <div className="up-vacio">{pieza.estado === 'armando' ? 'El redactor está armando las variantes…' : 'Todavía no tiene variantes. Tocá «Armar variantes».'}</div>}
+      <div className="up-pz-vars">
+        {vs.map(v => <Variante key={v.id + v.updated_at} v={v} alCambiar={alCambiar} />)}
+        {variantes.length > 0 && (
+          <article className="up-pz-var up-pz-var-otra">
+            <div className="up-pz-var-otra-1">¿Otra red?</div>
+            <div className="up-pz-meta">Newsletter, Threads, un guion para YouTube largo…</div>
+            <input className="up-pz-input" type="text" placeholder="Newsletter" value={otra} onChange={e => setOtra(e.target.value)} />
+            <button className="up-btn" disabled={Boolean(ocupado) || !otra.trim()} onClick={sumar}>{ocupado === 'sumar' ? 'Escribiendo…' : 'Sumar variante'}</button>
+          </article>
+        )}
+      </div>
+      {aviso && <div className="up-error">{aviso}</div>}
+      <div className="up-acciones up-pz-envio">
+        <button className="up-btn" disabled={Boolean(ocupado)} onClick={regenerar}>{ocupado === 'regenerar' ? 'Armando…' : variantes.length ? 'Regenerar variantes' : 'Armar variantes'}</button>
+        <span className="up-sp" />
+        <label className="up-pz-lab" htmlFor="pz-fecha">Día</label>
+        <input id="pz-fecha" className="up-pz-input up-pz-fecha" type="date" value={fecha} onChange={e => setFecha(e.target.value)} />
+        <button className="up-btn up-btn-p" disabled={Boolean(ocupado) || !aprobadas.length || !fecha} onClick={mandar}>{ocupado === 'mandar' ? 'Mandando…' : `Mandar las ${alCalendario || aprobadas.length} aprobadas a Esta semana`}</button>
+      </div>
+    </section>
+  )
+}
+
+export default function Piezas({ irASemana }) {
+  const [vista, setVista] = useState({ material: null, pieza: null })
+  const [materiales, setMateriales] = useState(null)
+  const [piezas, setPiezas] = useState([])
+  const [variantes, setVariantes] = useState([])
+  const [error, setError] = useState('')
+
+  const cargar = useCallback(async () => {
+    const [m, p] = await Promise.all([
+      supabase.from('up_materiales').select('*').order('created_at', { ascending: false }),
+      supabase.from('up_piezas_madre').select('*, up_variantes(id, red, nombre, texto, contenido, alertas, estado, updated_at)').order('orden'),
+    ])
+    if (m.error || p.error) { setError((m.error || p.error).message); return }
+    const todas = (p.data || []).map(x => ({ ...x, variantes: x.up_variantes.length }))
+    setMateriales((m.data || []).map(x => ({ ...x, propuestas: todas.filter(y => y.material_id === x.id).length, elegidas: todas.filter(y => y.material_id === x.id && y.elegida).length })))
+    setPiezas(todas)
+    setVariantes(todas.flatMap(x => x.up_variantes.map(v => ({ ...v, pieza_madre_id: x.id }))))
+    setError('')
+  }, [])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  // Mientras el editor trabaja (otra pestaña, o una lectura larga), se vuelve a mirar cada 10 segundos.
+  const trabajando = materiales?.some(m => m.estado === 'leyendo') || piezas.some(p => p.estado === 'armando')
+  useEffect(() => {
+    if (!trabajando) return
+    const t = setInterval(cargar, 10000)
+    return () => clearInterval(t)
+  }, [trabajando, cargar])
+
+  if (error) return <div className="up-error">No se pudieron cargar las piezas: {error}</div>
+  if (!materiales) return <div className="up-vacio">Cargando…</div>
+  const material = materiales.find(m => m.id === vista.material)
+  const pieza = piezas.find(p => p.id === vista.pieza)
+  if (material && pieza) {
+    return <Pieza material={material} pieza={pieza} variantes={variantes.filter(v => v.pieza_madre_id === pieza.id)} volver={() => setVista({ material: material.id, pieza: null })} irASemana={irASemana} alCambiar={cargar} />
+  }
+  if (material) {
+    return <ListaPiezas material={material} piezas={piezas.filter(p => p.material_id === material.id)} volver={() => setVista({ material: null, pieza: null })} abrirPieza={id => setVista({ material: material.id, pieza: id })} alCambiar={cargar} />
+  }
+  return <Materiales materiales={materiales} abrir={id => setVista({ material: id, pieza: null })} alCambiar={cargar} />
+}
