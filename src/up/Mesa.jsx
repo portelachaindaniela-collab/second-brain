@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { LogoRed } from './logos.jsx'
 import { hoyIso, fechaLarga } from './fechas.js'
-import { ESTADOS, NOMBRE_RED, estadoVisible } from './pipeline.js'
+import { ESTADOS, NOMBRE_RED, REDES_AUTOMATICAS, correrPipeline, estadoVisible } from './pipeline.js'
+import { pasosPublicacion, idsDatosUsados, comoSale } from './publicacionPasos.mjs'
 import { medir, postsDeX, captionDe, recorte } from './edicion.mjs'
 import AdjuntosPieza from './AdjuntosPieza.jsx'
 import { pesoLegible } from './adjuntos.mjs'
@@ -10,7 +11,7 @@ import { pesoLegible } from './adjuntos.mjs'
 // Mesa de trabajo: el texto de cada red del día en un editor simple y, al lado, cómo se ve en cada red mientras se
 // escribe. El asistente puede proponer una versión; entra al editor solo si la dueña la usa, y se guarda al tocar
 // Guardar o Aprobar.
-const CAMPOS = 'id,calendario_id,fecha,red,texto,estado,assets,assets_texto,adjuntos,url_publicada,error_publicacion,formato:contenido->>formato'
+const CAMPOS = 'id,calendario_id,fecha,red,texto,estado,assets,assets_texto,adjuntos,url_publicada,error_publicacion,formato:contenido->>formato,pregunta,respuesta,motivo_revision,datos_usados'
 const NOMBRE = 'Daniela Portela Chain'
 const USUARIO = 'danielachain'
 const PEDIDOS = {
@@ -132,7 +133,20 @@ function Simulacion({ red, texto, pieza, urls }) {
   )
 }
 
-export default function Mesa({ foco }) {
+// Los cuatro pasos de la publicación, arriba de la mesa.
+function Pasos({ pasos }) {
+  return (
+    <ol className="up-pubpasos" aria-label="Pasos de la publicación">
+      {pasos.map((p, i) => (
+        <li key={p.id} className={`up-pubpaso p-${p.estado}`} aria-current={p.estado === 'actual' ? 'step' : undefined}>
+          <b>{i + 1}. {p.nombre}</b><small>{p.detalle}</small>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export default function Mesa({ foco, abrirFicha }) {
   const [dias, setDias] = useState(null)
   const [pubId, setPubId] = useState(null)
   const [piezas, setPiezas] = useState([])
@@ -144,6 +158,10 @@ export default function Mesa({ foco }) {
   const [pedido, setPedido] = useState('')
   const [propuesta, setPropuesta] = useState(null)
   const [miniaturas, setMiniaturas] = useState({}) // red → { ruta: link firmado } para ver las imágenes adjuntas
+  const [envio, setEnvio] = useState({}) // red → { automatica, conectada, hora }: cómo sale lo aprobado
+  const [datosFicha, setDatosFicha] = useState([]) // los datos de la ficha que usaron los agentes en esta publicación
+  const [respuesta, setRespuesta] = useState('')
+  const [escribirYo, setEscribirYo] = useState(false) // con una pregunta pendiente, el editor vacío se abre solo si lo pedís
   // En la lista de días: lo que viene y las últimas dos semanas.
   const [desde] = useState(() => new Date(Date.now() - 14 * 86_400_000).toLocaleDateString('en-CA'))
 
@@ -156,11 +174,27 @@ export default function Mesa({ foco }) {
       })
   }, [foco])
 
+  // Para cada red: si sale sola y a qué hora (la cuenta y el horario se configuran en Redes).
+  useEffect(() => {
+    Promise.all([supabase.from('up_horarios').select('red,hora'), supabase.rpc('up_mis_conexiones')]).then(([hor, con]) => {
+      setEnvio(Object.fromEntries(Object.keys(PEDIDOS).map(r => [r, {
+        automatica: REDES_AUTOMATICAS.includes(r),
+        conectada: (con.data || []).some(c => c.red === r),
+        hora: (hor.data || []).find(h => h.red === r)?.hora?.slice(0, 5) ?? null,
+      }])))
+    })
+  }, [])
+
   const cargarDia = useCallback(async id => {
     const { data, error } = await supabase.from('up_piezas').select(CAMPOS).eq('calendario_id', id)
     if (error) { setAviso({ tipo: 'error', texto: 'No se pudo cargar el día: ' + error.message }); return }
     setPiezas(data || [])
     setTextos(Object.fromEntries((data || []).map(p => [p.red, p.texto || ''])))
+    setRespuesta((data || []).map(p => p.respuesta).find(r => r && r.trim()) || '')
+    const ids = idsDatosUsados(data || [])
+    if (!ids.length) { setDatosFicha([]); return }
+    const ficha = await supabase.from('up_ficha_datos').select('id,grupo,dato').in('id', ids)
+    setDatosFicha(ficha.data || [])
   }, [])
 
   useEffect(() => { if (pubId) cargarDia(pubId) }, [pubId, cargarDia])
@@ -180,7 +214,7 @@ export default function Mesa({ foco }) {
 
   function cambiarDia(id) {
     if (redes.some(sinGuardar) && !window.confirm('Hay cambios sin guardar. ¿Cambiar de publicación igual?')) return
-    setPubId(id); setPropuesta(null); setPidiendo(false); setAviso(null)
+    setPubId(id); setPropuesta(null); setPidiendo(false); setAviso(null); setEscribirYo(false)
   }
 
   // Adjuntar se puede antes de escribir: si la red todavía no tiene pieza, se crea vacía.
@@ -219,6 +253,20 @@ export default function Mesa({ foco }) {
     setAviso({ tipo: 'ok', texto: `Copiado a ${otras.map(r => NOMBRE_RED[r]).join(' e ')}. Adaptalo en cada pestaña y guardá.` })
   }
 
+  // La pregunta del investigador vale para todas las redes del día: la respuesta se guarda en las que esperan y los
+  // agentes escriben de nuevo con ella.
+  async function responder() {
+    const ids = piezas.filter(p => p.estado === 'falta_info').map(p => p.id)
+    if (!ids.length || !respuesta.trim()) return
+    setOcupado('responder'); setAviso(null)
+    const { error } = await supabase.from('up_piezas').update({ respuesta: respuesta.trim() }).in('id', ids)
+    if (error) { setOcupado(''); setAviso({ tipo: 'error', texto: 'No se pudo guardar la respuesta: ' + error.message }); return }
+    const mensaje = await correrPipeline(dia.fecha, false, dia.id)
+    setOcupado('')
+    await cargarDia(dia.id)
+    setAviso(mensaje ? { tipo: 'error', texto: mensaje } : { tipo: 'ok', texto: 'Listo: los agentes escribieron con tu respuesta.' })
+  }
+
   async function pedir(valor = pedido) {
     const p = valor.trim()
     if (!p) return
@@ -236,8 +284,23 @@ export default function Mesa({ foco }) {
     setAviso({ tipo: 'ok', texto: 'La versión del asistente está en el editor. Revisala y guardá.' })
   }
 
+  const pasos = pasosPublicacion(redes, piezas)
+  const sale = comoSale(activa, envio[activa], dia.fecha, hoyIso())
+  // Si el investigador espera una respuesta y no hay texto, el paso que toca es responder: el editor queda guardado.
+  const esperando = actual?.estado === 'falta_info' && !texto.trim() && !escribirYo
+
   return (
+    <>
+    <Pasos pasos={pasos} />
     <div className="up-mesa">
+      <aside className="up-mesa-datos" aria-label="Datos de esta publicación">
+        <div className="up-mono-k">Datos de esta publicación</div>
+        {datosFicha.length ? (
+          <ul>{datosFicha.map(d => <li key={d.id}><small>{d.grupo}</small>{d.dato}</li>)}</ul>
+        ) : <p className="up-vacio">{piezas.some(p => p.texto) ? 'Este texto no usó datos de la ficha.' : 'Cuando los agentes escriban, acá aparecen los datos de la ficha que eligieron.'}</p>}
+        {respuesta.trim() && !piezas.some(p => p.estado === 'falta_info') && <p className="up-mesa-datos-resp"><small>Tu respuesta</small>{respuesta}</p>}
+        <p className="up-mesa-datos-pie">Los agentes solo usan lo que está en la ficha.{abrirFicha && <> <button className="up-sim-mas" onClick={abrirFicha}>Ver la ficha</button></>}</p>
+      </aside>
       <section className="up-mesa-trabajo">
         <div className="up-mesa-barra">
           <select className="up-campo up-mesa-dia" value={pubId} onChange={e => cambiarDia(e.target.value)} aria-label="Publicación">
@@ -257,6 +320,24 @@ export default function Mesa({ foco }) {
             <h3>{activa === 'instagram' && dia.tema_instagram ? dia.tema_instagram : dia.tema_dia}</h3>
             {actual && <span className={`up-estado e-${estadoVisible(actual)}`}>{ESTADOS[estadoVisible(actual)]}</span>}
           </div>
+          {actual?.estado === 'falta_info' && (
+            <div className="up-mesa-alerta">
+              <b>Falta un dato.</b> {actual.pregunta}
+              <textarea className="up-editor" rows={2} value={respuesta} onChange={e => setRespuesta(e.target.value)} placeholder="Tu respuesta. Se usa como dato, igual que la ficha." aria-label="Respuesta para el investigador" />
+              <div className="up-acciones up-acciones-izq">
+                <button className="up-btn up-btn-p" disabled={!!ocupado || !respuesta.trim()} onClick={responder}>{ocupado === 'responder' ? 'Escribiendo…' : 'Responder y escribir'}</button>
+                {esperando && <button className="up-btn" onClick={() => setEscribirYo(true)}>Prefiero escribirlo yo</button>}
+              </div>
+            </div>
+          )}
+          {['revision', 'error'].includes(actual?.estado) && actual.motivo_revision && (
+            <div className="up-mesa-alerta">
+              <b>{actual.estado === 'error' ? 'No se pudo generar.' : 'El revisor marcó:'}</b>
+              <ul>{actual.motivo_revision.split('\n').map((m, i) => <li key={i}>{m}</li>)}</ul>
+              {actual.estado === 'revision' && <small>Corregilo en el texto y guardá, o pedile otra versión al asistente.</small>}
+            </div>
+          )}
+          {!esperando && <>
           {!publicada && !pidiendo && !propuesta && <button className="up-btn up-mesa-pedir" disabled={!!ocupado} onClick={() => setPidiendo(true)}>✦ Pedirle al asistente</button>}
           <textarea className="up-mesa-texto" value={texto} onChange={e => escribir(e.target.value)} readOnly={publicada}
             placeholder={activa === 'x' ? 'Escribí el post. Para un hilo: «1/ …», una línea en blanco, «2/ …»' : activa === 'instagram' && dia.formato_instagram === 'carrusel' ? 'Placa 1. …\nPlaca 2. …\nCaption:\nEl texto de abajo de la foto' : 'Escribí el post…'}
@@ -265,6 +346,7 @@ export default function Mesa({ foco }) {
             <span>{publicada ? 'Ya está publicado: no se edita.' : sinGuardar(activa) ? 'sin guardar' : actual ? 'guardado' : 'sin borrador'}</span>
             <div className="up-mesa-cuenta">{redes.map(r => <Contador key={r} red={r} texto={textos[r] ?? ''} />)}</div>
           </div>
+          </>}
         </div>
 
         <AdjuntosPieza key={`${pubId}-${activa}`} red={activa} pieza={actual} campos={CAMPOS} editable={!publicada} asegurarPieza={asegurarPieza}
@@ -296,22 +378,24 @@ export default function Mesa({ foco }) {
 
         {aviso && <p role={aviso.tipo === 'error' ? 'alert' : 'status'} className={`up-aviso-nota ${aviso.tipo === 'error' ? 'up-aviso-error' : 'up-aviso-ok'}`}>{aviso.texto}</p>}
 
-        {!publicada && (
+        {!publicada && !esperando && (
           <div className="up-mesa-acciones">
             {redes.length > 1 && <button className="up-btn" disabled={!!ocupado || !texto.trim()} onClick={copiarATodas}>Copiar a las otras redes</button>}
             <button className="up-btn" disabled={!!ocupado || !texto.trim() || !sinGuardar(activa)} onClick={() => guardar(false)}>{ocupado === 'guardar' ? 'Guardando…' : 'Guardar'}</button>
             {actual?.estado !== 'aprobado' || sinGuardar(activa)
-              ? <button className="up-btn up-btn-p" disabled={!!ocupado || !texto.trim() || medir(activa, texto).excede} onClick={() => guardar(true)}>{ocupado === 'aprobar' ? 'Aprobando…' : `Aprobar ${NOMBRE_RED[activa]}`}</button>
+              ? <button className="up-btn up-btn-p" disabled={!!ocupado || !texto.trim() || medir(activa, texto).excede} onClick={() => guardar(true)}>{ocupado === 'aprobar' ? 'Aprobando…' : sale.sola ? `Aprobar ${NOMBRE_RED[activa]} y programar a las ${envio[activa].hora}` : `Aprobar ${NOMBRE_RED[activa]}`}</button>
               : null}
           </div>
         )}
+        {!publicada && !esperando && <p className="up-mesa-sale">{sale.texto}</p>}
         {publicada && actual.url_publicada && <p className="up-aviso-nota up-aviso-ok">Publicado. <a href={actual.url_publicada} target="_blank" rel="noreferrer">Ver en {NOMBRE_RED[activa]}</a></p>}
       </section>
 
       <aside className="up-mesa-sim" aria-label="Simulación">
-        <div className="up-mono-k up-mesa-sim-cab">Simulación · cómo se ve en cada red<span>en vivo</span></div>
-        {redes.map(r => <Simulacion key={`${pubId}-${r}`} red={r} texto={textos[r] ?? ''} pieza={pieza(r)} urls={miniaturas[r]} />)}
+        <div className="up-mono-k up-mesa-sim-cab">Así se ve en {NOMBRE_RED[activa]}<span>en vivo</span></div>
+        <Simulacion key={`${pubId}-${activa}`} red={activa} texto={texto} pieza={actual} urls={miniaturas[activa]} />
       </aside>
     </div>
+    </>
   )
 }

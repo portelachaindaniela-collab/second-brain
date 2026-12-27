@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, abrirEnlaceOAuth } from '../supabase.js'
 import { LogoRed } from './logos.jsx'
 import { NOMBRE_RED, REDES_AUTOMATICAS } from './pipeline.js'
-import Mesa from './Mesa.jsx'
 
 // Redes: arriba la mesa de trabajo (escribir y ver cómo queda en cada red); abajo dónde y cuándo sale lo aprobado
 // (la cuenta conectada de cada red y su horario) y el historial en Google Sheets. Los tokens no llegan a la app:
@@ -166,7 +165,7 @@ function Historial() {
   )
 }
 
-export default function Redes({ foco }) {
+export default function Redes() {
   const [vuelta] = useState(leerVuelta)
   const [ahora] = useState(() => Date.now())
   const [datos, setDatos] = useState(null)
@@ -188,13 +187,11 @@ export default function Redes({ foco }) {
   return (
     <>
       <div className="up-enc">
-        <div className="up-antetitulo">Redes · mesa de trabajo</div>
-        <h2 className="up-titular-1">Escribí, mirá cómo queda, aprobá</h2>
+        <div className="up-antetitulo">Redes</div>
+        <h2 className="up-titular-1">Cuentas, horarios e historial</h2>
         {vuelta && <p role="status" className={`up-aviso-nota ${vuelta.ok ? 'up-aviso-ok' : 'up-aviso-error'}`}>{vuelta.detalle}</p>}
       </div>
-      <Mesa key={foco ? `${foco.calendarioId ?? foco.fecha}-${foco.red}` : 'mesa'} foco={foco} />
       <div className="up-enc up-redes-enc">
-        <div className="up-antetitulo">Cuentas, horarios e historial</div>
         <p className="up-bajada">Lo aprobado sale solo el día que le toca, a la hora de cada red. Sin cuenta conectada o sin horario, lo publicás vos y tocás Publicado en Hoy.</p>
       </div>
       <div className="up-redes">

@@ -7,10 +7,12 @@ import Calendario from './Calendario.jsx'
 import Ficha from './Ficha.jsx'
 import Agentes from './Agentes.jsx'
 import Redes from './Redes.jsx'
+import PantallaPublicacion from './PantallaPublicacion.jsx'
 import BS67 from '../bs67/BS67.jsx'
 
 const PANTALLAS = [
   { id: 'hoy', label: 'Hoy' },
+  { id: 'publicacion', label: 'Publicación' },
   { id: 'preguntas', label: 'Necesito que me cuentes', cuenta: 'falta_info' },
   { id: 'revisor', label: 'Revisor', cuenta: 'revision' },
   { id: 'calendario', label: 'Calendario' },
@@ -28,7 +30,7 @@ export default function UpApp({ email, volver }) {
   const [pantalla, setPantalla] = useState(() => (new URLSearchParams(window.location.search).has('up_redes') ? 'redes' : 'hoy'))
   const [cuentas, setCuentas] = useState({})
   const [version, setVersion] = useState(0) // sube cuando BS67 cambia algo, para recargar la pantalla
-  const [foco, setFoco] = useState(null) // { fecha, red, calendarioId } que abre la mesa de trabajo en Redes
+  const [foco, setFoco] = useState(null) // { fecha, red, calendarioId } que abre esa publicación
 
   // Cuántos días esperan una respuesta y cuántas piezas quedaron en revisión, para el menú.
   const contar = useCallback(async () => {
@@ -66,9 +68,10 @@ export default function UpApp({ email, volver }) {
           {pantalla === 'hoy' && <Hoy abrirCalendario={() => setPantalla('calendario')} abrirPreguntas={() => setPantalla('preguntas')} alCambiar={contar} />}
           {pantalla === 'preguntas' && <Preguntas alCambiar={contar} />}
           {pantalla === 'revisor' && <Revisor alCambiar={contar} />}
-          {pantalla === 'calendario' && <Calendario abrirEdicion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('redes') }} />}
+          {pantalla === 'calendario' && <Calendario abrirEdicion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('publicacion') }} />}
           {pantalla === 'ficha' && <Ficha />}
-          {pantalla === 'redes' && <Redes foco={foco} />}
+          {pantalla === 'publicacion' && <PantallaPublicacion foco={foco} abrirFicha={() => { setFoco(null); setPantalla('ficha') }} />}
+          {pantalla === 'redes' && <Redes />}
           {pantalla === 'agentes' && <Agentes />}
         </main>
       </div>
