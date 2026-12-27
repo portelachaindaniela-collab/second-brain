@@ -668,3 +668,13 @@ video.up-pub-foto { width: 100%; aspect-ratio: 9 / 16; background: #000; }
 .up-gal-link img, .up-gal-sin { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); background: rgba(0, 0, 0, .05); }
 .up-gal-sin { display: flex; align-items: center; justify-content: center; color: var(--up-tinta-3); font: 500 var(--letra-14)/1 var(--up-serif); }
 @media (max-width: 760px) { .up-gal-form { grid-template-columns: 1fr 1fr; } .up-gal-form input:first-child { grid-column: 1 / -1; } }
+
+/* Campañas */
+.up-camps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--esp-24); }
+.up-camp { display: flex; flex-direction: column; gap: var(--esp-8); padding: var(--esp-16); border: 1px solid rgba(0, 0, 0, .12); border-radius: var(--radius); }
+.up-camp h3 { margin: 0; }
+.up-camp p { margin: 0; font: 400 var(--letra-14)/20px var(--up-serif); color: var(--up-tinta-2); }
+.up-camp .up-link { align-self: flex-start; }
+.up-camp small { color: var(--up-tinta-3); }
+.up-camp .up-acciones { margin-top: auto; }
+.up-camp-llevar { display: flex; flex-direction: column; gap: var(--esp-8); }

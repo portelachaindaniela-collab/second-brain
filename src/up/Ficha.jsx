@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 
-const GRUPOS = ['ReporTV', 'San Luis FC', 'AFA', 'DeporTV', 'Colegiales', 'Proyectos']
+const GRUPOS = ['ReporTV', 'San Luis FC', 'AFA', 'DeporTV', 'Colegiales', 'Proyectos', 'Campañas']
 // Los datos que describen el puesto van como bajada del grupo; el resto son los hechos.
 const CONTEXTO = /^(Organización|Puesto|Período):\s*/
 const CAMPOS = 'id,grupo,dato,fuente,orden'

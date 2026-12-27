@@ -8,6 +8,7 @@ import Calendario from './Calendario.jsx'
 import Ficha from './Ficha.jsx'
 import Voz from './Voz.jsx'
 import Galeria from './Galeria.jsx'
+import Campanas from './Campanas.jsx'
 import Agentes from './Agentes.jsx'
 import Tablero from './Tablero.jsx'
 import Redes from './Redes.jsx'
@@ -22,6 +23,7 @@ const PANTALLAS = [
   { id: 'ficha', label: 'Ficha de datos' },
   { id: 'voz', label: 'Tu voz' },
   { id: 'galeria', label: 'Galería' },
+  { id: 'campanas', label: 'Campañas' },
   { id: 'redes', label: 'Redes' },
   { id: 'agentes', label: 'Agentes' },
 ]
@@ -78,6 +80,7 @@ export default function UpApp({ email, volver }) {
           {pantalla === 'ficha' && <Ficha />}
           {pantalla === 'voz' && <Voz />}
           {pantalla === 'galeria' && <Galeria />}
+          {pantalla === 'campanas' && <Campanas />}
           {pantalla === 'redes' && <Redes foco={foco} />}
           {pantalla === 'agentes' && <Agentes />}
         </main>
