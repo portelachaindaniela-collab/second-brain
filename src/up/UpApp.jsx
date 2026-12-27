@@ -6,11 +6,13 @@ import Ficha from './Ficha.jsx'
 import Agentes from './Agentes.jsx'
 import Redes from './Redes.jsx'
 import PantallaPublicacion from './PantallaPublicacion.jsx'
+import Piezas from './Piezas.jsx'
 import BS67 from '../bs67/BS67.jsx'
 
 const PANTALLAS = [
   { id: 'semana', label: 'Esta semana', cuenta: 'necesita' },
   { id: 'publicacion', label: 'Publicación' },
+  { id: 'piezas', label: 'Piezas' },
   { id: 'calendario', label: 'Calendario' },
   { id: 'ficha', label: 'Ficha de datos' },
   { id: 'redes', label: 'Redes' },
@@ -64,6 +66,7 @@ export default function UpApp({ email, volver }) {
           {pantalla === 'calendario' && <Calendario abrirEdicion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('publicacion') }} />}
           {pantalla === 'ficha' && <Ficha />}
           {pantalla === 'publicacion' && <PantallaPublicacion foco={foco} abrirFicha={() => { setFoco(null); setPantalla('ficha') }} />}
+          {pantalla === 'piezas' && <Piezas irASemana={() => { contar(); setPantalla('semana') }} />}
           {pantalla === 'redes' && <Redes />}
           {pantalla === 'agentes' && <Agentes />}
         </main>
