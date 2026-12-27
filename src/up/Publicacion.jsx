@@ -105,7 +105,7 @@ export default function Publicacion({ piezas, metricas, todasLasPiezas, alCargar
       <div className="up-acciones up-acciones-izq">
         {pieza.url_publicada && <a className="up-btn up-btn-a" href={pieza.url_publicada} target="_blank" rel="noreferrer">Ver post</a>}
         <button className="up-btn" onClick={copiarTexto}>{copiado ? 'Copiado' : 'Copiar texto'}</button>
-        <button className="up-btn" onClick={() => abrirEdicion(pieza.fecha, pieza.red)}>Ir a la mesa</button>
+        <button className="up-btn" onClick={() => abrirEdicion(pieza.fecha, pieza.red)}>Abrir la publicación</button>
       </div>
 
       {pieza.estado === 'publicado' && <>

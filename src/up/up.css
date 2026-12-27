@@ -419,7 +419,7 @@ h4.up-mono-k { color: var(--up-tinta-2); font-weight: 600; margin-bottom: var(--
 }
 
 /* Redes · mesa de trabajo: editor a la izquierda, simulación por red a la derecha */
-.up-mesa { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--esp-32); align-items: start; margin-bottom: var(--esp-48); padding-bottom: var(--esp-32); border-bottom: 3px double var(--up-tinta); }
+.up-mesa { display: grid; grid-template-columns: minmax(200px, .5fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--esp-32); align-items: start; margin-bottom: var(--esp-48); padding-bottom: var(--esp-32); border-bottom: 3px double var(--up-tinta); }
 .up-mesa-barra { display: flex; flex-wrap: wrap; gap: var(--esp-12); margin-bottom: var(--esp-12); }
 .up-mesa-dia { flex: 1 1 260px; min-width: 0; margin-top: 0; height: 36px; border-color: var(--up-tinta); }
 .up-mesa-redes { display: flex; border: 1px solid var(--up-tinta); border-radius: var(--radius-sm); overflow: hidden; }
@@ -527,6 +527,7 @@ video.up-pub-foto { width: 100%; aspect-ratio: 9 / 16; background: #000; }
 
 @media (max-width: 1000px) {
   .up-mesa { grid-template-columns: 1fr; }
+  .up-pubpasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .up-mesa-hoja { padding: var(--esp-16) var(--esp-16) var(--esp-12); }
   .up-mesa-texto { min-height: 260px; font-size: var(--letra-16); line-height: 26px; }
   .up-mesa-redes { width: 100%; }
@@ -619,3 +620,52 @@ video.up-pub-foto { width: 100%; aspect-ratio: 9 / 16; background: #000; }
 .up-sim-imgs span { position: relative; aspect-ratio: 4 / 3; background: var(--up-sim-imagen) center / cover no-repeat; }
 .up-sim-imgs.n1 span { aspect-ratio: 16 / 10; }
 .up-sim-imgs b { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .45); color: var(--blanco); font: 700 var(--letra-20)/1 var(--up-sans); }
+
+/* Publicación: los cuatro pasos, los datos que usaron los agentes y los avisos dentro de la hoja. */
+.up-pubpasos { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--esp-12); margin: 0 0 var(--esp-24); padding: 0; }
+.up-pubpaso { display: flex; flex-direction: column; gap: var(--esp-4); padding-top: var(--esp-8); border-top: 4px solid var(--up-filete); font-family: var(--up-sans); color: var(--up-tinta-2); }
+.up-pubpaso b { font-size: var(--letra-14); }
+.up-pubpaso small { font-size: var(--letra-12); line-height: 16px; }
+.up-pubpaso.p-listo { border-top-color: var(--up-ok); color: var(--up-tinta); }
+.up-pubpaso.p-listo small { color: var(--up-ok); }
+.up-pubpaso.p-actual { border-top-color: var(--up-tinta); color: var(--up-tinta); }
+.up-pubpaso.p-atencion { border-top-color: var(--up-error); color: var(--up-tinta); }
+.up-pubpaso.p-atencion small { color: var(--up-error); }
+.up-mesa-datos { padding: var(--esp-16); background: var(--up-papel-claro); border: 1px solid var(--up-filete); font-family: var(--up-sans); font-size: var(--letra-13); line-height: 18px; }
+.up-mesa-datos ul { list-style: none; margin: var(--esp-8) 0 0; padding: 0; }
+.up-mesa-datos li { padding: var(--esp-8) 0; border-bottom: 1px solid var(--up-filete); }
+.up-mesa-datos li small, .up-mesa-datos-resp small { display: block; color: var(--up-tinta-2); font-size: var(--letra-11); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.up-mesa-datos .up-vacio { margin: var(--esp-8) 0 0; font-size: var(--letra-13); }
+.up-mesa-datos-resp { margin: var(--esp-12) 0 0; }
+.up-mesa-datos-pie { margin: var(--esp-12) 0 0; color: var(--up-tinta-2); font-size: var(--letra-12); }
+.up-mesa-alerta { margin-bottom: var(--esp-16); padding: var(--esp-12) var(--esp-16); border-left: 3px solid var(--up-error); background: var(--up-resaltado); font-family: var(--up-sans); font-size: var(--letra-14); line-height: 20px; }
+.up-mesa-alerta ul { margin: var(--esp-4) 0; padding-left: var(--esp-16); }
+.up-mesa-alerta .up-editor { margin-top: var(--esp-8); background: var(--up-papel-claro); }
+.up-mesa-sale { margin: var(--esp-8) 0 0; text-align: right; font-family: var(--up-sans); font-size: var(--letra-12); color: var(--up-tinta-2); }
+@media (min-width: 1001px) and (max-width: 1180px) {
+  .up-mesa { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .up-mesa-datos { grid-column: 1 / -1; }
+}
+
+/* Publicación entra entera en la pantalla (en escritorio): cada columna se desplaza por dentro. */
+.up-pag:has(.up-publicacion) { padding-bottom: var(--esp-16); }
+.up-publicacion .up-pubpasos { margin-bottom: var(--esp-12); }
+@media (min-width: 1181px) {
+  .up-publicacion .up-pubpaso { flex-direction: row; align-items: baseline; gap: var(--esp-8); min-width: 0; }
+  .up-publicacion .up-pubpaso b { white-space: nowrap; }
+  .up-publicacion .up-pubpaso small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .up-publicacion .up-mesa { height: calc(100dvh - 280px); min-height: 460px; margin-bottom: 0; padding-bottom: 0; border-bottom: 0; align-items: stretch; }
+  .up-publicacion .up-mesa > * { min-height: 0; overflow-y: auto; }
+  .up-publicacion .up-mesa-trabajo { display: flex; flex-direction: column; }
+  .up-publicacion .up-mesa-hoja { flex: 1 0 220px; display: flex; flex-direction: column; padding: var(--esp-16) var(--esp-24) var(--esp-12); }
+  .up-publicacion .up-mesa-texto { flex: 1 1 auto; min-height: 96px; field-sizing: fixed; overflow-y: auto; resize: none; }
+  .up-publicacion .up-mesa-pedir { margin-bottom: var(--esp-8); }
+  .up-publicacion .up-mesa-alerta { margin-bottom: var(--esp-8); padding: var(--esp-8) var(--esp-12); }
+  .up-publicacion .up-mesa-alerta .up-acciones { margin-top: var(--esp-8); }
+  .up-publicacion .up-adjuntos { margin-top: var(--esp-8); padding: var(--esp-8) var(--esp-12); }
+  .up-publicacion .up-adjuntos-vacio { display: none; }
+  .up-publicacion .up-adjuntos:not(:has(.up-adjuntos-lista)) .up-adjuntos-nota { display: none; }
+  .up-publicacion .up-mesa-hoja-cab { margin-bottom: var(--esp-8); }
+  .up-publicacion .up-mesa-hoja-cab h3 { font-size: var(--letra-20); line-height: 26px; }
+  .up-publicacion .up-mesa-acciones { margin-top: var(--esp-8); }
+}

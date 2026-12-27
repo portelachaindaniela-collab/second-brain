@@ -63,7 +63,7 @@ function Pieza({ red, pieza, principal, titulo, guardar, envio }) {
           <ul>{pieza.motivo_revision.split('\n').map((m, i) => <li key={i}>{m}</li>)}</ul>
         </div>
       )}
-      {pieza?.adjuntos?.length > 0 && <p className="up-adjuntos-nota">Adjunto: {resumenAdjuntos(pieza.adjuntos)}{red === 'linkedin' ? ' (sale con el post)' : ' (bajalo desde Redes para publicarlo)'}.</p>}
+      {pieza?.adjuntos?.length > 0 && <p className="up-adjuntos-nota">Adjunto: {resumenAdjuntos(pieza.adjuntos)}{red === 'linkedin' ? ' (sale con el post)' : ' (bajalo desde Publicación para publicarlo)'}.</p>}
       {pieza && !editando && <Placas pieza={pieza} />}
       {editando ? (
         <textarea className="up-editor" value={borrador} onChange={e => setBorrador(e.target.value)} rows={Math.max(8, borrador.split('\n').length + 2)} aria-label={`Texto de ${NOMBRE_RED[red]}`} />
