@@ -113,3 +113,8 @@ test('el dato va sin la explicación entre paréntesis', () => {
   assert.equal(datoCorto('14 de 17'), '14 de 17')
   assert.equal(leerPropuestas({ piezas: [{ titulo: 'A', dato: '3,33 (promedio)' }] })[0].dato, '3,33')
 })
+
+test('JSON con texto alrededor se lee igual', () => {
+  assert.deepEqual(parsearJson('Acá va:\n{"a":{"b":1}}\nListo.'), { a: { b: 1 } })
+  assert.throws(() => parsearJson('{"a": "cortado'))
+})

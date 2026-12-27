@@ -154,8 +154,8 @@ function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
     }
     setOcupado('')
     // Al terminar se abre la primera pieza armada, con sus variantes para revisar y aprobar.
-    if (primera && !errores.length) abrirPieza(primera)
-    else if (errores.length) setAviso(errores.join(' · ') + (primera ? ' Las demás ya tienen sus variantes: tocá «Ver variantes».' : ''))
+    if (primera) abrirPieza(primera)
+    else if (errores.length) setAviso(errores.join(' · '))
   }
 
   return (
@@ -297,6 +297,7 @@ function Pieza({ material, pieza, variantes, volver, irASemana, alCambiar }) {
       <div className={'up-pz-cheq' + (pieza.chequeo ? ' e-aprobado' : '')}>
         {pieza.chequeo ? `Dato chequeado en la fuente: ${pieza.chequeo} · consultado el ${new Date(pieza.updated_at).toLocaleDateString('es-AR')}` : `Dato tomado del material${pieza.fuente ? ` (${pieza.fuente})` : ''}. No hay una base para chequearlo.`}
       </div>
+      {pieza.estado === 'error' && <div className="up-aviso-nota up-aviso-error">La última vez que se armaron las variantes falló: {pieza.error}{variantes.length ? ' Abajo quedan las anteriores.' : ''} Podés tocar «Regenerar variantes».</div>}
       {!variantes.length && <div className="up-vacio">{pieza.estado === 'armando' ? 'El redactor está armando las variantes…' : 'Todavía no tiene variantes. Tocá «Armar variantes».'}</div>}
       <div className="up-pz-vars">
         {vs.map(v => <Variante key={v.id + v.updated_at} v={v} alCambiar={alCambiar} />)}

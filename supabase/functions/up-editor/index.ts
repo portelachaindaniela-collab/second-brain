@@ -75,7 +75,7 @@ async function gemini(modelo: string, prompt: { sistema: string; usuario: string
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: prompt.sistema }] },
         contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 16384, responseMimeType: "application/json" },
+        generationConfig: { temperature: 0.4, maxOutputTokens: 32768, responseMimeType: "application/json" },
       }),
       signal: AbortSignal.timeout(110000),
     });
@@ -83,7 +83,14 @@ async function gemini(modelo: string, prompt: { sistema: string; usuario: string
     if ((r.status === 503 || r.status === 500) && intento < 2) { await new Promise(res => setTimeout(res, 4000 * (intento + 1))); continue; }
     if (r.status === 429) throw new ErrorCuota("Gemini llegó a su límite de consultas.");
     if (!r.ok) throw new Error(String(data?.error?.message || `Gemini respondió HTTP ${r.status}.`).replace(/AIza[0-9A-Za-z_-]+/g, "[clave]"));
-    return parsearJson(data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "");
+    // A veces la respuesta llega cortada o con texto alrededor del JSON: se reintenta hasta dos veces.
+    const cand = data?.candidates?.[0];
+    try {
+      return parsearJson(cand?.content?.parts?.filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("") ?? "");
+    } catch (e) {
+      if (intento < 2) continue;
+      throw new Error(`${(e as Error).message}${cand?.finishReason && cand.finishReason !== "STOP" ? ` (Gemini cortó la respuesta: ${cand.finishReason})` : ""}`);
+    }
   }
 }
 
