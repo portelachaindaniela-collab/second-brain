@@ -32,8 +32,8 @@ function estadoDelDia(dia, piezas) {
 }
 
 const NOMBRES_DIA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-const SIGLA = { linkedin: 'IN', x: 'X', instagram: 'IG' }
-const ORDEN_RED = ['linkedin', 'x', 'instagram']
+const SIGLA = { linkedin: 'IN', x: 'X', instagram: 'IG', youtube: 'YT' }
+const ORDEN_RED = ['linkedin', 'x', 'instagram', 'youtube']
 const CLAVE_SIN_PLAN = 'up-calendario-sin-plan'
 const CLAVE_VISTA = 'up-calendario-vista'
 const CHIPS_POR_CELDA = 2

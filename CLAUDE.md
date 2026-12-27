@@ -15,7 +15,9 @@ Deno, pg_cron).
   cron (que validan `x-trabajador-secreto`).
 
 ## Dónde está cada cosa
-- `src/screens/`: pantallas. `src/oficina*.mjs` y `src/oficina2d/`: la Oficina de agentes (2D en SVG; el diseño sale de `scripts/personajes_oficina.py` y está copiado fiel en `src/oficina2d/dibujo.mjs`).
+- `src/screens/`: pantallas. La Oficina de agentes se archivó en diciembre de 2026: su pantalla ya no existe y sus crons
+  están apagados, pero `supabase/functions/oficina-chat/logic.mjs` y `_shared/oficina.mjs` siguen en uso (UP, PDG, Eventos y
+  Noticias los importan).
 - `src/pdg/`: el departamento comercial (PDG). `src/up/`: la app de redes UP.
 - `supabase/functions/<nombre>/`: Edge Functions (`index.ts` + `logic.mjs` puro con tests). Código compartido en
   `supabase/functions/_shared/` (la IA con respaldo está en `_shared/ia.mjs`).

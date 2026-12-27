@@ -32,6 +32,8 @@ test('entiende fechas en muchos formatos', () => {
 test('reconoce redes y encabezados con otros nombres', () => {
   assert.deepEqual(leerRedes('LinkedIn + X'), ['linkedin', 'x'])
   assert.deepEqual(leerRedes('IG, twitter'), ['x', 'instagram'])
+  assert.deepEqual(leerRedes('linkedin, YouTube'), ['linkedin', 'youtube'])
+  assert.deepEqual(leerRedes('yt'), ['youtube'])
   assert.deepEqual(leerRedes('Todas'), ['linkedin', 'x', 'instagram'])
   assert.equal(columnaDe('Tema del día'), 'idea')
   assert.equal(columnaDe('Tema_semana'), 'semana')

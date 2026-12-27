@@ -1,7 +1,8 @@
 // Lógica de la mesa de trabajo (Redes) y de la ficha de cada publicación (Calendario). Sin React ni base, para
 // probarla con node --test.
 
-export const LIMITE = { linkedin: 3000, x: 280, instagram: 2200 }
+export const LIMITE = { linkedin: 3000, x: 280, instagram: 2200, youtube: 5000 }
+export const LIMITE_TITULO_YOUTUBE = 100
 
 // El hilo de X se guarda como «1/ uno\n\n2/ dos» (así lo arma el redactor). Un texto sin numerar es un solo post.
 export function postsDeX(texto = '') {
@@ -21,6 +22,14 @@ export function captionDe(texto = '') {
   return (partes.length > 1 ? partes[1] : texto).trim()
 }
 
+// Un video de YouTube se guarda como «Título: …», «Descripción:» y «Guion:» (así lo arma el redactor).
+export function partesYoutube(texto = '') {
+  const titulo = texto.match(/^Título:[ \t]*(.*)$/m)?.[1]?.trim() ?? ''
+  const descripcion = texto.match(/^Descripción:[ \t]*\n([\s\S]*?)(?=^Guion:[ \t]*$|(?![\s\S]))/m)?.[1]?.trim() ?? ''
+  const guion = texto.match(/^Guion:[ \t]*\n([\s\S]*)$/m)?.[1]?.trim() ?? ''
+  return { titulo, descripcion, guion }
+}
+
 const largo = t => [...t].length
 
 // Cuánto ocupa el texto en cada red y si se pasa del límite.
@@ -28,6 +37,12 @@ export function medir(red, texto = '') {
   if (red === 'x') {
     const posts = postsDeX(texto).map(p => ({ largo: largo(p), excede: largo(p) > LIMITE.x }))
     return { red, limite: LIMITE.x, posts, usados: Math.max(0, ...posts.map(p => p.largo)), excede: posts.some(p => p.excede) }
+  }
+  if (red === 'youtube') {
+    const { titulo, descripcion } = partesYoutube(texto)
+    const usados = largo(descripcion)
+    const tituloExcede = largo(titulo) > LIMITE_TITULO_YOUTUBE
+    return { red, limite: LIMITE.youtube, usados, titulo: largo(titulo), tituloExcede, excede: usados > LIMITE.youtube || tituloExcede }
   }
   const usados = largo(red === 'instagram' ? captionDe(texto) : texto.trim())
   return { red, limite: LIMITE[red], usados, excede: usados > LIMITE[red] }

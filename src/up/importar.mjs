@@ -110,6 +110,7 @@ export function leerRedes(valor) {
   if (/linked ?in|\bln\b|\bli\b|\bin\b/.test(v)) redes.push('linkedin')
   if (/\bx\b|twitter|\btw\b/.test(v)) redes.push('x')
   if (/insta|\big\b/.test(v)) redes.push('instagram')
+  if (/youtube|\byt\b/.test(v)) redes.push('youtube')
   return redes
 }
 

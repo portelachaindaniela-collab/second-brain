@@ -1,5 +1,6 @@
 // Publicador de UP: qué piezas aprobadas salen ahora y cómo se arma el post de LinkedIn.
-// Solo publica lo aprobado del día, cuando llegó la hora elegida para esa red. Sin hora no sale nada solo.
+// Publica lo aprobado del día (y lo vencido de hace pocos días, de a uno), cuando llegó la hora elegida para esa red.
+// Sin hora no sale nada solo.
 // Si una publicación falla, la pieza sigue aprobada (el texto no se toca) con el motivo en error_publicacion, y no
 // se reintenta sola: la dueña toca Reintentar.
 
@@ -18,9 +19,34 @@ export function horaAR(ahora = new Date()) {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ahora)
 }
 
+// Lo aprobado que se pasó de fecha sin salir (por ejemplo, porque se aprobó tarde) se publica en el próximo horario
+// libre, hasta esta cantidad de días después. Más viejo ya no tiene sentido publicarlo solo.
+export const DIAS_REPROGRAMAR = 7
+
+// Días entre dos fechas AAAA-MM-DD (b - a).
+export function diasEntre(a, b) {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
+}
+
+export function vencida(pieza, hoy) {
+  const d = diasEntre(pieza.fecha, hoy)
+  return d > 0 && d <= DIAS_REPROGRAMAR
+}
+
 export function tocaPublicar(pieza, hora, hoy, ahoraHM) {
-  return pieza.estado === 'aprobado' && !pieza.error_publicacion && REDES_AUTOMATICAS.includes(pieza.red) && pieza.fecha === hoy
+  return pieza.estado === 'aprobado' && !pieza.error_publicacion && REDES_AUTOMATICAS.includes(pieza.red)
+    && (pieza.fecha === hoy || vencida(pieza, hoy))
     && Boolean(hora) && ahoraHM >= String(hora).slice(0, 5)
+}
+
+// De las piezas que ya pueden salir (de una dueña y una red): las de hoy salen todas, como siempre. Una vencida sale
+// solo si ese día no hay ninguna de hoy ni se publicó nada en esa red, y de a una (la más vieja primero).
+export function elegirParaPublicar(listas, hoy, publicadasHoy = 0) {
+  const deHoy = listas.filter(p => p.fecha === hoy)
+  if (deHoy.length) return deHoy
+  if (publicadasHoy > 0) return []
+  const vencidas = listas.filter(p => vencida(p, hoy)).sort((x, y) => x.fecha.localeCompare(y.fecha))
+  return vencidas.slice(0, 1)
 }
 
 // En el texto de un post de LinkedIn estos caracteres son reservados ("little text format"): sin barra

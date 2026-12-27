@@ -1,10 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { HEADER_SECRETO } from "../_shared/trabajador.mjs";
-import { hoyAR, REDES_AUTOMATICAS, LINKEDIN_VERSION_DEFAULT, horaAR, tocaPublicar, cuerpoPostLinkedIn, urlPostLinkedIn, motivoErrorLinkedIn, planDeAdjuntos } from "./logic.mjs";
+import { hoyAR, REDES_AUTOMATICAS, LINKEDIN_VERSION_DEFAULT, DIAS_REPROGRAMAR, horaAR, tocaPublicar, elegirParaPublicar, cuerpoPostLinkedIn, urlPostLinkedIn, motivoErrorLinkedIn, planDeAdjuntos } from "./logic.mjs";
 
 // Publicador de UP. Lo dispara pg_cron cada 15 minutos (con x-trabajador-secreto). Publica lo aprobado de hoy
-// cuyo horario ya llegó, con su documento o sus imágenes adjuntas si tiene. Si sale: "publicado" con el link. Si falla: sigue "aprobado" con el motivo en
+// cuyo horario ya llegó (y lo aprobado vencido de los últimos días, de a uno, si ese día no salió nada en esa red), con su documento o sus imágenes adjuntas si tiene. Si sale: "publicado" con el link. Si falla: sigue "aprobado" con el motivo en
 // error_publicacion (la app lo muestra como error al publicar y no se reintenta hasta que la dueña toca Reintentar).
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -73,21 +73,32 @@ Deno.serve(async (req: Request) => {
   if (valido !== true) return json({ error: "Secreto inválido." }, 401);
 
   const hoy = hoyAR(), ahora = horaAR();
+  const desde = new Date(Date.parse(`${hoy}T00:00:00Z`) - DIAS_REPROGRAMAR * 86_400_000).toISOString().slice(0, 10);
   const { data: piezas, error } = await admin.from("up_piezas").select("id,owner_id,fecha,red,texto,estado,error_publicacion,adjuntos")
-    .eq("estado", "aprobado").eq("fecha", hoy).in("red", REDES_AUTOMATICAS).is("error_publicacion", null);
+    .eq("estado", "aprobado").gte("fecha", desde).lte("fecha", hoy).in("red", REDES_AUTOMATICAS).is("error_publicacion", null);
   if (error) return json({ error: error.message }, 500);
   if (!piezas?.length) return json({ hoy, ahora, publicadas: 0 });
 
   const duenas = [...new Set(piezas.map(p => p.owner_id))];
-  const [{ data: horarios }, { data: conexiones }] = await Promise.all([
+  const [{ data: horarios }, { data: conexiones }, { data: publicadas }] = await Promise.all([
     admin.from("up_horarios").select("owner_id,red,hora").in("owner_id", duenas),
     admin.from("up_conexiones").select("owner_id,red,access_token,cuenta_id,expira_at").in("owner_id", duenas),
+    // Lo publicado hoy (hora de Buenos Aires): si ya salió algo en esa red, lo vencido espera a mañana.
+    admin.from("up_piezas").select("owner_id,red").in("owner_id", duenas).eq("estado", "publicado").gte("updated_at", `${hoy}T00:00:00-03:00`),
   ]);
   const de = (lista: any[] | null, p: any) => (lista || []).find(x => x.owner_id === p.owner_id && x.red === p.red);
 
-  const pasos = new Map<string, any[]>();
+  // Las que ya pueden salir, agrupadas por dueña y red; de cada grupo, elegirParaPublicar decide cuáles salen ahora.
+  const grupos = new Map<string, any[]>();
   for (const p of piezas) {
     if (!tocaPublicar(p, de(horarios, p)?.hora, hoy, ahora)) continue;
+    const clave = `${p.owner_id}|${p.red}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), p]);
+  }
+  const salen = [...grupos.values()].flatMap(g => elegirParaPublicar(g, hoy, (publicadas || []).filter(x => x.owner_id === g[0].owner_id && x.red === g[0].red).length));
+
+  const pasos = new Map<string, any[]>();
+  for (const p of salen) {
     const conexion = de(conexiones, p);
     if (!conexion) continue; // Sin conexión no se intenta: Hoy avisa que falta conectar la red.
     const res = await publicarLinkedIn(admin, conexion, p.texto ?? "", p.adjuntos ?? []);

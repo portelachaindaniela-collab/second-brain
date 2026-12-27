@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
-import { fechaLarga } from './fechas.js'
+import { fechaLarga, hoyIso } from './fechas.js'
 import { correrPipeline, NOMBRE_RED } from './pipeline.js'
 
 // Una pregunta del investigador: vale para todas las piezas de ese día.
@@ -53,7 +53,7 @@ export default function Preguntas({ alCambiar }) {
   const cargar = useCallback(async () => {
     const { data, error } = await supabase.from('up_piezas')
       .select('id,fecha,red,pregunta,respuesta,calendario_id,up_calendario(tema_dia)')
-      .eq('estado', 'falta_info').order('fecha')
+      .eq('estado', 'falta_info').gte('fecha', hoyIso()).order('fecha') // las de días que ya pasaron no se muestran
     if (error) { setError('No se pudieron cargar las preguntas: ' + error.message); return }
     const porFecha = new Map()
     for (const p of data || []) {

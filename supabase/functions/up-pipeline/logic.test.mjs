@@ -4,6 +4,7 @@ import {
   hoyAR, leerFecha, planificar, leerInvestigacion, formatoDe, armarPieza, chequearLargos,
   leerRevision, describirProblemas, parsearJson, promptRedactor, LIMITES, piezaParaTrabajar, esperaPedida,
   conRespaldo, ErrorCuota, ErrorSaturado,
+  vozComoTexto,
 } from './logic.mjs'
 
 const dia = { tema_semana: 'Quién soy', tema_dia: 'Colegiales', tema_instagram: null, redes: ['linkedin', 'x'], formato_instagram: 'ninguno', fotos_propias: false }
@@ -80,6 +81,14 @@ test('parsearJson limpia los bloques de código y falla con texto que no es JSON
   assert.throws(() => parsearJson('hola'))
 })
 
+test('en X el redactor escribe desde el ángulo de IA, automatización y proyectos; en LinkedIn no', () => {
+  const x = promptRedactor({ red: 'x', dia, datos: ficha, respuesta: null })
+  assert.match(x.sistema, /IA, automatización, los proyectos que publica y sus flujos de trabajo/)
+  assert.match(x.sistema, /Cada hecho, número/, 'las reglas de no inventar siguen')
+  const li = promptRedactor({ red: 'linkedin', dia, datos: ficha, respuesta: null })
+  assert.doesNotMatch(li.sistema, /automatización, los proyectos/)
+})
+
 test('promptRedactor incluye la corrección y la versión anterior', () => {
   const p = promptRedactor({ red: 'linkedin', dia, datos: ficha, respuesta: null, correccion: { motivos: '«9»: no está', anterior: 'texto viejo' } })
   assert.match(p.usuario, /«9»: no está/)
@@ -104,11 +113,11 @@ test('esperaPedida lee el retryDelay o el texto del error de cuota', () => {
   assert.equal(esperaPedida({ error: { message: 'otra cosa' } }), null)
 })
 
-test('los problemas llevan tipo: formato (código), dato o cámara (revisor)', () => {
+test('los problemas llevan tipo: formato (código) o dato (revisor)', () => {
   const largo = armarPieza('linkedin', dia, { texto: 'a'.repeat(LIMITES.linkedin + 1) })
   assert.equal(chequearLargos('linkedin', largo)[0].tipo, 'formato')
   const r = leerRevision({ ok: false, problemas: [{ tipo: 'camara', fragmento: 'en el video', motivo: 'sugiere cámara' }, { fragmento: '9', motivo: 'no está' }] })
-  assert.deepEqual(r.problemas.map(p => p.tipo), ['camara', 'dato'])
+  assert.deepEqual(r.problemas.map(p => p.tipo), ['dato', 'dato'])
 })
 
 test('conRespaldo pasa a Groq cuando Gemini se queda sin cuota o sigue saturado, y no vuelve', async () => {
@@ -134,4 +143,27 @@ test('conRespaldo sin Groq o con otro error deja pasar el error', async () => {
   await assert.rejects(conRespaldo(roto, { nombre: 'Groq', llamar: async () => 'no' })(1), /JSON inválido/)
   const ambos = conRespaldo(cuota, { nombre: 'Groq', llamar: async () => { throw new ErrorCuota('groq sin cuota') } })
   await assert.rejects(ambos(1), /groq sin cuota/)
+})
+
+test('el Redactor recibe tu guía de voz, y sin guía escribe igual', () => {
+  const voz = { como_hablo: 'Directa, con humor.', no_digo: 'Nunca «sinergia».', ejemplos: '  ' }
+  assert.equal(vozComoTexto(voz), 'Cómo habla:\nDirecta, con humor.\n\nQué no dice nunca:\nNunca «sinergia».')
+  assert.equal(vozComoTexto(null), '')
+  const con = promptRedactor({ red: 'linkedin', dia, datos: ficha, respuesta: null, voz: { ...voz, ejemplos: 'Un post mío.' } })
+  assert.match(con.usuario, /GUÍA DE VOZ DE DANIELA \(cómo escribe; no son datos\)/)
+  assert.match(con.usuario, /no copies frases ni saques hechos de acá\):\nUn post mío\./)
+  const sin = promptRedactor({ red: 'linkedin', dia, datos: ficha, respuesta: null })
+  assert.doesNotMatch(sin.usuario, /GUÍA DE VOZ/)
+})
+
+test('YouTube: el planificador lo suma si el día lo tiene y el redactor arma título, descripción y guion', () => {
+  const conYT = { ...dia, redes: ['linkedin', 'youtube'] }
+  assert.deepEqual(planificar(conYT), ['linkedin', 'youtube'])
+  assert.match(promptRedactor({ red: 'youtube', dia: conYT, datos: [], respuesta: null }).sistema, /habla a cámara/)
+  const p = armarPieza('youtube', conYT, { titulo: ' Cómo armé mi equipo de agentes ', descripcion: 'De qué va.\nMás.', guion: ['Apertura', ' ', 'Cierre'] })
+  assert.equal(p.texto, 'Título: Cómo armé mi equipo de agentes\n\nDescripción:\nDe qué va.\nMás.\n\nGuion:\n1. Apertura\n2. Cierre')
+  assert.deepEqual(p.contenido.guion, ['Apertura', 'Cierre'])
+  assert.throws(() => armarPieza('youtube', conYT, { titulo: 'Solo título' }), /descripción/)
+  const largo = armarPieza('youtube', conYT, { titulo: 'a'.repeat(LIMITES.youtube_titulo + 1), descripcion: 'ok' })
+  assert.match(chequearLargos('youtube', largo)[0].motivo, /título/)
 })

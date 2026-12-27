@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 import { HEADER_SECRETO } from "../_shared/trabajador.mjs";
-import { FIRMA, BUCKET, MAX_PLACAS, MAX_ESCENAS, OIDC, oidcValido, placasDeTexto, escenasDeTexto, necesitaDiseno, rutaDeAsset } from "./logic.mjs";
+import { FIRMA, BUCKET, MAX_PLACAS, MAX_ESCENAS, OIDC, oidcValido, placasDeTexto, escenasDeTexto, necesitaDiseno, rutaDeAsset, estiloDeDia } from "./logic.mjs";
 
 // Diseñador de UP. Lo llama la GitHub Action up-disenador con su token OIDC en x-github-oidc (o, a mano, con
 // x-trabajador-secreto = up_disenador_secreto de Vault):
@@ -36,6 +36,13 @@ async function anotar(admin: any, pieza: any, paso: { accion: string; detalle: s
   });
 }
 
+// Avisa al Tablero que el Diseñador arrancó (o terminó) con estas piezas. Si falla, no frena el trabajo.
+async function marcarTareas(admin: any, ids: string[], trabajando: boolean) {
+  if (!ids.length) return;
+  const { error } = await admin.rpc("up_tareas_marcar", { p_piezas: ids, p_trabajador: "disenador", p_trabajando: trabajando });
+  if (error) console.error("up-disenador: no se pudo marcar el Tablero:", error.message);
+}
+
 function base64AByte(b64: string) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
@@ -53,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     const { data, error } = await admin.from("up_piezas")
-      .select("id,owner_id,fecha,red,texto,estado,contenido,assets,assets_texto,up_calendario(tema_semana)")
+      .select("id,owner_id,fecha,red,texto,estado,contenido,assets,assets_texto,up_calendario(tema_semana,tema_dia,tema_instagram)")
       .eq("red", "instagram").neq("estado", "publicado").not("texto", "is", null).order("fecha");
     if (error) return json({ error: error.message }, 500);
     const piezas = [];
@@ -76,8 +83,10 @@ Deno.serve(async (req: Request) => {
         await anotar(admin, p, { accion: "no pudo armar", detalle: "El texto no tiene placas (cada una tiene que empezar con «Placa 1.», «Placa 2.»…)." }, "Sin placas en el texto.");
         continue;
       }
-      piezas.push({ id: p.id, fecha: p.fecha, texto: p.texto, tipo: "carrusel", antetitulo, placas: placas.slice(0, MAX_PLACAS) });
+      piezas.push({ id: p.id, fecha: p.fecha, texto: p.texto, tipo: "carrusel", estilo: estiloDeDia(p.up_calendario), antetitulo, placas: placas.slice(0, MAX_PLACAS) });
     }
+    // La Action arranca a renderizar estas piezas: en el Tablero, el Diseñador pasa a «trabajando».
+    await marcarTareas(admin, piezas.map(p => p.id), true);
     return json({ firma: FIRMA, piezas });
   }
 
@@ -92,7 +101,7 @@ Deno.serve(async (req: Request) => {
   const { data: pieza, error } = await admin.from("up_piezas").select("id,owner_id,fecha,texto,estado,assets").eq("id", body.id).maybeSingle();
   if (error || !pieza) return json({ error: "No existe la pieza." }, 404);
   // Si la dueña editó el texto mientras se renderizaba, estas placas ya no sirven: las arma la próxima corrida.
-  if (pieza.texto !== body.texto || pieza.estado === "publicado") return json({ descartado: true, motivo: "El texto cambió mientras se armaban las placas." }, 409);
+  if (pieza.texto !== body.texto || pieza.estado === "publicado") { await marcarTareas(admin, [pieza.id], false); return json({ descartado: true, motivo: "El texto cambió mientras se armaban las placas." }, 409); }
 
   const marca = Date.now();
   const urls: string[] = [];
@@ -100,11 +109,11 @@ Deno.serve(async (req: Request) => {
   for (let i = 0; i < archivos.length; i++) {
     const ruta = `${pieza.owner_id}/${pieza.id}/${marca}-${i + 1}.${archivos[i].ext}`;
     const { error: e } = await admin.storage.from(BUCKET).upload(ruta, base64AByte(archivos[i].b64), { contentType: archivos[i].tipo });
-    if (e) return json({ error: `No se pudo subir ${esVideo ? "el video" : `la placa ${i + 1}`}: ${e.message}` }, 500);
+    if (e) { await marcarTareas(admin, [pieza.id], false); return json({ error: `No se pudo subir ${esVideo ? "el video" : `la placa ${i + 1}`}: ${e.message}` }, 500); }
     urls.push(admin.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl);
   }
   const { error: eUpd } = await admin.from("up_piezas").update({ assets: urls, assets_texto: body.texto }).eq("id", pieza.id);
-  if (eUpd) return json({ error: eUpd.message }, 500);
+  if (eUpd) { await marcarTareas(admin, [pieza.id], false); return json({ error: eUpd.message }, 500); }
 
   const viejas = (pieza.assets || []).map(rutaDeAsset).filter(Boolean);
   if (viejas.length) await admin.storage.from(BUCKET).remove(viejas);

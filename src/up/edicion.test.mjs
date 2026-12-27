@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { postsDeX, aHilo, captionDe, medir, recorte, marcaCalendario, resumenMetricas, versusMedia, leerCifra } from './edicion.mjs'
+import { postsDeX, aHilo, captionDe, partesYoutube, medir, recorte, marcaCalendario, resumenMetricas, versusMedia, leerCifra } from './edicion.mjs'
 
 test('separa el hilo de X y lo vuelve a armar', () => {
   assert.deepEqual(postsDeX('1/ uno\n\n2/ dos\ncon salto\n\n3/ tres'), ['uno', 'dos\ncon salto', 'tres'])
@@ -57,4 +57,14 @@ test('lee cifras escritas a mano', () => {
   assert.equal(leerCifra('2.140'), 2140)
   assert.equal(leerCifra(''), null)
   assert.ok(Number.isNaN(leerCifra('12a')))
+})
+
+test('YouTube: separa título, descripción y guion, y mide la descripción y el título', () => {
+  const t = 'Título: Mi equipo de agentes\n\nDescripción:\nDe qué va.\nSegunda línea.\n\nGuion:\n1. Apertura\n2. Cierre'
+  assert.deepEqual(partesYoutube(t), { titulo: 'Mi equipo de agentes', descripcion: 'De qué va.\nSegunda línea.', guion: '1. Apertura\n2. Cierre' })
+  assert.deepEqual(partesYoutube('Título: Solo\n\nDescripción:\nTexto'), { titulo: 'Solo', descripcion: 'Texto', guion: '' })
+  const m = medir('youtube', t)
+  assert.equal(m.usados, 'De qué va.\nSegunda línea.'.length)
+  assert.equal(m.excede, false)
+  assert.equal(medir('youtube', `Título: ${'a'.repeat(101)}\n\nDescripción:\nok`).tituloExcede, true)
 })

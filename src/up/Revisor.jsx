@@ -7,7 +7,6 @@ import { conResaltados } from './resaltar.jsx'
 
 const CHEQUEOS = [
   { tipo: 'dato', label: 'Cada dato está en la ficha' },
-  { tipo: 'camara', label: 'Nada sugiere que aparecés en cámara' },
   { tipo: 'formato', label: 'El largo sirve para la red' },
 ]
 
@@ -101,7 +100,7 @@ export default function Revisor({ alCambiar }) {
       <div className="up-enc">
         <div className="up-antetitulo">Revisor · {piezas.length} {piezas.length === 1 ? 'borrador' : 'borradores'}</div>
         <h2 className="up-titular-1">{piezas.length ? 'Lo que el revisor no dejó pasar' : 'No hay borradores en revisión'}</h2>
-        {piezas.length > 0 && <p className="up-bajada">El dato marcado no está en la ficha, sugiere que aparecés en cámara o no entra en la red. Corregilo vos o pedí otra versión.</p>}
+        {piezas.length > 0 && <p className="up-bajada">El dato marcado no está en la ficha o no entra en la red. Corregilo vos o pedí otra versión.</p>}
       </div>
       {piezas.map(p => <Caso key={p.id} pieza={p} alResolver={() => { cargar(); alCambiar?.() }} />)}
     </>

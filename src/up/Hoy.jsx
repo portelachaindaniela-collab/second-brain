@@ -3,6 +3,7 @@ import { supabase } from '../supabase.js'
 import { LogoRed } from './logos.jsx'
 import { resumenAdjuntos } from './adjuntos.mjs'
 import { hoyIso, partesFecha, fechaLarga } from './fechas.js'
+import { vencida } from '../../supabase/functions/up-publicador/logic.mjs'
 import { correrPipeline, ESTADOS, NOMBRE_RED, REDES_AUTOMATICAS, estadoVisible } from './pipeline.js'
 import { conResaltados } from './resaltar.jsx'
 
@@ -26,7 +27,7 @@ function Placas({ pieza }) {
 // Qué pasa con una pieza aprobada: si sale sola y cuándo, o qué falta para que salga.
 function cuandoSale(red, pieza, envio) {
   if (!REDES_AUTOMATICAS.includes(red)) return `La publicación automática en ${NOMBRE_RED[red]} llega más adelante: publicalo vos y tocá Publicado.`
-  if (pieza.fecha !== hoyIso()) return 'Ese día ya pasó, así que no sale solo: publicalo vos y tocá Publicado.'
+  if (pieza.fecha !== hoyIso()) return vencida(pieza, hoyIso()) ? `Ese día ya pasó: sale solo en el próximo horario libre de ${NOMBRE_RED[red]}.` : 'Ese día ya pasó hace más de una semana, así que no sale solo: publicalo vos y tocá Publicado.'
   if (!envio?.conectada) return `Para que salga solo, conectá ${NOMBRE_RED[red]} en Redes.`
   if (!envio.hora) return `Para que salga solo, elegí un horario para ${NOMBRE_RED[red]} en Redes.`
   return `Sale solo hoy a las ${envio.hora} en ${NOMBRE_RED[red]}.`
@@ -104,7 +105,8 @@ export default function Hoy({ abrirCalendario, abrirPreguntas, alCambiar }) {
     const hoy = hoyIso()
     const [cal, pie, hor, con] = await Promise.all([
       supabase.from('up_calendario').select('id,fecha,tema_semana,tema_dia,redes,formato_instagram,tema_instagram,fotos_propias,salteado').order('fecha').order('created_at'),
-      supabase.from('up_piezas').select(CAMPOS_PIEZA).or(`fecha.eq.${hoy},estado.eq.falta_info`),
+      // Las preguntas de días que ya pasaron no se muestran: ese post ya no sale.
+      supabase.from('up_piezas').select(CAMPOS_PIEZA).or(`fecha.eq.${hoy},and(estado.eq.falta_info,fecha.gte.${hoy})`),
       supabase.from('up_horarios').select('red,hora'),
       supabase.rpc('up_mis_conexiones'),
     ])
@@ -172,6 +174,7 @@ export default function Hoy({ abrirCalendario, abrirPreguntas, alCambiar }) {
                       {dia.redes.includes('instagram') && dia.formato_instagram !== 'ninguno' && (
                         <Pieza red="instagram" titulo={dia.tema_instagram || (dia.redes.length === 1 ? dia.tema_dia : undefined)} pieza={pieza('instagram')} guardar={guardar} envio={datos.envio.instagram} />
                       )}
+                      {dia.redes.includes('youtube') && <Pieza red="youtube" titulo={dia.redes.length === 1 ? dia.tema_dia : undefined} pieza={pieza('youtube')} guardar={guardar} envio={datos.envio.youtube} />}
                     </div>
                   </div>
                 </div>
@@ -208,7 +211,7 @@ export default function Hoy({ abrirCalendario, abrirPreguntas, alCambiar }) {
                 <div className="up-breve-fecha">{f.dia}<b>{f.numero}</b></div>
                 <div>
                   <h4>{d.tema_dia}</h4>
-                  <div className="up-breve-redes"><LogoRed red="linkedin" /><LogoRed red="x" /><LogoRed red="instagram" apagado={!d.redes.includes('instagram')} /></div>
+                  <div className="up-breve-redes"><LogoRed red="linkedin" /><LogoRed red="x" /><LogoRed red="instagram" apagado={!d.redes.includes('instagram')} /><LogoRed red="youtube" apagado={!d.redes.includes('youtube')} /></div>
                 </div>
               </div>
             )

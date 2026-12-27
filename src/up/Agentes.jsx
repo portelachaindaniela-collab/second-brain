@@ -97,7 +97,7 @@ function Consola({ corrida }) {
         return (
           <p key={idx} className="up-term-l">
             <span className="up-term-h">{l.hora}</span> <span className="up-term-a">{l.agente.padEnd(12)}</span>{' '}
-            {l.red && <span className="up-term-red">{l.red === 'linkedin' ? 'IN' : l.red === 'instagram' ? 'IG' : 'X'}</span>}
+            {l.red && <span className="up-term-red">{l.red === 'linkedin' ? 'IN' : l.red === 'instagram' ? 'IG' : l.red === 'youtube' ? 'YT' : 'X'}</span>}
             <span className={escribiendo ? '' : `up-term-${l.tono}`}>{escribiendo ? l.texto.slice(0, letras) : l.texto}</span>
             {escribiendo && <span className="up-term-cursor" />}
           </p>
