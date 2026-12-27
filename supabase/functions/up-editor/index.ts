@@ -24,17 +24,49 @@ const hoyAR = () => new Intl.DateTimeFormat("es-AR", { timeZone: TZ, day: "2-dig
 
 class ErrorCuota extends Error {}
 
-function base64(bytes: Uint8Array) {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
+// El PDF se sube tal cual a Gemini (API de archivos) y se lo nombra en la consulta: pasarlo a base64 dentro de la
+// función gasta más CPU de la que Supabase permite con un ebook de 10 MB.
+async function subirPDF(archivo: Blob, nombre: string) {
+  const base = "https://generativelanguage.googleapis.com";
+  const inicio = await fetch(`${base}/upload/v1beta/files?key=${env.GEMINI_API_KEY}`, {
+    method: "POST",
+    headers: {
+      "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start",
+      "X-Goog-Upload-Header-Content-Length": String(archivo.size), "X-Goog-Upload-Header-Content-Type": "application/pdf",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ file: { display_name: nombre.slice(0, 100) } }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const destino = inicio.headers.get("x-goog-upload-url");
+  if (inicio.status === 429) throw new ErrorCuota("Gemini llegó a su límite de consultas.");
+  if (!destino) throw new Error(`Gemini no aceptó el archivo (HTTP ${inicio.status}).`);
+  const r = await fetch(destino, {
+    method: "POST",
+    headers: { "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
+    body: archivo,
+    signal: AbortSignal.timeout(90000),
+  });
+  let file = (await r.json().catch(() => ({})))?.file;
+  if (!file?.uri) throw new Error(`No se pudo subir el PDF a Gemini (HTTP ${r.status}).`);
+  for (let i = 0; file.state === "PROCESSING" && i < 20; i++) {
+    await new Promise(res => setTimeout(res, 3000));
+    file = await (await fetch(`${base}/v1beta/${file.name}?key=${env.GEMINI_API_KEY}`)).json();
+  }
+  if (file.state === "FAILED") throw new Error("Gemini no pudo leer el PDF.");
+  return file.uri as string;
 }
+
+const enSegundoPlano = (tarea: Promise<unknown>) => {
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(tarea); else return tarea;
+};
 
 async function gemini(modelo: string, prompt: { sistema: string; usuario: string }, pdf?: string) {
   if (!env.GEMINI_API_KEY) throw new Error("Falta la clave de Gemini (GEMINI_API_KEY).");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${env.GEMINI_API_KEY}`;
   const parts: any[] = [];
-  if (pdf) parts.push({ inline_data: { mime_type: "application/pdf", data: pdf } });
+  if (pdf) parts.push({ file_data: { mime_type: "application/pdf", file_uri: pdf } });
   parts.push({ text: prompt.usuario });
   for (let intento = 0; ; intento++) {
     const r = await fetch(url, {
@@ -115,7 +147,7 @@ async function leerMaterial(db: any, material: any) {
   }
   const { data, error } = await db.storage.from("up-materiales").download(material.origen);
   if (error) throw new Error(`No pude abrir el archivo: ${error.message}`);
-  if (material.tipo === "pdf") return { pdf: base64(new Uint8Array(await data.arrayBuffer())) };
+  if (material.tipo === "pdf") return { pdf: await subirPDF(data, material.titulo) };
   return { texto: (await data.text()).slice(0, 200000) };
 }
 
@@ -195,7 +227,12 @@ Deno.serve(async req => {
   if (!u?.user) return json({ error: "Tenés que iniciar sesión." }, 401);
   const body = await req.json().catch(() => ({}));
   try {
-    if (body.accion === "leer" && body.material_id) return json(await leer(db, body.material_id, Array.isArray(body.excluir) ? body.excluir.map(String).slice(0, 40) : []));
+    // Leer un material largo puede pasar el minuto: sigue en segundo plano y la pantalla mira el estado del material.
+    if (body.accion === "leer" && body.material_id) {
+      await db.from("up_materiales").update({ estado: "leyendo", error: null }).eq("id", body.material_id);
+      enSegundoPlano(leer(db, body.material_id, Array.isArray(body.excluir) ? body.excluir.map(String).slice(0, 40) : []).catch(() => {}));
+      return json({ leyendo: true });
+    }
     if (body.accion === "armar" && body.pieza_id) return json(await armar(db, body.pieza_id));
     if (body.accion === "variante" && body.pieza_id && String(body.nombre ?? "").trim()) return json(await variante(db, body.pieza_id, String(body.nombre).trim().slice(0, 60)));
     return json({ error: "Pedido incompleto." }, 400);

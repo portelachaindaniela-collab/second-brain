@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mezcla, desvios, partesDe, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso } from './piezas.mjs'
+import { mezcla, desvios, partesDe, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
 
 const P = pilares => pilares.map(pilar => ({ pilar }))
 
@@ -46,4 +46,11 @@ test('archivos y fecha', () => {
   assert.equal(tipoDeArchivo('notas.md'), 'texto')
   assert.equal(tipoDeArchivo('doc.docx'), null)
   assert.equal(mananaIso(new Date(2026, 11, 31, 12)), '2027-01-01')
+})
+
+test('una lectura de más de 5 minutos se cortó', () => {
+  const ahora = Date.parse('2026-12-27T21:40:00Z')
+  assert.equal(estadoMaterial({ estado: 'leyendo', updated_at: '2026-12-27T21:24:00Z' }, ahora), 'cortado')
+  assert.equal(estadoMaterial({ estado: 'leyendo', updated_at: '2026-12-27T21:38:00Z' }, ahora), 'leyendo')
+  assert.equal(estadoMaterial({ estado: 'listo', updated_at: '2026-12-27T20:00:00Z' }, ahora), 'listo')
 })

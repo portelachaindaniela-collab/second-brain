@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   normalizarPartidos, tablaDePosiciones, resumenTorneo, tablaAnual, resumenSeleccion, contextoPDG, leerConfigPDG,
-  leerPropuestas, aplicarChequeo, armarVariantes, largosExcedidos, numerosSinFuente, alertasDe, urlPermitida, htmlATexto, parsearJson,
+  leerPropuestas, aplicarChequeo, datoCorto, armarVariantes, largosExcedidos, numerosSinFuente, alertasDe, urlPermitida, htmlATexto, parsearJson,
 } from './logic.mjs'
 
 const primera = [
@@ -106,4 +106,10 @@ test('links: solo http(s) públicos', () => {
   assert.equal(htmlATexto('<p>Hola</p><script>x</script><p>chau &amp; listo</p>'), 'Hola\n chau & listo')
   assert.deepEqual(parsearJson('```json\n{"a":1}\n```'), { a: 1 })
   assert.throws(() => parsearJson('no'))
+})
+
+test('el dato va sin la explicación entre paréntesis', () => {
+  assert.equal(datoCorto('38 (puntos sumados por Racing Club)'), '38')
+  assert.equal(datoCorto('14 de 17'), '14 de 17')
+  assert.equal(leerPropuestas({ piezas: [{ titulo: 'A', dato: '3,33 (promedio)' }] })[0].dato, '3,33')
 })

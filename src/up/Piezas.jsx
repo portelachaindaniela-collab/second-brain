@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
-import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, partesDe, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso } from './piezas.mjs'
+import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, partesDe, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
 
 // Piezas: de un material (PDF, texto o link) el editor propone piezas; de cada pieza salen sus variantes por red.
 // Las variantes aprobadas pasan al calendario y siguen el flujo de siempre en Esta semana.
@@ -101,7 +101,8 @@ function Materiales({ materiales, abrir, alCambiar }) {
               <button className="up-pz-fila" onClick={() => abrir(m.id)}>{m.titulo}</button>
               <div className="up-pz-meta">{{ pdf: 'PDF', texto: 'Texto', link: 'Link' }[m.tipo]} · proyecto {m.proyecto ? NOMBRE_PROYECTO[m.proyecto] : 'ninguno'} · leído el {cuando(m.created_at)}</div>
               <div className="up-pz-mat-pie">
-                {m.estado === 'leyendo' && <span className="up-pz-estado">EL EDITOR LO ESTÁ LEYENDO…</span>}
+                {estadoMaterial(m) === 'leyendo' && <span className="up-pz-estado">EL EDITOR LO ESTÁ LEYENDO…</span>}
+                {estadoMaterial(m) === 'cortado' && <span className="up-pz-estado e-error">LA LECTURA SE CORTÓ</span>}
                 {m.estado === 'error' && <span className="up-pz-estado e-error">NO SE PUDO LEER: {m.error}</span>}
                 {m.estado === 'listo' && <span className="up-pz-estado">{m.propuestas} PIEZAS PROPUESTAS · {m.elegidas} PARA ARMAR</span>}
                 <span className="up-sp" />
@@ -121,11 +122,18 @@ function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
   const [aviso, setAviso] = useState('')
   const elegidas = piezas.filter(p => p.elegida)
   const lejos = desvios(elegidas)
+  const estado = estadoMaterial(material)
 
   async function elegir(p) {
     const { error } = await supabase.from('up_piezas_madre').update({ elegida: !p.elegida }).eq('id', p.id)
     if (error) setAviso('No se pudo guardar: ' + error.message)
     alCambiar()
+  }
+  async function volverALeer() {
+    setOcupado('releer'); setAviso('')
+    const e = await editor({ accion: 'leer', material_id: material.id })
+    if (e) setAviso(e)
+    setOcupado(''); alCambiar()
   }
   async function pedirOtras() {
     setOcupado('otras'); setAviso('')
@@ -150,7 +158,14 @@ function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
     <section className="up-pz">
       <button className="up-pz-volver" onClick={volver}>← Materiales</button>
       <div className="up-pz-ante">{material.titulo}</div>
-      <h2 className="up-pz-tit">El editor propone {piezas.length} piezas</h2>
+      {estado === 'leyendo' && <div className="up-aviso-nota">El editor está leyendo el material. Con un PDF largo tarda uno o dos minutos; esta pantalla se actualiza sola.</div>}
+      {(estado === 'cortado' || estado === 'error') && (
+        <div className="up-aviso-nota up-aviso-error">
+          {estado === 'cortado' ? 'La lectura se cortó antes de terminar.' : `No se pudo leer: ${material.error}`}{' '}
+          <button className="up-btn" disabled={Boolean(ocupado)} onClick={volverALeer}>{ocupado === 'releer' ? 'Leyendo…' : 'Volver a leer'}</button>
+        </div>
+      )}
+      <h2 className="up-pz-tit">{piezas.length ? `El editor propone ${piezas.length} piezas` : estado === 'leyendo' ? 'Leyendo el material…' : 'Todavía no hay piezas'}</h2>
       <p className="up-pz-bajada">Elegí cuáles armar. Cada una dice de qué parte del material sale y si su dato está chequeado. Tocá el título para ver sus variantes.</p>
       <div className={'up-aviso-nota' + (lejos.length ? '' : ' up-aviso-ok')}>
         <b>Mezcla contra el plan de marketing:</b> de las {elegidas.length} elegidas, {mezcla(elegidas)}. El plan pide {Object.entries(PLAN).map(([k, n]) => `${NOMBRE_PILAR[k].toLowerCase()} ${n}%`).join(' · ')}.
@@ -322,7 +337,7 @@ export default function Piezas({ irASemana }) {
   useEffect(() => { cargar() }, [cargar])
 
   // Mientras el editor trabaja (otra pestaña, o una lectura larga), se vuelve a mirar cada 10 segundos.
-  const trabajando = materiales?.some(m => m.estado === 'leyendo') || piezas.some(p => p.estado === 'armando')
+  const trabajando = materiales?.some(m => estadoMaterial(m) === 'leyendo') || piezas.some(p => p.estado === 'armando')
   useEffect(() => {
     if (!trabajando) return
     const t = setInterval(cargar, 10000)
