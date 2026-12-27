@@ -113,11 +113,11 @@ test('esperaPedida lee el retryDelay o el texto del error de cuota', () => {
   assert.equal(esperaPedida({ error: { message: 'otra cosa' } }), null)
 })
 
-test('los problemas llevan tipo: formato (código), dato o cámara (revisor)', () => {
+test('los problemas llevan tipo: formato (código) o dato (revisor)', () => {
   const largo = armarPieza('linkedin', dia, { texto: 'a'.repeat(LIMITES.linkedin + 1) })
   assert.equal(chequearLargos('linkedin', largo)[0].tipo, 'formato')
   const r = leerRevision({ ok: false, problemas: [{ tipo: 'camara', fragmento: 'en el video', motivo: 'sugiere cámara' }, { fragmento: '9', motivo: 'no está' }] })
-  assert.deepEqual(r.problemas.map(p => p.tipo), ['camara', 'dato'])
+  assert.deepEqual(r.problemas.map(p => p.tipo), ['dato', 'dato'])
 })
 
 test('conRespaldo pasa a Groq cuando Gemini se queda sin cuota o sigue saturado, y no vuelve', async () => {
