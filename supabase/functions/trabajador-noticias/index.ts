@@ -17,6 +17,11 @@ const NAVEGADOR = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) App
 const EN_PARALELO = 12;
 const X_EN_PARALELO = 3;
 const MAX_FOTOS_POR_CORRIDA = 20;
+// La función tiene 150 s de vida: después de 75 s no se empieza a leer ningún medio más, así siempre llega a
+// guardar y a anotar lo que leyó (lo que quedó sin leer va primero en la próxima corrida).
+const TIEMPO_LECTURA_MS = 75_000;
+// Si X falla tantas veces seguidas en una corrida, está caído: el resto de la corrida no se le pregunta más.
+const X_FALLAS_PARA_CORTAR = 5;
 
 async function traerTexto(url: string, ms = 12000): Promise<string> {
   const r = await fetch(url, { headers: NAVEGADOR, redirect: "follow", signal: AbortSignal.timeout(ms) });
@@ -52,16 +57,19 @@ async function leerWeb(medio: any, p: ReturnType<typeof leerParametros>) {
 }
 
 // FxTwitter corta (404/429) cuando le llegan muchos pedidos juntos del mismo servidor: de a pocos y un reintento.
-async function leerX(medio: any, p: ReturnType<typeof leerParametros>) {
+async function leerX(medio: any, p: ReturnType<typeof leerParametros>, estadoX: { fallasSeguidas: number }) {
+  if (estadoX.fallasSeguidas >= X_FALLAS_PARA_CORTAR) return { filas: [], error: "X: no responde en esta corrida" };
   let ultimo = "";
   for (let intento = 0; intento < 2; intento++) {
     if (intento) await esperar(2000);
     try {
-      const datos = JSON.parse(await traerTexto(`https://api.fxtwitter.com/2/profile/${encodeURIComponent(medio.x)}/statuses`, 15000));
+      const datos = JSON.parse(await traerTexto(`https://api.fxtwitter.com/2/profile/${encodeURIComponent(medio.x)}/statuses`, 8000));
       if (datos?.code && datos.code !== 200) throw new Error(datos.message ?? `FxTwitter ${datos.code}`);
+      estadoX.fallasSeguidas = 0;
       return { filas: filasDeItems(leerPostsX(datos, medio.x), medio, "x", p), error: null };
     } catch (e) { ultimo = motivo(e); }
   }
+  estadoX.fallasSeguidas++;
   return { filas: [], error: `X: ${ultimo}` };
 }
 
@@ -73,15 +81,19 @@ async function leerBluesky(medio: any, p: ReturnType<typeof leerParametros>) {
 }
 
 // Quien está en X y en Bluesky suele publicar lo mismo en los dos: Bluesky se lee solo si no hay X o X falló.
-async function leerMedios(tanda: any[], p: ReturnType<typeof leerParametros>) {
-  const lecturas = new Map(tanda.map(m => [m.id, { medio: m, filas: [] as any[], errores: [] as string[] }]));
+async function leerMedios(tanda: any[], p: ReturnType<typeof leerParametros>, hasta: number) {
+  const lecturas = new Map(tanda.map(m => [m.id, { medio: m, filas: [] as any[], errores: [] as string[], leido: false }]));
   const sumar = (id: number, r: { filas: any[]; error: string | null }) => {
     const l = lecturas.get(id)!;
+    l.leido = true;
     l.filas.push(...r.filas);
     if (r.error) l.errores.push(r.error);
   };
+  const estadoX = { fallasSeguidas: 0 };
+  const aTiempo = () => Date.now() < hasta;
   const social = async (m: any) => {
-    const deX = m.x ? await leerX(m, p) : null;
+    if (!aTiempo()) return;
+    const deX = m.x ? await leerX(m, p, estadoX) : null;
     if (deX && !deX.error) return sumar(m.id, deX);
     if (m.bluesky) {
       const deBluesky = await leerBluesky(m, p);
@@ -90,20 +102,22 @@ async function leerMedios(tanda: any[], p: ReturnType<typeof leerParametros>) {
     if (deX) sumar(m.id, deX);
   };
   await Promise.all([
-    enTandas(tanda.filter(m => m.rss), EN_PARALELO, async m => sumar(m.id, await leerWeb(m, p))),
+    enTandas(tanda.filter(m => m.rss), EN_PARALELO, async m => { if (aTiempo()) sumar(m.id, await leerWeb(m, p)); }),
     enTandas(tanda.filter(m => m.x || m.bluesky), X_EN_PARALELO, social),
   ]);
-  return [...lecturas.values()];
+  // Un medio con web y X cuenta como leído aunque una de las dos se haya salteado por tiempo.
+  return [...lecturas.values()].filter(l => l.leido);
 }
 
 async function correr(admin: any, ownerId: string, parametros: unknown) {
+  const hasta = Date.now() + TIEMPO_LECTURA_MS;
   const p = leerParametros(parametros);
   const { data: medios, error } = await admin.from("noticias_medios").select("*").eq("owner_id", ownerId);
   if (error) throw new Error(`No se pudo leer la lista de medios: ${error.message}`);
   const tanda = mediosATocar(medios ?? [], p.medios_por_corrida);
   if (!tanda.length) throw new Error("No hay medios activos para leer.");
 
-  const lecturas = await leerMedios(tanda, p);
+  const lecturas = await leerMedios(tanda, p, hasta);
   const filas = lecturas.flatMap(l => l.filas);
 
   // Una misma nota puede llegar dos veces en la tanda (dos secciones del mismo medio): queda una.
@@ -119,7 +133,9 @@ async function correr(admin: any, ownerId: string, parametros: unknown) {
 
   // Las notas de la web sin foto, o que vienen de un link suelto (completar), se completan con su propia página:
   // título, foto y fecha. Con tope por corrida; lo que quede afuera se guarda como llegó.
-  const aCompletar = nuevas.filter(f => f.canal === "web" && (f.completar || !f.imagen)).slice(0, MAX_FOTOS_POR_CORRIDA);
+  const aCompletar = Date.now() < hasta + 20_000
+    ? nuevas.filter(f => f.canal === "web" && (f.completar || !f.imagen)).slice(0, MAX_FOTOS_POR_CORRIDA)
+    : [];
   await enTandas(aCompletar, EN_PARALELO, async f => {
     const meta = metaDePagina(await traerTexto(f.url, 8000), f.url);
     f.imagen ??= meta.imagen;
@@ -148,6 +164,7 @@ async function correr(admin: any, ownerId: string, parametros: unknown) {
     nuevas: nuevas.length,
     resumen: {
       medios_leidos: lecturas.length,
+      medios_sin_tiempo: tanda.length - lecturas.length,
       medios_totales: (medios ?? []).length,
       notas_de_tema: unicas.length,
       ya_estaban: unicas.length - nuevas.length,
