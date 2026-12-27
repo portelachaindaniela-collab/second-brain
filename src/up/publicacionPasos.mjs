@@ -61,7 +61,7 @@ export function idsDatosUsados(piezas) {
 export function comoSale(red, envio, fecha, hoy) {
   const nombre = NOMBRE[red] || red
   if (!envio?.automatica) return { sola: false, texto: `${nombre} se publica a mano: cuando la apruebes, copiá el texto y bajá lo adjunto desde acá.` }
-  if (fecha < hoy) return { sola: false, texto: 'Ese día ya pasó, así que no sale sola: publicala vos y tocá Publicado en Hoy.' }
+  if (fecha < hoy) return { sola: false, texto: 'Ese día ya pasó, así que no sale sola: publicala vos y tocá «Ya publiqué» en Esta semana.' }
   if (!envio.conectada) return { sola: false, texto: `Para que salga sola, conectá ${nombre} en Redes.` }
   if (!envio.hora) return { sola: false, texto: `Para que salga sola, elegí un horario para ${nombre} en Redes.` }
   return { sola: true, texto: `Al aprobarla, sale sola ${fecha === hoy ? 'hoy' : 'ese día'} a las ${envio.hora}.` }

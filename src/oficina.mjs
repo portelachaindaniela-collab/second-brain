@@ -335,11 +335,11 @@ export function teToca({ alertas = [], piezas = [], chequeo = null, trabajos = [
   }
   const futuras = piezas.filter(p => !hoy || p.fecha >= hoy)
   const diasPregunta = new Set(futuras.filter(p => p.estado === 'falta_info').map(p => p.fecha)).size
-  if (diasPregunta) lista.push({ nivel: 'aviso', texto: `El Investigador te dejó preguntas para ${plural(diasPregunta, 'día', 'días')}`, donde: 'UP › Preguntas', agente: idAgente('up', 'investigador') })
+  if (diasPregunta) lista.push({ nivel: 'aviso', texto: `El Investigador te dejó preguntas para ${plural(diasPregunta, 'día', 'días')}`, donde: 'UP › Esta semana', agente: idAgente('up', 'investigador') })
   const revision = futuras.filter(p => p.estado === 'revision').length
-  if (revision) lista.push({ nivel: 'aviso', texto: `El Revisor marcó ${plural(revision, 'borrador', 'borradores')} para que los mires`, donde: 'UP › Hoy', agente: idAgente('up', 'revisor') })
+  if (revision) lista.push({ nivel: 'aviso', texto: `El Revisor marcó ${plural(revision, 'borrador', 'borradores')} para que los mires`, donde: 'UP › Esta semana', agente: idAgente('up', 'revisor') })
   const aprobar = futuras.filter(p => p.estado === 'pendiente' && p.tiene_texto).length
-  if (aprobar) lista.push({ nivel: 'aviso', texto: `${plural(aprobar, 'borrador espera', 'borradores esperan')} tu aprobación`, donde: 'UP › Hoy', agente: idAgente('up', 'redactor') })
+  if (aprobar) lista.push({ nivel: 'aviso', texto: `${plural(aprobar, 'borrador espera', 'borradores esperan')} tu aprobación`, donde: 'UP › Esta semana', agente: idAgente('up', 'redactor') })
   const borradores = trabajos.filter(t => t.estado === 'borrador')
   if (borradores.length) lista.push({ nivel: 'aviso', texto: `PDG: ${plural(borradores.length, 'borrador', 'borradores')} para revisar`, donde: 'PDG › Trabajos', agente: idAgente('pdg', borradores[0].agente) })
   const vencidas = cuentas.filter(c => c.proxima_fecha && hoy && c.proxima_fecha <= hoy && !['ganada', 'perdida'].includes(c.etapa))

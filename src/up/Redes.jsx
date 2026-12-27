@@ -192,7 +192,7 @@ export default function Redes() {
         {vuelta && <p role="status" className={`up-aviso-nota ${vuelta.ok ? 'up-aviso-ok' : 'up-aviso-error'}`}>{vuelta.detalle}</p>}
       </div>
       <div className="up-enc up-redes-enc">
-        <p className="up-bajada">Lo aprobado sale solo el día que le toca, a la hora de cada red. Sin cuenta conectada o sin horario, lo publicás vos y tocás Publicado en Hoy.</p>
+        <p className="up-bajada">Lo aprobado sale solo el día que le toca, a la hora de cada red. Sin cuenta conectada o sin horario, lo publicás vos y tocás «Ya publiqué» en Esta semana.</p>
       </div>
       <div className="up-redes">
         {REDES.map(red => (

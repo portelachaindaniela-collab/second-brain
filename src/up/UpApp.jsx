@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
-import Hoy from './Hoy.jsx'
-import Preguntas from './Preguntas.jsx'
-import Revisor from './Revisor.jsx'
+import EstaSemana from './EstaSemana.jsx'
 import Calendario from './Calendario.jsx'
 import Ficha from './Ficha.jsx'
 import Agentes from './Agentes.jsx'
@@ -11,10 +9,8 @@ import PantallaPublicacion from './PantallaPublicacion.jsx'
 import BS67 from '../bs67/BS67.jsx'
 
 const PANTALLAS = [
-  { id: 'hoy', label: 'Hoy' },
+  { id: 'semana', label: 'Esta semana', cuenta: 'necesita' },
   { id: 'publicacion', label: 'Publicación' },
-  { id: 'preguntas', label: 'Necesito que me cuentes', cuenta: 'falta_info' },
-  { id: 'revisor', label: 'Revisor', cuenta: 'revision' },
   { id: 'calendario', label: 'Calendario' },
   { id: 'ficha', label: 'Ficha de datos' },
   { id: 'redes', label: 'Redes' },
@@ -27,17 +23,16 @@ function fechaConAnio() {
 }
 
 export default function UpApp({ email, volver }) {
-  const [pantalla, setPantalla] = useState(() => (new URLSearchParams(window.location.search).has('up_redes') ? 'redes' : 'hoy'))
+  const [pantalla, setPantalla] = useState(() => (new URLSearchParams(window.location.search).has('up_redes') ? 'redes' : 'semana'))
   const [cuentas, setCuentas] = useState({})
   const [version, setVersion] = useState(0) // sube cuando BS67 cambia algo, para recargar la pantalla
   const [foco, setFoco] = useState(null) // { fecha, red, calendarioId } que abre esa publicación
 
-  // Cuántos días esperan una respuesta y cuántas piezas quedaron en revisión, para el menú.
+  // Lo que te necesita, para el menú: los días que esperan una respuesta y las piezas que quedaron en revisión.
   const contar = useCallback(async () => {
     const { data } = await supabase.from('up_piezas').select('calendario_id,estado').in('estado', ['falta_info', 'revision'])
     setCuentas({
-      falta_info: new Set((data || []).filter(p => p.estado === 'falta_info').map(p => p.calendario_id)).size,
-      revision: (data || []).filter(p => p.estado === 'revision').length,
+      necesita: new Set((data || []).filter(p => p.estado === 'falta_info').map(p => p.calendario_id)).size + (data || []).filter(p => p.estado === 'revision').length,
     })
   }, [])
 
@@ -65,9 +60,7 @@ export default function UpApp({ email, volver }) {
           ))}
         </nav>
         <main className="up-cuerpo" key={version}>
-          {pantalla === 'hoy' && <Hoy abrirCalendario={() => setPantalla('calendario')} abrirPreguntas={() => setPantalla('preguntas')} alCambiar={contar} />}
-          {pantalla === 'preguntas' && <Preguntas alCambiar={contar} />}
-          {pantalla === 'revisor' && <Revisor alCambiar={contar} />}
+          {pantalla === 'semana' && <EstaSemana abrirPublicacion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('publicacion') }} abrirCalendario={() => setPantalla('calendario')} alCambiar={contar} />}
           {pantalla === 'calendario' && <Calendario abrirEdicion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('publicacion') }} />}
           {pantalla === 'ficha' && <Ficha />}
           {pantalla === 'publicacion' && <PantallaPublicacion foco={foco} abrirFicha={() => { setFoco(null); setPantalla('ficha') }} />}

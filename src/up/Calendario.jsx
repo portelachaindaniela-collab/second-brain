@@ -194,7 +194,7 @@ export default function Calendario({ abrirEdicion }) {
     const mensaje = await correrPipeline(dia.fecha, conTexto, dia.id)
     setGenerando(false)
     await cargar()
-    setAviso(mensaje || 'Listo: los borradores están en Hoy (o en «Necesito que me cuentes» si falta un dato).')
+    setAviso(mensaje || 'Listo: los borradores están en Esta semana.')
   }
 
   async function saltear() {

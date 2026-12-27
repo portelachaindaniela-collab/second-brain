@@ -669,3 +669,43 @@ video.up-pub-foto { width: 100%; aspect-ratio: 9 / 16; background: #000; }
   .up-publicacion .up-mesa-hoja-cab h3 { font-size: var(--letra-20); line-height: 26px; }
   .up-publicacion .up-mesa-acciones { margin-top: var(--esp-8); }
 }
+
+/* Esta semana: un día por tarjeta, con el próximo paso a la derecha. */
+.up-semana { display: flex; flex-direction: column; gap: var(--esp-16); font-family: var(--up-sans); }
+.up-semana-enc h2 { font: 700 38px/1.15 var(--up-titulo); }
+.up-semana-enc p { margin: var(--esp-4) 0 0; font-size: var(--letra-13); color: var(--up-tinta-3); }
+.up-semana-cuentas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.up-semana-cuentas > div { background: var(--blanco); border: 1px solid var(--up-filete); border-top: 4px solid; border-radius: 8px; padding: 12px 14px; font-size: var(--letra-13); }
+.up-semana-cuentas b { display: block; font: 700 30px/1.2 var(--up-titulo); }
+.up-semana-cuentas .g-necesita { border-top-color: var(--up-error); }
+.up-semana-cuentas .g-lista { border-top-color: var(--up-ambar); }
+.up-semana-cuentas .g-programada { border-top-color: var(--up-link); }
+.up-semana-cuentas .g-publicada { border-top-color: var(--up-ok); }
+.up-semana-dia { display: flex; gap: 22px; background: var(--blanco); border: 1px solid var(--up-filete); border-radius: 10px; padding: 20px 22px; }
+.up-semana-dia.necesita { border-left: 4px solid var(--up-error); }
+.up-semana-fecha { width: 64px; flex-shrink: 0; text-align: center; font-size: var(--letra-12); color: var(--up-tinta-3); text-transform: uppercase; font-weight: 700; }
+.up-semana-fecha b { display: block; font: 700 34px/1 var(--up-titulo); color: var(--up-tinta); }
+.up-semana-centro { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.up-semana-centro h3 { font: 700 23px/1.25 var(--up-titulo); }
+.up-semana-redes { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--letra-13); }
+.up-semana-redes span { border: 1px solid var(--up-filete); color: var(--up-tinta-3); border-radius: 999px; padding: 4px 10px; }
+.up-semana-redes .g-necesita { border-color: var(--up-error); color: var(--up-error); }
+.up-semana-redes .g-lista { border-color: var(--up-ambar); color: var(--up-ambar); }
+.up-semana-redes .g-programada { border-color: var(--up-link); color: var(--up-link); }
+.up-semana-redes .g-publicada { border-color: var(--up-ok); color: var(--up-ok); }
+.up-semana-necesita { font-size: var(--letra-13); font-weight: 700; color: var(--up-error); text-transform: uppercase; letter-spacing: .02em; }
+.up-semana-pregunta { display: flex; flex-direction: column; gap: 6px; font: 400 15px/1.4 var(--up-serif); }
+.up-semana-pregunta { color: var(--up-tinta); }
+.up-semana-pregunta .up-editor { background: var(--up-papel-claro); min-height: 0; height: 64px; }
+.up-semana-marca { background: var(--up-resaltado); border-radius: 6px; padding: 10px 12px; font: 400 15px/1.45 var(--up-serif); }
+.up-semana-marca p { margin: 0; }
+.up-semana-detalle { margin: 0; font-size: var(--letra-13); color: var(--up-tinta-3); }
+.up-semana-acciones { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; justify-content: center; flex-shrink: 0; }
+.up-semana-abrir { background: none; border: none; padding: 4px 0; font-size: var(--letra-13); color: var(--up-link); }
+.up-semana-abrir:hover { text-decoration: underline; }
+.up-semana-mas { margin-top: var(--esp-8); font: 700 var(--letra-12)/1 var(--up-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--up-tinta-3); }
+@media (max-width: 700px) {
+  .up-semana-cuentas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .up-semana-dia { flex-wrap: wrap; }
+  .up-semana-acciones { width: 100%; align-items: stretch; }
+}
