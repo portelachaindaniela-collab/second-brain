@@ -239,5 +239,8 @@ export function htmlATexto(html) {
 
 export function parsearJson(t) {
   const limpio = String(t ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
-  try { return JSON.parse(limpio) } catch { throw new Error('La IA no devolvió una respuesta que se pueda leer.') }
+  try { return JSON.parse(limpio) } catch { /* puede venir con texto antes o después */ }
+  const i = limpio.indexOf('{'), j = limpio.lastIndexOf('}')
+  if (i !== -1 && j > i) { try { return JSON.parse(limpio.slice(i, j + 1)) } catch { /* sigue abajo */ } }
+  throw new Error('La IA no devolvió una respuesta que se pueda leer.')
 }
