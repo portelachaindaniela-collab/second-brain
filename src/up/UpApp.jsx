@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { supabase } from '../supabase.js'
 import Hoy from './Hoy.jsx'
 import Piezas from './Piezas.jsx'
+import Publicadas from './Publicadas.jsx'
 import { copiarSimple } from './copiar.js'
 
 const PANTALLAS = [
   { id: 'hoy', label: 'Hoy' },
   { id: 'piezas', label: 'Piezas' },
+  { id: 'publicadas', label: 'Publicadas' },
 ]
 
 export default function UpApp({ email, volver }) {
@@ -33,6 +35,7 @@ export default function UpApp({ email, volver }) {
         <main className="up-cuerpo" onCopy={copiarSimple}>
           {pantalla === 'hoy' && <Hoy abrirPieza={p => { setPieza(p); setPantalla('piezas') }} />}
           {pantalla === 'piezas' && <Piezas inicial={pieza} />}
+          {pantalla === 'publicadas' && <Publicadas />}
         </main>
       </div>
     </div>
