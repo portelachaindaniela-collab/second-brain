@@ -36,6 +36,56 @@ export function partesDe(v) {
   return String(v.texto ?? '').split(/\n\s*\n/).filter(t => t.trim()).map(t => ({ marca: '', texto: t.trim() }))
 }
 
+// Cómo se ve una variante en su red. Sale del contenido armado por la IA; si Daniela editó el texto a mano, se rearma
+// desde el texto (mismo formato que escribe el editor: «1/ …», «Placa N. …», «Escena N. …(Fondo: …)», «Caption:»).
+export const CORTE_LINKEDIN = 210
+export const CORTE_CAPTION = 125
+const bloques = t => String(t ?? '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean)
+const sinCaption = t => {
+  const i = String(t ?? '').search(/(^|\n)Caption:\s*\n?/)
+  return i === -1 ? [String(t ?? ''), ''] : [t.slice(0, i), t.slice(i).replace(/^\n?Caption:\s*/, '').trim()]
+}
+export function cortar(t, n) {
+  const s = String(t ?? '')
+  if (s.length <= n) return { visible: s, resto: '' }
+  const i = s.lastIndexOf(' ', n)
+  const corte = i > n * 0.6 ? i : n
+  return { visible: s.slice(0, corte).trimEnd(), resto: s.slice(corte).trimStart() }
+}
+
+export function vistaDe(v) {
+  const c = v.contenido ?? {}
+  const aMano = Boolean(c.editado)
+  const texto = String(v.texto ?? '')
+  if (v.red === 'x') {
+    const posts = !aMano && c.posts?.length ? c.posts : bloques(texto).map(b => b.replace(/^\d+\/\s*/, ''))
+    return { red: 'x', posts }
+  }
+  if (v.red === 'instagram') {
+    if (!aMano && c.placas?.length) return { red: 'instagram', placas: c.placas, caption: c.caption ?? '' }
+    const [cuerpo, caption] = sinCaption(texto)
+    const placas = bloques(cuerpo).map(b => {
+      const [primera, ...resto] = b.replace(/^Placa\s+\d+\.\s*/, '').split('\n')
+      return { titulo: primera.trim(), texto: resto.join('\n').trim() }
+    })
+    return { red: 'instagram', placas, caption }
+  }
+  if (v.red === 'video') {
+    if (!aMano && c.escenas?.length) return { red: 'video', escenas: c.escenas, caption: c.caption ?? '' }
+    const [cuerpo, caption] = sinCaption(texto)
+    const escenas = bloques(cuerpo).map(b => {
+      const fondo = b.match(/\(Fondo:\s*([\s\S]*?)\)\s*$/)?.[1]?.trim() ?? ''
+      return { texto: b.replace(/^Escena\s+\d+\.\s*/, '').replace(/\s*\(Fondo:[\s\S]*\)\s*$/, '').trim(), fondo }
+    })
+    return { red: 'video', escenas, caption }
+  }
+  if (v.red === 'web') {
+    const [titulo = '', bajada = '', ...cuerpo] = bloques(texto)
+    return { red: 'web', titulo, bajada, parrafos: cuerpo }
+  }
+  return { red: v.red, texto }
+}
+
 export const ordenarVariantes = vs => [...vs].sort((a, b) => ORDEN_VARIANTE.indexOf(a.red) - ORDEN_VARIANTE.indexOf(b.red) || a.nombre.localeCompare(b.nombre))
 
 // Las variantes aprobadas que van al calendario: X, LinkedIn e Instagram en un día; si también se aprobó el video, va
