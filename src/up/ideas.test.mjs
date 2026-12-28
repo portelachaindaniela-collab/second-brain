@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { renglones, creadas, porRed, textosDe } from './ideas.mjs'
+import { renglones, creadas, porRed, textosDe, deHoy, hojasDe } from './ideas.mjs'
 
 test('un punto por renglón, sin los vacíos', () => {
   assert.deepEqual(renglones(' uno \n\n dos\n'), ['uno', 'dos'])
@@ -24,4 +24,16 @@ test('cuenta por red lo publicado y lo que espera en Hoy', () => {
 
 test('cuenta los textos y los que esperan el sí', () => {
   assert.deepEqual(textosDe([{ estado: 'borrador' }, { estado: 'enviada' }, { estado: 'aprobada' }]), { total: 3, esperan: 1 })
+})
+
+test('un tema que está en Hoy toma su estado de ahí', () => {
+  const salidas = [{ red: 'x', titulo: 'Dispersión de datos', publicada_at: '2026-12-28' }, { red: 'instagram', titulo: 'Dispersión de datos', publicada_at: null }]
+  assert.equal(deHoy(' dispersión de datos', 'x', salidas), 'publicado')
+  assert.equal(deHoy('Dispersión de datos', 'instagram', salidas), 'listo')
+  assert.equal(deHoy('Dispersión de datos', 'web', salidas), null)
+  assert.equal(deHoy('', 'x', [{ red: 'x', titulo: '', publicada_at: null }]), null)
+})
+
+test('las hojas van en orden y sin la receta', () => {
+  assert.deepEqual(hojasDe([{ proyecto: 'receta', orden: 0 }, { proyecto: 'odba', orden: 2 }, { proyecto: 'pdg', orden: 1 }]).map(h => h.proyecto), ['pdg', 'odba'])
 })
