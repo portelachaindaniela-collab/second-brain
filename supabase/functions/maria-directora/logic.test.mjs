@@ -84,14 +84,14 @@ test('rutina semanal: toca lo de hoy desde las 9 y lo atrasado de la semana, sin
   assert.match(pedidoRutina(RUTINAS[0]), /^Rutina semanal: /)
 })
 
-test('resumen de la semana: uno por agente, con lo principal y cuántos dejaron piezas', async () => {
+test('resumen de la semana: uno por agente, con lo principal', async () => {
   const { resumenSemana } = await import('./logic.mjs')
   assert.equal(resumenSemana([]), null)
   const r = resumenSemana([
-    { agente: 'copywriting', pedido: 'Rutina semanal: Escribí los posts', texto: '## Posts\nTres posts sobre datos del fútbol femenino para LinkedIn y X.\n\n📅 Quedó en el calendario de UP para que lo apruebes: LinkedIn el 10/12.' },
+    { agente: 'copywriting', pedido: 'Rutina semanal: Escribí los posts', texto: '## Posts\nTres posts sobre datos del fútbol femenino para LinkedIn y X.' },
     { agente: 'video', pedido: 'Armá un reel', texto: 'Un reel de 5 escenas sobre la Primera A femenina y sus números.' },
   ], { copywriting: 'Redacción publicitaria' })
-  assert.match(r.cuerpo, /2 trabajos en PDG \(1 con piezas/)
+  assert.match(r.cuerpo, /2 trabajos en PDG\. Va lo principal/)
   assert.match(r.cuerpo, /### Redacción publicitaria \(1\)\n- Escribí los posts/)
   assert.match(r.cuerpo, /### video \(1\)/)
 })

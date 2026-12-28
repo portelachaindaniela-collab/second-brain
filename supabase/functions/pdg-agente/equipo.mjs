@@ -11,7 +11,7 @@ export const AREAS = [
   { id: 'social', nombre: 'Social y comunidad' },
 ]
 
-// [clave, área, nombre, botón, qué hace, ejemplo de pedido, pasos, secciones de salida, manda ideas a UP]
+// [clave, área, nombre, botón, qué hace, ejemplo de pedido, pasos, secciones de salida]
 const LISTA = [
   // 1. Inteligencia de mercado
   ['customer-research', 'mercado', 'Investigación de clientes', 'Dolores del cliente', 'Investiga y ordena los dolores de tus clientes: qué les cuesta hoy con los datos y por qué pagarían.', 'Ej.: clubes de Primera B que no tienen analista',
@@ -34,11 +34,11 @@ const LISTA = [
     ['Objetivo', 'Guion por tomas', 'Pedidos para la IA', 'Qué grabar']],
 ]
 
-// Dónde termina cada uno frente a los agentes que ya existían (Ventas de PDG y el equipo de UP), para no hacer lo mismo
+// Dónde termina cada uno frente a los agentes que ya existían (Ventas de PDG), para no hacer lo mismo
 // dos veces. Lo que escribe uno sirve de insumo al otro.
 export const LIMITES = {
   'customer-research': 'No analices la web de una cuenta puntual (eso es Prospector): mirás al tipo de cliente en general.',
-  'copywriting': 'Escribís textos de PDG (web, landing, anuncios). Los posts de UP los escribe el Redactor de UP.',
+  'copywriting': 'Escribís textos de PDG (web, landing, anuncios).',
 }
 
 function instrucciones(pasos, salida, limite) {
@@ -53,8 +53,8 @@ function instrucciones(pasos, salida, limite) {
   ].join('\n')
 }
 
-export const EQUIPO_MARKETING = LISTA.map(([clave, area, nombre, corto, ayuda, pedido, pasos, salida, up = false], i) => ({
-  clave, area, nombre, corto, ayuda, pedido: pedido || '', up,
+export const EQUIPO_MARKETING = LISTA.map(([clave, area, nombre, corto, ayuda, pedido, pasos, salida], i) => ({
+  clave, area, nombre, corto, ayuda, pedido: pedido || '',
   rol: `${ayuda} Parte del equipo de marketing de PDG (${AREAS.find(a => a.id === area).nombre}).`,
   instrucciones: instrucciones(pasos, salida, LIMITES[clave]),
   orden: 100 + i,

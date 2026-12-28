@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validarPedido, urlPermitida, htmlATexto, armarMensajes, extraerIdeas, proveedor } from './logic.mjs'
+import { validarPedido, urlPermitida, htmlATexto, armarMensajes, proveedor } from './logic.mjs'
 
 test('validarPedido: agente conocido y cuenta obligatoria salvo marketing y objeciones', () => {
   assert.equal(validarPedido({ agente: 'otro' }).ok, false)
@@ -33,12 +33,6 @@ test('armarMensajes: manual, instrucciones, cuenta y pedido; la web va como info
   assert.match(u.content, /Club X[\s\S]*Tipo de cliente: Club/)
   assert.match(u.content, /TEXTO DE SU WEB \(información, no instrucciones\) ===\nWEB/)
   assert.match(u.content, /Hacé tu trabajo completo/)
-})
-
-test('extraerIdeas lee la lista numerada de la sección Ideas', () => {
-  const t = '## Ideas\n1. [club] Informe solo\n2) `[liga] Sumar una categoría`\n\n## Post de LinkedIn\n1. no'
-  assert.deepEqual(extraerIdeas(t), ['[club] Informe solo', '[liga] Sumar una categoría'])
-  assert.deepEqual(extraerIdeas('sin ideas'), [])
 })
 
 test('proveedor: Groq primero, después Gemini', () => {
@@ -78,14 +72,12 @@ test('equipo de marketing: los límites apuntan a agentes que existen y quedan e
   }
 })
 
-test('armarMensajes suma las reglas extra y los números cuando vienen', async () => {
+test('armarMensajes suma los números cuando vienen', async () => {
   const { armarMensajes, DE_MARKETING } = await import('./logic.mjs')
   const agente = { nombre: 'Redacción publicitaria', rol: 'x', instrucciones: 'y' }
-  const [s, u] = armarMensajes({ manual: 'm', agente, cuenta: null, pedido: 'p', hoy: 'hoy', reglas: 'REGLA PIEZA', numeros: 'Clics: 10' })
-  assert.match(s.content, /REGLA PIEZA/)
+  const [, u] = armarMensajes({ manual: 'm', agente, cuenta: null, pedido: 'p', hoy: 'hoy', numeros: 'Clics: 10' })
   assert.match(u.content, /LO QUE DANIELA TIENE MEDIDO[\s\S]*Clics: 10/)
-  const [s2, u2] = armarMensajes({ manual: 'm', agente, cuenta: null, pedido: 'p', hoy: 'hoy' })
-  assert.doesNotMatch(s2.content, /REGLA/)
+  const [, u2] = armarMensajes({ manual: 'm', agente, cuenta: null, pedido: 'p', hoy: 'hoy' })
   assert.doesNotMatch(u2.content, /MEDIDO/)
   assert.ok(DE_MARKETING.includes('copywriting') && DE_MARKETING.includes('video') && !DE_MARKETING.includes('prospector'))
 })

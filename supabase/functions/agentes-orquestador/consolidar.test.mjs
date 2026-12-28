@@ -108,7 +108,7 @@ test('BS67: funciona, avisa y falla según el registro y la prueba de María', a
   const { reporteBS67 } = await import('./consolidar.mjs')
   const ahora = Date.parse('2026-10-12T15:00:00Z')
   const r = (estado, app = 'bs67', ms = 4000, error = null, horas = 1) => ({ estado, app, ms, error, tipo: 'charla', at: new Date(ahora - horas * 3600_000).toISOString() })
-  const sana = { funciones: { 'bs67-chat': true, 'up-asistente': true }, ias: { groq: 'ok', gemini: 'ok' } }
+  const sana = { funciones: { 'bs67-chat': true }, ias: { groq: 'ok', gemini: 'ok' } }
 
   const ok = reporteBS67([r('ok'), r('ok', 'up', 6000), r('ok', 'pdg', 2000), r('error', 'bs67', 1, 'x', 30)], sana, ahora)
   assert.equal(ok.agente, 'bs67')
@@ -121,7 +121,7 @@ test('BS67: funciona, avisa y falla según el registro y la prueba de María', a
   assert.equal(unError.datos.ultimo_error.app, 'up')
 
   assert.equal(reporteBS67([r('error'), r('error'), r('error'), r('ok')], sana, ahora).estado, 'error')
-  assert.match(reporteBS67([], { funciones: { 'bs67-chat': false, 'up-asistente': true }, ias: { groq: 'ok' } }, ahora).resumen, /no responde bs67-chat/)
+  assert.match(reporteBS67([], { funciones: { 'bs67-chat': false }, ias: { groq: 'ok' } }, ahora).resumen, /no responde bs67-chat/)
   const sinIa = reporteBS67([], { funciones: { 'bs67-chat': true }, ias: { groq: 'error', gemini: 'error' } }, ahora)
   assert.equal(sinIa.estado, 'error')
   assert.match(sinIa.resumen, /ninguna IA responde/)
@@ -136,7 +136,7 @@ test('BS67: cuenta las respuestas que dio Gemini de respaldo y guarda el último
   const { reporteBS67 } = await import('./consolidar.mjs')
   const ahora = Date.parse('2026-10-22T15:00:00Z')
   const r = (ia, respaldo = null, horas = 1) => ({ estado: 'ok', app: 'bs67', ms: 4000, ia, respaldo, tipo: 'charla', at: new Date(ahora - horas * 3600_000).toISOString() })
-  const sana = { funciones: { 'bs67-chat': true, 'up-asistente': true }, ias: { groq: 'ok', gemini: 'ok' } }
+  const sana = { funciones: { 'bs67-chat': true }, ias: { groq: 'ok', gemini: 'ok' } }
   const rep = reporteBS67([r('groq'), r('gemini', 'groq 429 TPM → gemini', 2), r('gemini', 'groq 503 → gemini')], sana, ahora)
   assert.equal(rep.estado, 'ok')
   assert.match(rep.resumen, /3 respuestas en 24 h \(BS67 3\) \(2 respondidas por Gemini de respaldo\), contesta en ~4 s/)

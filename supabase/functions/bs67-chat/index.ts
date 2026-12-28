@@ -6,7 +6,7 @@ import {
 } from "./logic.mjs";
 import { ErrorIA, conRespaldo, llamarModelo, buscarWeb } from "../_shared/ia.mjs";
 
-// BS67, el asistente de Second Brain en sus apps (bs67 y pdg; UP usa up-asistente). La app manda { mensaje, historial,
+// BS67, el asistente de Second Brain en sus apps (bs67 y pdg). La app manda { mensaje, historial,
 // pantalla, proyecto_id, app } (la conversación) o { ejecutar: { nombre, args }, app } (una acción que Daniela confirmó).
 // Lee y escribe con la sesión de Daniela (RLS). Cada respuesta queda en bs67_registro para que María controle que funcione.
 
@@ -133,11 +133,8 @@ async function leer(db: any, provs: any[], prov: any, nombre: string, a: any) {
       };
     }
     case "ver_up": {
-      const [d, p] = await Promise.all([
-        db.from("up_calendario").select("fecha,tema_dia,redes,salteado").gte("fecha", hoy).lte("fecha", masDias(hoy, 7)).order("fecha"),
-        db.from("up_piezas").select("fecha,red,estado").or(`estado.eq.falta_info,estado.eq.revision,and(estado.eq.aprobado,fecha.gte.${hoy})`),
-      ]);
-      return { proximos_dias: d.data || [], necesita_a_daniela: (p.data || []).map((x: any) => `${x.fecha} ${x.red}: ${x.estado}`), nota: "Para cambiar algo de UP, Daniela lo hace adentro de UP (ahí BS67 tiene herramientas de UP)." };
+      const { data } = await db.from("up_salidas").select("fecha,titulo,red,publicada_at,url_publicada").or(`fecha.gte.${hoy},publicada_at.is.null`).order("fecha").limit(100);
+      return { hoy: hoy, salidas: (data || []).map((x: any) => ({ fecha: x.fecha, pieza: x.titulo, red: x.red === "web" ? "blog" : x.red, publicada: Boolean(x.publicada_at), link: x.url_publicada })), nota: "UP no publica solo: Daniela publica a mano y lo marca en UP, en la pantalla Hoy. Los cambios los hace desde ahí." };
     }
     case "ver_cuentas_pdg": {
       let q = db.from("pdg_cuentas").select("id,nombre,segmento,pais,web,contacto,notas,etapa,proxima_accion,proxima_fecha,updated_at").order("updated_at", { ascending: false }).limit(300);

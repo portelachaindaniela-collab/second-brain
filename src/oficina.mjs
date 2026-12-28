@@ -1,10 +1,10 @@
-// Lógica pura de la Oficina: los agentes de Trabajadores, UP y PDG en un solo plantel, qué está haciendo cada uno
-// y lo que te toca a vos. Todo sale de datos reales (trabajos_corridas, up_corridas, up_chequeos, pdg_trabajos…);
+// Lógica pura de la Oficina: los agentes de Trabajadores y PDG en un solo plantel, qué está haciendo cada uno
+// y lo que te toca a vos. Todo sale de datos reales (trabajos_corridas, pdg_trabajos…);
 // nada es decorativo: si un agente está en su escritorio trabajando es porque tiene una corrida en curso.
 import { trabada, haceCuanto, duracionLegible } from './trabajadores.mjs'
 import { RECORRIDOS, FUENTES, vidaDeTrabajador, textoTrabajador, alertas as calcularAlertas } from './tablero.mjs'
 import { NOMBRE_DESTINO } from './orbital.mjs'
-import { AGENTES_UP, ORDEN_UP, herramientasPdg, idAgente, generoDe } from '../supabase/functions/_shared/oficina.mjs'
+import { herramientasPdg, idAgente, generoDe } from '../supabase/functions/_shared/oficina.mjs'
 
 import { EQUIPOS as EQUIPOS_SERVIDOR } from '../supabase/functions/_shared/oficina.mjs'
 export { partirId } from '../supabase/functions/_shared/oficina.mjs'
@@ -13,7 +13,7 @@ export { partirId } from '../supabase/functions/_shared/oficina.mjs'
 export const EQUIPOS = {
   ...EQUIPOS_SERVIDOR,
   admin: { nombre: 'Administración', descripcion: 'Tareas programadas de apoyo: corren solas a su hora.' },
-  sistemas: { nombre: 'Sistemas', descripcion: 'Reciben los pedidos de María y Noruega y cuidan las conexiones y las tareas programadas. Nada se hace sin tu aprobación.' },
+  sistemas: { nombre: 'Sistemas', descripcion: 'Reciben los pedidos de los agentes y cuidan las conexiones y las tareas programadas. Nada se hace sin tu aprobación.' },
 }
 
 // Estados: trabajando (corrida en curso), libre (hizo lo suyo y espera su turno), error (la última falló o quedó
@@ -68,40 +68,24 @@ export function agenteTrabajador(t, corridas = [], ahora = Date.now()) {
   }
 }
 
-// ---------- UP ----------
-// corridas: las últimas de up_corridas (la más nueva primero). Cada agente toma sus pasos de las corridas donde aparece.
-// chequeo: la última revisión de Noruega; si marca una falla de un agente (su id es el del agente), ese agente está en problemas.
-export function agentesUp(corridas = [], chequeo = null, ahora = Date.now()) {
-  const fallas = Object.fromEntries((chequeo?.chequeos ?? []).filter(c => c.estado === 'falla' && AGENTES_UP[c.id]).map(c => [c.id, c.detalle]))
-  return ORDEN_UP.map(clave => {
-    const def = AGENTES_UP[clave]
-    const base = { id: idAgente('up', clave), equipo: 'up', clave, nombre: def.nombre, rol: def.rol, descripcion: def.descripcion, color: null, herramientas: def.herramientas }
-    if (clave === 'noruega') {
-      const items = chequeo?.chequeos ?? []
-      const malos = items.filter(c => c.estado !== 'ok')
-      return {
-        ...base, estado: chequeo ? 'libre' : 'nuevo', ultima: ms(chequeo?.at),
-        ahora: chequeo ? `revisó ${haceCuanto(chequeo.at, ahora)}: ${malos.length ? malos.map(c => c.nombre).join(', ') : 'todo en orden'}` : 'todavía no revisó',
-        tareas: items.map(c => ({ at: ms(chequeo.at), texto: `${c.nombre}: ${recortar(c.detalle)}`, nivel: c.estado === 'falla' ? 'error' : c.estado === 'aviso' ? 'aviso' : 'ok' })),
-      }
-    }
-    const suyas = corridas.filter(c => (c.pasos || []).some(p => p.agente === clave))
-    const ultima = suyas[0]
-    const pasosUltima = (ultima?.pasos || []).filter(p => p.agente === clave)
-    const ultimoPaso = (ultima?.pasos || []).at(-1)
-    const enCurso = ultima?.estado === 'corriendo' && ultimoPaso?.agente === clave
-    const fallo = ultima?.estado === 'error' && ultimoPaso?.agente === clave
-    let estado = ultima ? 'libre' : 'nuevo'
-    let ahoraTexto = ultima ? `trabajó ${haceCuanto(pasosUltima.at(-1)?.at || ultima.iniciado_at, ahora)}: ${recortar(pasosUltima.at(-1)?.accion, 80)}` : 'todavía no trabajó'
-    if (enCurso) { estado = 'trabajando'; ahoraTexto = recortar(ultimoPaso.accion, 120) }
-    else if (fallas[clave]) { estado = 'error'; ahoraTexto = `Noruega avisa: ${recortar(fallas[clave], 140)}` }
-    else if (fallo) { estado = 'error'; ahoraTexto = `la corrida falló${ultima.error ? `: ${recortar(ultima.error, 120)}` : ''}` }
-    const pasos = suyas.flatMap(c => (c.pasos || []).filter(p => p.agente === clave).reverse())
-    return {
-      ...base, estado, ahora: ahoraTexto, ultima: ms(pasosUltima.at(-1)?.at || ultima?.iniciado_at),
-      tareas: pasos.slice(0, 8).map(p => ({ at: ms(p.at), texto: recortar(`${p.accion}${p.detalle ? ` — ${p.detalle}` : ''}`), nivel: /^(marcó|no pudo|error|cortó)/.test(p.accion) ? 'error' : 'ok' })),
-    }
-  })
+// ---------- Los que ya no están ----------
+// Los agentes de UP se fueron cuando UP quedó en «Hoy» y «Piezas». Sus nombres siguen acá para leer las actas, los pedidos
+// y las tareas de antes.
+const RETIRADOS = {
+  'up:planificador': 'Planificador', 'up:investigador': 'Investigador', 'up:redactor': 'Redactor', 'up:revisor': 'Revisor',
+  'up:disenador': 'Diseñador', 'up:publicador': 'Publicador', 'up:noruega': 'Noruega', 'admin:historial_up': 'Historial de UP',
+}
+export const nombreDeAgente = (agentes, id) => String(agentes.find(a => a.id === id)?.nombre ?? RETIRADOS[id] ?? id).split(' (')[0]
+// Lo que dejaron abierto ya no lo puede hacer nadie, así que no se muestra como pendiente; lo cerrado queda en el Archivo.
+// Tampoco se cuidan más las conexiones de UP con las redes ni la Action del Diseñador.
+export function sinRetirados(d) {
+  return {
+    ...d,
+    solicitudes: d.solicitudes.filter(x => !(RETIRADOS[x.agente] && ['pendiente', 'aprobada'].includes(x.estado))),
+    tareas: d.tareas.filter(t => !(RETIRADOS[t.responsable] && ABIERTA.includes(t.estado))),
+    conexiones: d.conexiones.filter(c => !c.origen.startsWith('UP · ')),
+    github: d.github.filter(g => g.workflow !== 'up-disenador.yml'),
+  }
 }
 
 // ---------- PDG ----------
@@ -151,7 +135,6 @@ export const AGENTES_ADMIN = {
   search_console: { nombre: 'Search Console', jobs: ['search-console'], rol: 'Trae los datos de Google Search Console', descripcion: 'Una vez por día baja de Google Search Console cómo te encuentran en Google (búsquedas, clics, posiciones) y lo guarda para tus tableros.' },
   resumen_diario: { nombre: 'Resumen diario', jobs: ['resumen-diario-push'], rol: 'Te manda el resumen del día', descripcion: 'Cada día arma el resumen de lo que pasó y te lo manda como notificación.' },
   agenda_dulce: { nombre: 'Agenda dulce', jobs: ['agenda-dulce-1410', 'agenda-dulce-1900'], rol: 'Avisos de la agenda dulce', descripcion: 'Dos veces por día (14:10 y 19:00) manda los avisos de la agenda dulce.' },
-  historial_up: { nombre: 'Historial de UP', jobs: ['up-historial'], rol: 'Guarda el historial de UP', descripcion: 'Guarda el historial de lo publicado en UP para que los agentes de UP no repitan.' },
   limpieza: { nombre: 'Limpieza', jobs: ['limpiar-historial'], rol: 'Limpia los registros viejos', descripcion: 'Borra los registros viejos de las corridas para que la base no crezca sin fin.' },
 }
 const ESTADO_CRON = { succeeded: 'Terminó bien', failed: 'Falló', running: 'Corriendo', starting: 'Arrancando' }
@@ -183,7 +166,7 @@ export function agentesAdmin(corridas = [], ahora = Date.now()) {
 
 // ---------- Sistemas ----------
 // Tres agentes que trabajan con datos reales y no cambian nada solos:
-// - Mesa de entrada: ordena los pedidos que derivan María y Noruega y recomienda qué hacer con cada uno.
+// - Mesa de entrada: ordena los pedidos que hacen los agentes y recomienda qué hacer con cada uno.
 // - Guardián de claves: mira cuándo vence cada conexión (nunca ve ni entrega las claves).
 // - Operador: mira cada tarea programada (si corrió y cuántas veces falló en el día).
 const DIA = 86400_000
@@ -196,7 +179,6 @@ export function recomendacion(solicitud) {
   if (riesgoDe(solicitud) === 'alto') return 'Riesgo alto: pide accesos, permisos o claves. Recomiendo rechazar salvo que sepas para qué hace falta.'
   if (solicitud.accion?.tipo === 'programar') return 'Necesita código: si lo aprobás, Sistemas lo abre en GitHub y Claude lo programa. Te queda un PR para revisar; nada se publica sin tu OK.'
   if (solicitud.accion?.tipo === 'tarea') return 'No necesita código: si lo aprobás, queda como tarea en el Archivo y su supervisor la sigue en las reuniones.'
-  if (solicitud.accion?.tipo === 'frenar_pieza') return 'Recomiendo aprobar: frena una publicación que podría salir mal; después se revisa con calma.'
   return riesgoDe(solicitud) === 'alto'
     ? 'Riesgo alto: pide accesos, permisos o claves. Recomiendo rechazar salvo que sepas para qué hace falta.'
     : 'Riesgo normal: revisalo y aprobalo si coincide con lo que querés.'
@@ -226,7 +208,7 @@ export function agentesSistemas({ solicitudes = [], conexiones = [], operador = 
   const vencidas = vencimientos.filter(c => c.dias != null && c.dias < 0)
   const porVencer = vencimientos.filter(c => c.dias != null && c.dias >= 0 && c.dias <= 7)
   const guardian = {
-    ...base('guardian', 'Guardián de claves', 'Cuida que las conexiones no venzan', 'Revisa cuándo vence cada conexión (las de UP con LinkedIn, X e Instagram, y Google) y avisa antes de que se corte. Nunca ve ni entrega las claves. Las claves de la IA las prueba María en cada vuelta.', ['Vencimiento de las conexiones']),
+    ...base('guardian', 'Guardián de claves', 'Cuida que las conexiones no venzan', 'Revisa cuándo vence cada conexión (por ejemplo, Google) y avisa antes de que se corte. Nunca ve ni entrega las claves. Las claves de la IA las prueba María en cada vuelta.', ['Vencimiento de las conexiones']),
     estado: vencidas.length ? 'error' : conexiones.length ? 'libre' : 'nuevo',
     ultima: ahora,
     ahora: vencidas.length ? `Vencida: ${vencidas.map(c => c.origen).join(', ')}. Hay que volver a conectarla.`
@@ -241,7 +223,7 @@ export function agentesSistemas({ solicitudes = [], conexiones = [], operador = 
   const corriendo = operador.filter(j => j.estado === 'running' || j.estado === 'starting').length
   const actionsFallando = github.filter(g => g.conclusion === 'failure')
   const op = {
-    ...base('operador', 'Operador', 'Vigila las tareas programadas y las Actions', 'Mira cada tarea programada del servidor (si corrió y cuántas veces falló en las últimas 24 horas) y cada hora las Actions de GitHub (Diseñador, publicar la web, Sistemas). Si una Action falla, te explica qué pasó y te deja el arreglo para aprobar en Sistemas.', ['Tareas programadas del servidor', 'Corridas de las Actions de GitHub']),
+    ...base('operador', 'Operador', 'Vigila las tareas programadas y las Actions', 'Mira cada tarea programada del servidor (si corrió y cuántas veces falló en las últimas 24 horas) y cada hora las Actions de GitHub (publicar la web, Sistemas). Si una Action falla, te explica qué pasó y te deja el arreglo para aprobar en Sistemas.', ['Tareas programadas del servidor', 'Corridas de las Actions de GitHub']),
     estado: conProblemas.length || actionsFallando.length ? 'error' : corriendo ? 'trabajando' : operador.length ? 'libre' : 'nuevo',
     ultima: Math.max(0, ...operador.map(j => ms(j.ultima) ?? 0)) || null,
     ahora: actionsFallando.length ? `Falla en GitHub: ${actionsFallando.map(g => `«${g.nombre}» (${g.breve || 'sin explicación todavía'})`).join(', ')}.${conProblemas.length ? ` Y con problemas: ${conProblemas.map(j => j.jobname).join(', ')}.` : ''}`
@@ -323,23 +305,11 @@ export function tocanPropuestas(solicitudes = [], ahora = Date.now()) {
 }
 
 // ---------- Lo que te toca ----------
-// alertas: las de tablero.mjs (trabajadores). piezas: up_piezas de hoy en adelante en falta_info, revision o pendiente.
-// chequeo: la última revisión de Noruega. trabajos / cuentas: de PDG. hoy: 'AAAA-MM-DD' en Buenos Aires.
+// alertas: las de tablero.mjs (trabajadores). trabajos / cuentas: de PDG. hoy: 'AAAA-MM-DD' en Buenos Aires.
 // Cada ítem dice dónde se resuelve (donde) y, si es de un agente, cuál (agente).
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
-export function teToca({ alertas = [], piezas = [], chequeo = null, trabajos = [], cuentas = [], hoy }) {
+export function teToca({ alertas = [], trabajos = [], cuentas = [], hoy }) {
   const lista = alertas.map(a => ({ nivel: a.nivel === 'error' ? 'error' : 'aviso', texto: a.texto, donde: 'Trabajadores' }))
-  for (const c of chequeo?.chequeos ?? []) {
-    if (c.estado === 'ok') continue
-    lista.push({ nivel: c.estado === 'falla' ? 'error' : 'aviso', texto: `Noruega · ${c.nombre}: ${recortar(c.detalle)}`, donde: 'UP › Agentes', agente: idAgente('up', AGENTES_UP[c.id] ? c.id : 'noruega') })
-  }
-  const futuras = piezas.filter(p => !hoy || p.fecha >= hoy)
-  const diasPregunta = new Set(futuras.filter(p => p.estado === 'falta_info').map(p => p.fecha)).size
-  if (diasPregunta) lista.push({ nivel: 'aviso', texto: `El Investigador te dejó preguntas para ${plural(diasPregunta, 'día', 'días')}`, donde: 'UP › Esta semana', agente: idAgente('up', 'investigador') })
-  const revision = futuras.filter(p => p.estado === 'revision').length
-  if (revision) lista.push({ nivel: 'aviso', texto: `El Revisor marcó ${plural(revision, 'borrador', 'borradores')} para que los mires`, donde: 'UP › Esta semana', agente: idAgente('up', 'revisor') })
-  const aprobar = futuras.filter(p => p.estado === 'pendiente' && p.tiene_texto).length
-  if (aprobar) lista.push({ nivel: 'aviso', texto: `${plural(aprobar, 'borrador espera', 'borradores esperan')} tu aprobación`, donde: 'UP › Esta semana', agente: idAgente('up', 'redactor') })
   const borradores = trabajos.filter(t => t.estado === 'borrador')
   if (borradores.length) lista.push({ nivel: 'aviso', texto: `PDG: ${plural(borradores.length, 'borrador', 'borradores')} para revisar`, donde: 'PDG › Trabajos', agente: idAgente('pdg', borradores[0].agente) })
   const vencidas = cuentas.filter(c => c.proxima_fecha && hoy && c.proxima_fecha <= hoy && !['ganada', 'perdida'].includes(c.etapa))
@@ -354,19 +324,18 @@ export const ABIERTA = ['pendiente', 'en_curso']
 export function armarOficina(d, ahora) {
   const agentes = [
     ...d.trabajadores.map(t => agenteTrabajador(t, d.corridasPor[t.clave] || [], ahora)),
-    ...agentesUp(d.upCorridas, d.chequeo, ahora),
     ...agentesPdg(d.pdgAgentes, d.pdgTrabajos, ahora, d.femina),
     ...agentesAdmin(d.admin ?? [], ahora),
     ...agentesSistemas({ solicitudes: d.solicitudes ?? [], conexiones: d.conexiones ?? [], operador: d.operador ?? [], github: d.github ?? [] }, ahora),
   ]
   const alertas = calcularAlertas({ trabajadores: d.trabajadores, corridasPor: d.corridasPor, ahora, salud: d.salud })
-  const pendientes = teToca({ alertas, piezas: d.piezas, chequeo: d.chequeo, trabajos: d.pdgTrabajos, cuentas: d.pdgCuentas, hoy: d.hoy })
+  const pendientes = teToca({ alertas, trabajos: d.pdgTrabajos, cuentas: d.pdgCuentas, hoy: d.hoy })
   const femina = agentes.find(a => a.id === 'pdg:femina')
   if (femina?.estado === 'error') pendientes.push({ nivel: 'error', texto: `Femina: ${femina.ahora}`, donde: 'PDG › Tablero', agente: femina.id })
   if (femina?.prospectos) pendientes.push({ nivel: 'aviso', texto: `Femina encontró ${plural(femina.prospectos, 'prospecto', 'prospectos')} para revisar`, donde: 'PDG › Tablero', agente: femina.id })
   const [, guardian, operador] = agentes.filter(a => a.equipo === 'sistemas')
-  for (const c of guardian.vencidas) pendientes.push({ nivel: 'error', texto: `Guardián de claves: venció la conexión ${c.origen}. Volvé a conectarla.`, donde: 'UP › Redes', agente: guardian.id })
-  for (const c of guardian.porVencer) pendientes.push({ nivel: 'aviso', texto: `Guardián de claves: la conexión ${c.origen} vence ${c.dias === 0 ? 'hoy' : `en ${plural(c.dias, 'día', 'días')}`}.`, donde: 'UP › Redes', agente: guardian.id })
+  for (const c of guardian.vencidas) pendientes.push({ nivel: 'error', texto: `Guardián de claves: venció la conexión ${c.origen}. Volvé a conectarla.`, donde: 'Oficina › Sistemas', agente: guardian.id })
+  for (const c of guardian.porVencer) pendientes.push({ nivel: 'aviso', texto: `Guardián de claves: la conexión ${c.origen} vence ${c.dias === 0 ? 'hoy' : `en ${plural(c.dias, 'día', 'días')}`}.`, donde: 'Oficina › Sistemas', agente: guardian.id })
   for (const g of operador.actionsFallando) pendientes.push({ nivel: 'error', texto: `Operador: falló la Action «${g.nombre}»${g.breve ? `: ${g.breve}` : ''}.${g.solicitud_id ? ' Te dejé el arreglo para aprobar en Sistemas.' : ''}`, donde: 'Oficina › Sistemas', agente: operador.id })
   if (operador.conProblemas.length) pendientes.push({ nivel: 'error', texto: `Operador: ${plural(operador.conProblemas.length, 'tarea programada con problemas', 'tareas programadas con problemas')} (${operador.conProblemas.map(j => j.jobname).join(', ')})`, donde: 'Oficina › Sistemas', agente: operador.id })
   // Tareas de las reuniones: las que vencen en 3 días o ya vencieron, con el supervisor que se encarga.

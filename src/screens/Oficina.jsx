@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { aplicarCorrida, haceCuanto, horaAR } from '../trabajadores.mjs'
-import { comunicados, TIPOS_COMUNICADO, armarOficina, contarEstados, hoyAR, tocanPropuestas, eventosOficina, mesOficina, mesVecino, hojasDePedidos, primerEncuentro, puedenPararte, TEXTO_MOMENTO, pospuestos, POSPONER_ENCUENTRO_MS, vieneATuOficina, lePedisQueVenga, sumarVisita, escenaDeVisitas, quienGolpea, PRIMER_GOLPE_MS, internaQueToca, resumenReunion, recomendacion, riesgoDe, EQUIPOS, ESTADOS, ABIERTA } from '../oficina.mjs'
+import { comunicados, TIPOS_COMUNICADO, armarOficina, contarEstados, hoyAR, tocanPropuestas, eventosOficina, mesOficina, mesVecino, hojasDePedidos, nombreDeAgente, sinRetirados, primerEncuentro, puedenPararte, TEXTO_MOMENTO, pospuestos, POSPONER_ENCUENTRO_MS, vieneATuOficina, lePedisQueVenga, sumarVisita, escenaDeVisitas, quienGolpea, PRIMER_GOLPE_MS, internaQueToca, resumenReunion, recomendacion, riesgoDe, EQUIPOS, ESTADOS, ABIERTA } from '../oficina.mjs'
 import { CabeceraPantalla, Bloques, Bloque } from '../estructura.jsx'
 import { limpiarMarcas } from '../../supabase/functions/_shared/oficina.mjs'
 import { ConvocarReunion, AvisoLlegada, VistaSala, VistaTurnos } from './OficinaReunion.jsx'
@@ -15,7 +15,7 @@ import Oficina2D from './Oficina2D.jsx'
 // La oficina dibujada (3D) se carga aparte: three.js y los modelos no hacen falta para el resto de la pantalla.
 const OficinaEscena = lazy(() => import('./OficinaEscena.jsx'))
 
-// La Oficina: todos los agentes (Trabajadores, UP y PDG) en sus salas. Cada uno en su escritorio; la burbuja dice
+// La Oficina: todos los agentes (Trabajadores y PDG) en sus salas. Cada uno en su escritorio; la burbuja dice
 // cómo está (trabajando, con un problema, pausado). Tocás uno y ves qué hace, sus tareas, sus herramientas, y podés
 // hablarle. Todo se lee de las tablas que ya existen: esta pantalla no escribe nada.
 const DIA_MS = 24 * 3600_000
@@ -42,12 +42,9 @@ async function cargarOficina() {
     if (error) { errores.push(`${nombre}: ${error.message}`); return vacio }
     return data ?? vacio
   }
-  const [trabajadores, salud, upCorridas, chequeo, piezas, pdgAgentes, pdgTrabajos, pdgCuentas, admin, solicitudes, actas, tareas, conexiones, operador, feminaCorridas, feminaHallazgos, reuniones, momentos, general, github] = await Promise.all([
+  const [trabajadores, salud, pdgAgentes, pdgTrabajos, pdgCuentas, admin, solicitudes, actas, tareas, conexiones, operador, feminaCorridas, feminaHallazgos, reuniones, momentos, general, github] = await Promise.all([
     leer('trabajadores', supabase.from('trabajadores').select('*').order('id'), []),
     leer('salud del sistema', supabase.rpc('salud_sistema'), null),
-    leer('corridas de UP', supabase.from('up_corridas').select('estado,error,pasos,iniciado_at').order('iniciado_at', { ascending: false }).limit(15), []),
-    leer('Noruega', supabase.from('up_chequeos').select('estado,chequeos,at').order('at', { ascending: false }).limit(1).maybeSingle(), null),
-    leer('piezas de UP', supabase.from('up_piezas').select('fecha,estado,texto').in('estado', ['falta_info', 'revision', 'pendiente']).gte('fecha', hoy).limit(500), []),
     leer('agentes de PDG', supabase.from('pdg_agentes').select('clave,nombre,rol,orden'), []),
     leer('trabajos de PDG', supabase.from('pdg_trabajos').select('agente,estado,pedido,created_at,pdg_cuentas(nombre)').order('created_at', { ascending: false }).limit(80), []),
     leer('cuentas de PDG', supabase.from('pdg_cuentas').select('nombre,etapa,proxima_fecha').not('proxima_fecha', 'is', null), []),
@@ -68,12 +65,11 @@ async function cargarOficina() {
   await Promise.all(trabajadores.map(async t => {
     try { corridasPor[t.clave] = await corridasDe(t.clave, ahora) } catch (e) { errores.push(`corridas de ${t.nombre}: ${e.message}`); corridasPor[t.clave] = [] }
   }))
-  return {
-    trabajadores, corridasPor, salud, upCorridas, chequeo, hoy, errores,
-    piezas: piezas.map(p => ({ fecha: p.fecha, estado: p.estado, tiene_texto: Boolean(p.texto) })),
+  return sinRetirados({
+    trabajadores, corridasPor, salud, hoy, errores,
     pdgAgentes, pdgTrabajos: pdgTrabajos.map(t => ({ ...t, cuenta: t.pdg_cuentas })), pdgCuentas, admin, solicitudes, actas, conexiones, operador, tareas, github,
     femina: { corridas: feminaCorridas, hallazgos: feminaHallazgos }, reuniones, momentos, general: [...general].reverse(),
-  }
+  })
 }
 
 export default function Oficina({ alLeerCorreo }) {
@@ -102,8 +98,6 @@ export default function Oficina({ alLeerCorreo }) {
     const programar = () => { clearTimeout(espera.current); espera.current = setTimeout(recargar, 1500) }
     const canal = supabase.channel('oficina')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'trabajos_corridas' }, programar)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'up_corridas' }, programar)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'up_chequeos' }, programar)
       .subscribe()
     const minuto = setInterval(() => setAhora(Date.now()), 60_000)
     return () => { clearTimeout(espera.current); clearInterval(minuto); supabase.removeChannel(canal) }
@@ -124,7 +118,7 @@ export default function Oficina({ alLeerCorreo }) {
 
 // Reunión: una pregunta de Daniela y responden los que tengan algo que decir ({ agente, texto }).
 // Sistemas: Daniela aprueba, rechaza o da por hecho un pedido (con una nota opcional).
-// Si el pedido trae una acción (por ejemplo, el de Noruega para frenar una pieza), aprobarlo la ejecuta en el servidor.
+// Si el pedido trae una acción (por ejemplo, programar algo), aprobarlo la ejecuta en el servidor.
 async function decidirSolicitud(id, estado, nota, accion) {
   if (estado === 'aprobada' && accion) {
     const { data, error } = await supabase.functions.invoke('oficina-sistemas', { body: { solicitud: id } })
@@ -139,7 +133,7 @@ async function decidirSolicitud(id, estado, nota, accion) {
 // Al terminar una reunión, María escribe el acta con el plan (oficina-chat la guarda con las tareas y los pedidos a
 // Sistemas). Si la IA no responde, se guarda igual la conversación con un resumen simple.
 async function guardarActa({ resumen, nombres, ...acta }) {
-  const conversan = acta.asistentes.filter(id => /^(trabajadores|up|pdg):/.test(id))
+  const conversan = acta.asistentes.filter(id => /^(trabajadores|pdg):/.test(id))
   if (conversan.length) {
     const { data, error } = await supabase.functions.invoke('oficina-chat', { body: { acta: true, ...acta, asistentes: conversan, nombres } })
     if (!error && data?.id) return
@@ -449,7 +443,7 @@ export function OficinaVista({ alLeerCorreo, cargando, agentes, pendientes, erro
 
   return <div className="oficina">
     <CabeceraPantalla sobretitulo="Agentes" titulo="Oficina" cargando={cargando}
-      subtitulo={`${agentes.length} agentes: Trabajadores, UP, PDG comercial y Administración. Tocá uno para ver qué hace o hablarle.`}
+      subtitulo={`${agentes.length} agentes: Trabajadores, PDG comercial y Administración. Tocá uno para ver qué hace o hablarle.`}
       cifras={[
         { valor: cuenta.total, etiqueta: 'agentes' },
         { valor: cuenta.trabajando, etiqueta: 'trabajando ahora' },
@@ -582,9 +576,9 @@ function SonidoOficina() {
 }
 
 // ---------- Sistemas ----------
-// Los pedidos que María y Noruega derivan. Ninguno avanza sin vos: lo aprobás, lo rechazás o, cuando ya está hecho,
+// Los pedidos que hacen los agentes. Ninguno avanza sin vos: lo aprobás, lo rechazás o, cuando ya está hecho,
 // lo cerrás. La nota de Sistemas explica qué implica cada uno.
-const TEXTO_APROBAR = { programar: 'Aprobar: que Sistemas lo programe', tarea: 'Aprobar', reunion: 'Aprobar y agendarla', cargar_calendario_up: 'Aprobar y cargarlo' }
+const TEXTO_APROBAR = { programar: 'Aprobar: que Sistemas lo programe', tarea: 'Aprobar', reunion: 'Aprobar y agendarla' }
 // Las notas de Sistemas traen el link del pedido en GitHub: que se pueda abrir.
 function ConLinks({ texto }) {
   return String(texto).split(/(https:\/\/\S+)/).map((parte, i) => (/^https:\/\//.test(parte)
@@ -604,7 +598,7 @@ function Mensajes({ solicitudes, agentes, decidir, responder, ahora }) {
   const [hoja, setHoja] = useState(null)
   const [abierto, setAbierto] = useState(null) // la fila con el detalle desplegado
   const agente = id => agentes.find(a => a.id === id)
-  const nombre = id => nombreCorto(agente(id)?.nombre ?? id)
+  const nombre = id => nombreDeAgente(agentes, id)
   const hojas = hojasDePedidos(solicitudes)
   const actual = hojas.find(h => h.agente === hoja) ?? hojas[0]
   const accion = async (x, estado) => {
@@ -682,7 +676,7 @@ function guardarGuardados(clave, conjunto) {
 const LLEGAR_INTERNA_MS = 20000
 function AvisoInterna({ interna, agentes, cerrar }) {
   const [verTodo, setVerTodo] = useState(false)
-  const nombre = id => nombreCorto(agentes.find(a => a.id === id)?.nombre ?? id)
+  const nombre = id => nombreDeAgente(agentes, id)
   const dichos = interna.mensajes.slice(0, interna.vistos)
   const estado = interna.fase === 'error' ? `No se pudo hacer la reunión: ${interna.error}. Se vuelve a intentar sola la próxima vez que abras la Oficina; si sale, te aviso.`
     : interna.fase === 'lista' ? 'Terminaron. María dejó el acta en el Archivo y lo que decidieron te llega como pedidos.'
@@ -729,7 +723,7 @@ async function correrReunionInterna(id) {
 }
 
 // Lo que te dice un agente cuando pasás caminando cerca: su pedido (con aprobar o rechazar ahí mismo) o un aviso.
-// Femina, María o Noruega entraron a tu oficina por su cuenta: lo que te dicen al llegar.
+// Femina o María entraron a tu oficina por su cuenta: lo que te dicen al llegar.
 function Encuentro({ encuentro, agente, decidir, hablar, seguime, despues, contestar, convocar = null, puerta = false }) {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
@@ -856,7 +850,7 @@ function ChatGeneral({ mensajes, agentes, escribir }) {
 
 // Los chats de trabajo entre compañeros (cuando aclaran algo entre ellos): quiénes, de qué y lo que se dijeron.
 function ChatsCompaneros({ momentos, agentes }) {
-  const nombre = id => nombreCorto(agentes.find(a => a.id === id)?.nombre ?? id)
+  const nombre = id => nombreDeAgente(agentes, id)
   if (!momentos.length) return <p className="tenue">Todavía no hubo chats entre compañeros. Cuando dos agentes tienen que aclarar algo de trabajo, se escriben y lo leés acá.</p>
   return <ul className="oficina-vida-lista">{momentos.slice(0, 12).map(m => <li key={m.id}>
     <span className="tenue">{new Date(`${m.fecha}T12:00:00Z`).toLocaleDateString('es-AR', { timeZone: 'UTC', weekday: 'short', day: 'numeric' })}{m.hora ? ` ${m.hora}` : ''}</span>
@@ -911,13 +905,13 @@ function fechaCorta(f) { return f ? new Date(`${f}T12:00:00Z`).toLocaleDateStrin
 function Archivo({ actas, tareas, agentes, escribiendo, cambiarTarea, ahora }) {
   const [abierta, setAbierta] = useState(null)
   const [error, setError] = useState('')
-  const quien = id => nombreCorto(agentes.find(a => a.id === id)?.nombre ?? id)
+  const quien = id => nombreDeAgente(agentes, id)
   const hoy = hoyAR(ahora)
   const abiertas = tareas.filter(t => ABIERTA.includes(t.estado))
   const cambiar = async (t, estado) => { setError(''); try { await cambiarTarea(t.id, estado) } catch (e) { setError(`No se pudo guardar: ${e.message}`) } }
   const filaTarea = t => <li key={t.id} className={`estado-${t.estado}${ABIERTA.includes(t.estado) && t.vence && t.vence < hoy ? ' vencida' : ''}`}>
     <span>{t.tarea}</span>
-    <span className="tenue">La hace {quien(t.responsable)}{t.supervisor && t.supervisor !== t.responsable ? ` · supervisa ${quien(t.supervisor)}` : ''} · {EQUIPOS[t.area]?.nombre ?? t.area} · vence {fechaCorta(t.vence)} · {ESTADO_TAREA[t.estado] ?? t.estado}{t.nota ? ` · ${t.nota}` : ''}</span>
+    <span className="tenue">La hace {quien(t.responsable)}{t.supervisor && t.supervisor !== t.responsable ? ` · supervisa ${quien(t.supervisor)}` : ''} · {EQUIPOS[t.area]?.nombre ?? t.area.toUpperCase()} · vence {fechaCorta(t.vence)} · {ESTADO_TAREA[t.estado] ?? t.estado}{t.nota ? ` · ${t.nota}` : ''}</span>
     <span className="oficina-tarea-botones">
       {t.estado === 'pendiente' && <button type="button" className="btn btn-sm" onClick={() => cambiar(t, 'en_curso')}>Empezada</button>}
       {ABIERTA.includes(t.estado) && <button type="button" className="btn btn-sm" onClick={() => cambiar(t, 'hecha')}>Hecha</button>}
@@ -943,7 +937,7 @@ function Archivo({ actas, tareas, agentes, escribiendo, cambiarTarea, ahora }) {
             {a.plan?.seguimiento?.length > 0 && <><p className="oficina-archivo-titulo">Lo que venía de antes</p><ul>{a.plan.seguimiento.map((d, i) => <li key={i}>{d}</li>)}</ul></>}
             {a.plan?.decisiones?.length > 0 && <><p className="oficina-archivo-titulo">Decisiones</p><ul>{a.plan.decisiones.map((d, i) => <li key={i}>{d}</li>)}</ul></>}
             {deEsta.length > 0 && <><p className="oficina-archivo-titulo">Tareas</p><ul className="oficina-tareas-plan">{deEsta.map(filaTarea)}</ul></>}
-            {a.plan?.calendario?.length > 0 && <p className="tenue">Calendario: {a.plan.calendario.length} días ({fechaCorta(a.plan.calendario[0].fecha)} a {fechaCorta(a.plan.calendario.at(-1).fecha)}). Sistemas lo carga en UP cuando lo aprobás.</p>}
+            {a.plan?.calendario?.length > 0 && <p className="tenue">Calendario: {a.plan.calendario.length} días ({fechaCorta(a.plan.calendario[0].fecha)} a {fechaCorta(a.plan.calendario.at(-1).fecha)}).</p>}
             {a.plan?.sistemas?.length > 0 && <p className="tenue">Para programar (Sistemas, cuando lo aprobás): {a.plan.sistemas.map(x => x.titulo).join('; ')}.</p>}
             <p className="tenue">Vinieron: {a.asistentes.map(quien).join(', ')}.</p>
             {a.mensajes.length > 0 && <details><summary>Conversación</summary><ol>{a.mensajes.map((m, i) => <li key={i}><strong>{m.de}:</strong> {m.texto}</li>)}</ol></details>}

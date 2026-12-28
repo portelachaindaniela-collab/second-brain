@@ -1,9 +1,11 @@
 // Editor de UP: de un material (PDF, texto o link) propone piezas, chequea sus datos contra la base del proyecto y
 // arma las variantes de cada pieza para cada red. Lógica pura; la red y la base quedan en index.ts.
 
+import { largoX, MAX_X } from '../_shared/largoX.mjs'
+
 export const PILARES = ['deportes', 'ia', 'automatizacion', 'proyectos']
 export const MAX_PIEZAS = 12
-export const LIMITES = { x_post: 280, linkedin: 3000, caption: 2200, placas_min: 2, placas_max: 10, escenas_min: 3, escenas_max: 8 }
+export const LIMITES = { x_post: MAX_X, linkedin: 3000, caption: 2200, placas_min: 2, placas_max: 10, escenas_min: 3, escenas_max: 8 }
 
 const texto = v => String(v ?? '').trim()
 // El dato va en grande: solo el número o el nombre, sin la explicación entre paréntesis (esa va en dato_detalle).
@@ -196,7 +198,7 @@ export function armarVariantes(salida) {
 // Lo que se pasa de largo para cada red.
 export function largosExcedidos(v) {
   const c = v.contenido ?? {}
-  if (v.red === 'x') return (c.posts ?? []).map((p, i) => (p.length > LIMITES.x_post ? `El post ${i + 1} tiene ${p.length} caracteres; X admite ${LIMITES.x_post}.` : null)).filter(Boolean)
+  if (v.red === 'x') return (c.posts ?? []).map((p, i) => (largoX(p) > LIMITES.x_post ? `El post ${i + 1} tiene ${largoX(p)} caracteres; X admite ${LIMITES.x_post}.` : null)).filter(Boolean)
   if (v.red === 'linkedin' && v.texto.length > LIMITES.linkedin) return [`Tiene ${v.texto.length} caracteres; LinkedIn admite ${LIMITES.linkedin}.`]
   if ((v.red === 'instagram' || v.red === 'video') && (c.caption ?? '').length > LIMITES.caption) return [`El caption tiene ${c.caption.length} caracteres; Instagram admite ${LIMITES.caption}.`]
   return []

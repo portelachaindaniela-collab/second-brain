@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { EQUIPOS } from '../oficina.mjs'
+import { EQUIPOS, nombreDeAgente } from '../oficina.mjs'
 import { PLAZO_REUNION_S, MAX_ASISTENTES, MAX_OFICINA, ESPERA_TURNOS as LUGARES_ESPERA, vozDe } from '../oficina2d/reunion.mjs'
 
 // La reunión de la Oficina: convocar (qué áreas y dónde), la llegada (2 minutos), y la reunión en sí, como una
@@ -8,7 +8,7 @@ import { PLAZO_REUNION_S, MAX_ASISTENTES, MAX_OFICINA, ESPERA_TURNOS as LUGARES_
 // conversación lo arma la IA con sus datos (oficina-chat), sin poder cambiar nada.
 const nombreCorto = n => String(n).split(' (')[0]
 const conversa = a => !a.sinCharla // Administración y Sistemas no tienen IA: escuchan
-const AREAS = ['trabajadores', 'up', 'pdg', 'admin', 'sistemas']
+const AREAS = ['trabajadores', 'pdg', 'admin', 'sistemas']
 export const ESPERA_TURNOS = LUGARES_ESPERA
 
 // ---------- Convocar ----------
@@ -166,7 +166,7 @@ function useCharla(setHablando, voz, agentes) {
     return [...c.slice(0, k), ...nuevos, ...c.slice(k)]
   }), [])
   const ocupado = cola.length > 0
-  return { mensajes, decir, callar, ocupado, nombre: id => (id === 'yo' ? 'Vos' : nombreCorto(agentes.find(a => a.id === id)?.nombre ?? id)) }
+  return { mensajes, decir, callar, ocupado, nombre: id => (id === 'yo' ? 'Vos' : nombreDeAgente(agentes, id)) }
 }
 
 // Micrófono: dictado del navegador si lo tiene (en algunos equipos no está; entonces se escribe).

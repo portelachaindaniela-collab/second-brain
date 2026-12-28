@@ -1,11 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { validar, contexto, armarMensajes, proveedores, validarReunion, mensajesReunion, leerRespuestas, leerSolicitudes, extraerSolicitudes, validarActa, mensajesActa, leerActa, pedidosDelActa, sistemaPropuestas, leerPropuestas, separarInternas, sistemaReunionInterna, leerConversacion, MIN_TURNOS_INTERNA, conHistorial, MAX_HISTORIAL, esNegativa, primeroElRespaldo, limpiarMarcas, extraerGrupo, lineasDelGrupo, conNombres, validarGeneral, sistemaGeneral, leerGeneral, leerAclarar, sistemaChatInterno, leerChatInterno, charlaReciente, extraerCorreo, extraerMision, mensajesCorreo, MARIA_ID } from "./logic.mjs";
-import { leerNumeros, conPiezas } from "../_shared/salida.ts";
+import { leerNumeros } from "../_shared/salida.ts";
 import { ErrorIA, conRespaldo, llamarModelo } from "../_shared/ia.mjs";
-import { AGENTES_UP } from "../_shared/oficina.mjs";
 
-// Oficina: hablar con los agentes. La app manda { agente: 'up:redactor', mensajes } (charla con uno),
+// Oficina: hablar con los agentes. La app manda { agente: 'pdg:marketing', mensajes } (charla con uno),
 // { reunion: true, asistentes: [...], mensajes } (reunión: responde con { respuestas: [{ agente, texto }] }),
 // { acta: true, ... } (María escribe el acta), { propuestas: true } (las propuestas del día) o { reunion_interna: id }
 // (los agentes se juntan entre ellos y María escribe el acta) o { general: texto } (Daniela escribe en el chat de la
@@ -39,7 +38,7 @@ async function leerHilo(db: any) {
     equipos(db),
   ]);
   // El plantel: para que puedan convocar a una reunión a quien haga falta (Administración no conversa).
-  const plantel = [...g.trabajadores, ...g.up, ...g.pdg, ...g.sistemas];
+  const plantel = [...g.trabajadores, ...g.pdg, ...g.sistemas];
   return { actas: a.data || [], tareas: t.data || [], pedidos: p.data || [], plantel };
 }
 
@@ -75,7 +74,7 @@ async function general(db: any, body: any) {
   const r0 = await db.from("oficina_chat_general").insert({ autor: "daniela", texto: v.texto });
   if (r0.error) return json({ error: r0.error.message }, 500);
   const [gente, g] = await Promise.all([equipos(db), ultimosGeneral(db)]);
-  const plantel = [...gente.trabajadores, ...gente.up, ...gente.pdg, ...gente.sistemas];
+  const plantel = [...gente.trabajadores, ...gente.pdg, ...gente.sistemas];
   try {
     const { resultado } = await conRespaldo(primeroElRespaldo(provs, true), (prov: any) => llamarModelo(prov, { messages: [{ role: "system", content: sistemaGeneral(plantel, g, hoyLargo()) }, { role: "user", content: v.texto }], temperature: 0.8, max_tokens: 4000 }, { timeoutMs: 110000 }));
     const nombres = Object.fromEntries(plantel.map(x => [x.id, x.nombre]));
@@ -126,7 +125,6 @@ async function equipos(db: any) {
   ]);
   return {
     trabajadores: (t.data || []).map((x: any) => ({ id: `trabajadores:${x.clave}`, nombre: x.nombre })),
-    up: Object.entries(AGENTES_UP).map(([clave, def]: any) => ({ id: `up:${clave}`, nombre: def.nombre })),
     pdg: (p.data || []).map((x: any) => ({ id: `pdg:${x.clave}`, nombre: x.nombre })),
     sistemas: [{ id: "sistemas:mesa_entrada", nombre: "Mesa de entrada" }, { id: "sistemas:guardian", nombre: "Guardián de claves" }, { id: "sistemas:operador", nombre: "Operador" }],
     admin: [],
@@ -141,26 +139,6 @@ async function leerDatosBase(db: any, equipo: string, clave: string) {
     ]);
     if (t.error || c.error) throw new Error((t.error || c.error).message);
     return { trabajador: t.data, corridas: c.data || [] };
-  }
-  if (equipo === "up") {
-    if (clave === "noruega") {
-      const { data, error } = await db.from("up_chequeos").select("estado,chequeos,at").order("at", { ascending: false }).limit(3);
-      if (error) throw new Error(error.message);
-      return { chequeos: data || [] };
-    }
-    const { data, error } = await db.from("up_corridas").select("estado,error,pasos,iniciado_at").order("iniciado_at", { ascending: false }).limit(15);
-    if (error) throw new Error(error.message);
-    const pasos = (data || []).flatMap((c: any) => (c.pasos || []).filter((p: any) => p.agente === clave).reverse()).slice(0, 20);
-    // Lo que este agente le dejó pendiente a la dueña.
-    const filtro: Record<string, [string, string]> = { investigador: ["falta_info", "pregunta"], revisor: ["revision", "motivo_revision"], publicador: ["aprobado", "error_publicacion"] };
-    let pendientes: any[] = [];
-    if (filtro[clave]) {
-      const [estado, campo] = filtro[clave];
-      const r = await db.from("up_piezas").select(`fecha,red,${campo}`).eq("estado", estado).gte("fecha", hoyISO()).not(campo, "is", null).order("fecha").limit(8);
-      if (r.error) throw new Error(r.error.message);
-      pendientes = (r.data || []).map((p: any) => ({ fecha: p.fecha, red: p.red, texto: p[campo] }));
-    }
-    return { pasos, pendientes };
   }
   if (clave === "femina") {
     const [a, c, h] = await Promise.all([
@@ -277,7 +255,7 @@ async function escribirActa(db: any, v: any) {
   }
   if (!leida) return { error: "María no pudo armar el acta. Se guarda igual la conversación.", status: 502 };
   // El acta queda enganchada a la anterior: así el Archivo se lee como un hilo.
-  const plan = { decisiones: leida.decisiones, seguimiento: leida.seguimiento, tareas: leida.tareas, sistemas: leida.sistemas, calendario: leida.calendario, anterior };
+  const plan = { decisiones: leida.decisiones, seguimiento: leida.seguimiento, tareas: leida.tareas, sistemas: leida.sistemas, anterior };
   const fila = await db.from("oficina_actas").insert({ modo: v.modo, inicio: v.inicio, asistentes: v.asistentes.map((a: any) => a.id), mensajes: v.mensajes, resumen: leida.resumen, titulo: leida.titulo, plan }).select("id").single();
   if (fila.error) return { error: `No se pudo guardar el acta: ${fila.error.message}`, status: 500 };
   const actaId = fila.data.id;
@@ -338,7 +316,7 @@ async function propuestas(db: any) {
   try {
     const gente = await equipos(db);
     hilo = await leerHilo(db);
-    const ids = [...gente.trabajadores, ...gente.up.filter((g: any) => ["up:noruega", "up:planificador"].includes(g.id)), ...gente.pdg].map((g: any) => g.id).slice(0, 24);
+    const ids = [...gente.trabajadores, ...gente.pdg].map((g: any) => g.id).slice(0, 24);
     participantes = (await Promise.all(ids.map(async (id: string) => {
       const [equipo, clave] = id.split(":");
       return { id, c: contexto(equipo, clave, await leerDatos(db, equipo, clave)) };
@@ -382,7 +360,7 @@ async function contestarCorreo(db: any, id: number) {
   if (!c) return json({ error: "No encontré a ese agente." }, 404);
   try {
     const { resultado } = await conRespaldo(provs, (prov: any) => sinNegativa(prov, { messages: mensajesCorreo(c, hilo || [m], hoyLargo(), hiloOficina), temperature: 0.4, max_tokens: 3500 }, { timeoutMs: 110000 }));
-    const cuerpo = await conPiezas(db, extraerCorreo(limpiarMarcas((resultado as any)?.content)).texto, m.para, hoyISO());
+    const cuerpo = extraerCorreo(limpiarMarcas((resultado as any)?.content)).texto;
     if (!cuerpo) return json({ error: "La IA no devolvió texto. Probá de nuevo." }, 502);
     const asunto = /^re:/i.test(m.asunto) ? m.asunto : `Re: ${m.asunto}`;
     const { data: r, error: eR } = await db.from("sb_correo").insert({ de: m.para, para: "daniela", asunto: asunto.slice(0, 200), cuerpo, hilo_id: raiz, mision_id: m.mision_id }).select("*").single();
@@ -428,8 +406,7 @@ Deno.serve(async (req: Request) => {
     const { texto: sinGrupo, grupo } = extraerGrupo(sinMision);
     const correoMandado = correo ? await mandarCorreo(db, id, correo) : false;
     const misionArrancada = mision ? await arrancarMision(db, jwt, mision) : false;
-    const { texto: sinPedidos, solicitudes: pedidos } = extraerSolicitudes(sinGrupo, id);
-    const texto = sinPedidos ? await conPiezas(db, sinPedidos, id, hoyISO()) : sinPedidos;
+    const { texto, solicitudes: pedidos } = extraerSolicitudes(sinGrupo, id);
     if (!texto) return json({ error: "La IA no devolvió texto. Probá de nuevo." }, 502);
     // Lo que dijo que publicaba en el chat de la oficina, se publica de verdad, con su nombre.
     if (grupo.length) {

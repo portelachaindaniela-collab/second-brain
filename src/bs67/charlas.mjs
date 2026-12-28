@@ -1,4 +1,4 @@
-// BS67 en las tres apps: las charlas guardadas (bs67_charlas) y cómo se le habla a cada función. Sin React ni base,
+// BS67 en Second Brain y PDG (en UP ya no está; el nombre queda por sus charlas guardadas): las charlas guardadas (bs67_charlas) y cómo se le habla a cada función. Sin React ni base,
 // para probarlo con node --test.
 
 export const NOMBRE_APP = { bs67: 'BS67', up: 'UP', pdg: 'PDG' }
@@ -7,7 +7,6 @@ const ZONA = 'America/Argentina/Buenos_Aires'
 
 export const SUGERENCIAS = {
   bs67: ['¿Cómo viene mi día?', '¿Qué tareas tengo vencidas?', 'Agendame un café el jueves a las 17', 'Resumime los mails sin leer'],
-  up: ['¿Qué tengo pendiente en UP?', '¿Qué se publica esta semana?', 'Armemos el calendario de noviembre', 'Buscá ideas de posts sobre comunicación deportiva'],
   pdg: ['¿Qué cuentas tienen una acción pendiente?', '¿Cómo viene el embudo de ventas?', 'Agregá una cuenta nueva', '¿Qué dice el Manual sobre las propuestas?'],
 }
 
@@ -59,13 +58,9 @@ export function historialDe(mensajes) {
   })).filter(m => m.texto)
 }
 
-// UP tiene su propio agente (up-asistente, con las herramientas de UP); BS67 y PDG usan bs67-chat.
-export const funcionDe = app => (app === 'up' ? 'up-asistente' : 'bs67-chat')
-
 export function cuerpoPregunta(app, { mensaje, mensajes, pantalla = null, proyectoId = null }) {
   const historial = historialDe(mensajes)
-  if (app === 'up') return { mensajes: [...historial.map(m => ({ rol: m.rol === 'user' ? 'usuario' : 'asistente', texto: m.texto })), { rol: 'usuario', texto: mensaje }] }
   return { mensaje, historial, pantalla, proyecto_id: proyectoId, app }
 }
 
-export const cuerpoAccion = (app, propuesta) => ({ ejecutar: { nombre: propuesta.nombre, args: propuesta.args }, ...(app === 'up' ? {} : { app }) })
+export const cuerpoAccion = (app, propuesta) => ({ ejecutar: { nombre: propuesta.nombre, args: propuesta.args }, app })

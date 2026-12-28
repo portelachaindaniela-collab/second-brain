@@ -1,5 +1,5 @@
 import { supabase } from '../supabase.js'
-import { leerAgenteMd, primerDiaLibre, partirIdea, hoyISO, EQUIPO_MARKETING } from './comercial.mjs'
+import { leerAgenteMd, EQUIPO_MARKETING } from './comercial.mjs'
 import manualMd from '../../sales-system-pdg/00_context_pdg.md?raw'
 import a1 from '../../sales-system-pdg/agent_01_prospector.md?raw'
 import a2 from '../../sales-system-pdg/agent_02_demo_prep.md?raw'
@@ -41,22 +41,4 @@ export async function correrAgente(agente, cuenta_id, pedido) {
   if (error?.context) { try { r = await error.context.json() } catch { /* queda el error genérico */ } }
   if (error || r?.error) throw new Error(r?.error || 'El agente no pudo trabajar.')
   return r
-}
-
-// Manda una idea de marketing al calendario de UP, en el primer día libre, dentro del plan "PDG".
-export async function mandarAUp(linea) {
-  const { idea } = partirIdea(linea)
-  let { data: plan, error } = await supabase.from('up_planes').select('id').eq('nombre', 'PDG').maybeSingle()
-  if (error) throw error
-  if (!plan) {
-    ({ data: plan, error } = await supabase.from('up_planes').insert({ nombre: 'PDG', color: '#6D3BFF', orden: 99 }).select('id').single())
-    if (error) throw error
-  }
-  const hoy = hoyISO()
-  const { data: dias, error: e2 } = await supabase.from('up_calendario').select('fecha').gt('fecha', hoy)
-  if (e2) throw e2
-  const fecha = primerDiaLibre((dias || []).map(d => d.fecha), hoy)
-  const { error: e3 } = await supabase.from('up_calendario').insert({ fecha, tema_semana: 'Point Data Global', tema_dia: idea, redes: ['linkedin', 'x'], plan_id: plan.id })
-  if (e3) throw e3
-  return fecha
 }

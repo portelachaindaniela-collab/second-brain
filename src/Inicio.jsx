@@ -4,7 +4,7 @@ import { supabase } from './supabase.js'
 // Pantalla de inicio de Second Brain: después del login se elige en qué app entrar.
 const APPS = [
   { id: 'bs67', marca: 'BS67', nombre: 'BS67', detalle: 'Hoy, flujo, mail y calendario, trabajadores, eventos, métricas y proyectos.' },
-  { id: 'up', marca: 'UP', nombre: 'UP', detalle: 'Publicaciones en LinkedIn, X e Instagram desde el calendario editorial.' },
+  { id: 'up', marca: 'UP', nombre: 'UP', detalle: 'Lo que sale hoy en tus redes, listo para copiar y publicar, y tus piezas.' },
   { id: 'pdg', marca: 'pdg', nombre: 'PDG comercial', detalle: 'Ventas y marketing de Point Data Global: cuentas, agentes y propuestas.' },
 ]
 

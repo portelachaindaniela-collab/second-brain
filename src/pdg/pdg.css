@@ -138,11 +138,6 @@ textarea.pdg-campo { resize: vertical; }
 .pdg-md p { margin: var(--esp-8) 0; }
 .pdg-md ul, .pdg-md ol { margin: var(--esp-8) 0; padding-left: var(--esp-24); }
 .pdg-md code { background: var(--p-v-claro); padding: var(--esp-2) var(--esp-4); border-radius: var(--radius-sm); font-size: var(--letra-13); }
-.pdg-ideas { margin-top: var(--esp-16); padding: var(--esp-16) var(--esp-16); background: var(--p-v-claro); border-radius: var(--radius-sm); }
-.pdg-idea { display: flex; align-items: center; gap: var(--esp-12); padding: var(--esp-8) 0; border-bottom: 1px solid rgba(109, 59, 255, .15); }
-.pdg-idea:last-child { border-bottom: 0; }
-.pdg-idea span { flex: 1; font-size: var(--letra-13); }
-.pdg-idea small { font-weight: 700; color: var(--p-v); font-size: var(--letra-12); }
 
 /* Manual */
 .pdg-enc h2 { font: 800 var(--letra-display)/1.05 var(--p-titulo); letter-spacing: -1.4px; margin-bottom: var(--esp-8); }

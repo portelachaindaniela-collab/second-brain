@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase.js'
 import Mascota from '../Mascota.jsx'
-import { NOMBRE_APP, SUGERENCIAS, tituloDe, agruparCharlas, filtrarCharlas, paraGuardar, funcionDe, cuerpoPregunta, cuerpoAccion } from './charlas.mjs'
+import { NOMBRE_APP, SUGERENCIAS, tituloDe, agruparCharlas, filtrarCharlas, paraGuardar, cuerpoPregunta, cuerpoAccion } from './charlas.mjs'
 import './bs67.css'
 
-// BS67: el mismo asistente en las tres apps (BS67/Second Brain, UP y PDG comercial). Las charlas quedan guardadas
+// BS67: el mismo asistente en Second Brain y en PDG comercial. Las charlas quedan guardadas
 // (bs67_charlas) y se retoman desde el menú; las acciones que cambian algo solo se hacen con Confirmar.
 const NOMBRE_HERRAMIENTA = {
   resumen_del_dia: 'tu día', ver_proyectos: 'proyectos', ver_tareas: 'tareas', ver_agenda: 'agenda', ver_mails: 'mails', buscar_docs: 'docs',
@@ -18,8 +18,8 @@ const leerLocal = (k, porDefecto = null) => { try { return localStorage.getItem(
 const guardarLocal = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v) } catch { /* sin almacenamiento */ } }
 const angosta = () => typeof window !== 'undefined' && window.innerWidth < 700
 
-async function invocar(app, body) {
-  const { data, error } = await supabase.functions.invoke(funcionDe(app), { body })
+async function invocar(body) {
+  const { data, error } = await supabase.functions.invoke('bs67-chat', { body })
   let r = data
   if (error?.context) { try { r = await error.context.json() } catch { /* queda el error genérico */ } }
   if (error || r?.error) throw Object.assign(new Error(r?.error || 'BS67 no respondió. Probá de nuevo en un momento.'), { limite: r?.limite, esperar_s: r?.esperar_s })
@@ -139,7 +139,7 @@ export default function BS67({ app = 'bs67', pantalla = null, proyectoId = null,
     const lista = [...previos, { rol: 'user', texto: mensaje, at: new Date().toISOString() }]
     ponerMensajes(lista); setTexto('')
     conBS67(async () => {
-      const r = await invocar(app, cuerpoPregunta(app, { mensaje, mensajes: previos, pantalla, proyectoId }))
+      const r = await invocar(cuerpoPregunta(app, { mensaje, mensajes: previos, pantalla, proyectoId }))
       const nueva = [...mensajesRef.current, { rol: 'bot', texto: r.respuesta || '', propuesta: r.propuesta || null, herramientas: r.herramientas || [], at: new Date().toISOString() }]
       ponerMensajes(nueva); await guardar(nueva)
     })
@@ -155,7 +155,7 @@ export default function BS67({ app = 'bs67', pantalla = null, proyectoId = null,
     ponerMensajes(marcar(mensajesRef.current, 'confirmando'))
     conBS67(async () => {
       try {
-        const r = await invocar(app, cuerpoAccion(app, p))
+        const r = await invocar(cuerpoAccion(app, p))
         const lista = [...marcar(mensajesRef.current, 'confirmada'), { rol: 'bot', texto: r.respuesta, at: new Date().toISOString() }]
         ponerMensajes(lista); await guardar(lista)
         alCambiar?.()

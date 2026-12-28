@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tituloDe, agruparCharlas, filtrarCharlas, paraGuardar, historialDe, funcionDe, cuerpoPregunta, cuerpoAccion, MAX_MENSAJES_GUARDADOS } from './charlas.mjs'
+import { tituloDe, agruparCharlas, filtrarCharlas, paraGuardar, historialDe, cuerpoPregunta, cuerpoAccion, MAX_MENSAJES_GUARDADOS } from './charlas.mjs'
 
 test('el título es la primera pregunta, cortada en una palabra', () => {
   assert.equal(tituloDe([]), 'Charla nueva')
@@ -41,11 +41,7 @@ test('el historial cuenta qué pasó con cada propuesta', () => {
 })
 
 test('le habla a cada app con su formato', () => {
-  assert.equal(funcionDe('up'), 'up-asistente')
-  assert.equal(funcionDe('pdg'), 'bs67-chat')
   const mensajes = [{ rol: 'user', texto: 'hola' }, { rol: 'bot', texto: 'buenas' }]
-  assert.deepEqual(cuerpoPregunta('up', { mensaje: '¿y hoy?', mensajes }).mensajes, [{ rol: 'usuario', texto: 'hola' }, { rol: 'asistente', texto: 'buenas' }, { rol: 'usuario', texto: '¿y hoy?' }])
   assert.deepEqual(cuerpoPregunta('pdg', { mensaje: '¿y hoy?', mensajes, pantalla: 'cuentas' }), { mensaje: '¿y hoy?', historial: mensajes, pantalla: 'cuentas', proyecto_id: null, app: 'pdg' })
-  assert.deepEqual(cuerpoAccion('up', { nombre: 'a', args: {} }), { ejecutar: { nombre: 'a', args: {} } })
   assert.equal(cuerpoAccion('bs67', { nombre: 'a', args: {} }).app, 'bs67')
 })

@@ -191,7 +191,7 @@ Formato en Markdown, con estos títulos:
 ## Estrategia (objetivos, a quién, mensajes)
 ## Plan por trimestre (o por mes si la misión es corta)
 ## Redes y contenido
-## Ideas (lista numerada, una por línea, con el formato \`1. [segmento] Idea de publicación en una frase\`: se pueden mandar al calendario de UP)
+## Ideas (lista numerada, una por línea, con el formato \`1. [segmento] Idea de publicación en una frase\`)
 ## Indicadores
 ## Lo que necesito que decidas
 ## Próximos pasos
@@ -217,7 +217,7 @@ export function progreso(m) {
 
 // ---------- Rutina semanal ----------
 // Lo que cada agente hace solo cada semana, sin que Daniela se lo pida. dia: 1 = lunes … 5 = viernes (Buenos Aires),
-// desde las 9. numeros: lee lo que Daniela tiene medido. piezas: lo que es para redes queda como pieza en UP.
+// desde las 9. numeros: lee lo que Daniela tiene medido.
 // cuenta: trabaja sobre la cuenta de PDG en esas etapas que hace más tiempo que no toca (si no hay ninguna, no corre;
 // Objeciones, si no hay, trabaja en general).
 export const MARCA_RUTINA = 'Rutina semanal'
@@ -226,11 +226,11 @@ export const RUTINAS = [
   { clave: 'marketing-plan', dia: 1, numeros: true, pedido: 'Mirá los números y armá el plan de esta semana: qué funcionó, qué no y 3 acciones concretas, cada una con quién del equipo la hace (Redacción publicitaria, Video con IA, Marketing de producto, Investigación de clientes).' },
   { clave: 'customer-research', dia: 1, pedido: 'Investigá qué les está pasando esta semana a los clientes de PDG (clubes, ligas, agencias, medios y marcas del fútbol femenino): problemas, preguntas que se repiten y las frases que usan. Cerrá con 3 ideas de contenido que respondan a eso.' },
   { clave: 'prospector', dia: 1, cuenta: ['prospecto'], pedido: 'Investigá esta cuenta: si vale la pena, quién decide y cómo conviene entrarle.' },
-  { clave: 'product-marketing', dia: 2, numeros: true, piezas: true, pedido: 'Elegí una función del Manual y armá su mensaje de la semana: para quién es, qué problema resuelve, la prueba y la frase de una línea. Dejá además un post de LinkedIn listo, como PIEZA.' },
-  { clave: 'copywriting', dia: 2, numeros: true, piezas: true, pedido: 'Escribí los posts de la semana para las redes de Daniela: 2 de LinkedIn y 1 hilo de X sobre fútbol femenino y datos. Dejá cada uno como PIEZA, en días distintos de esta semana.' },
-  { clave: 'video', dia: 3, piezas: true, pedido: 'Armá el reel de la semana: de 4 a 6 escenas cortas y su caption, sobre un dato o una idea fuerte de fútbol femenino. Dejalo como PIEZA reel.' },
+  { clave: 'product-marketing', dia: 2, numeros: true, pedido: 'Elegí una función del Manual y armá su mensaje de la semana: para quién es, qué problema resuelve, la prueba y la frase de una línea. Dejá además un post de LinkedIn listo para publicar.' },
+  { clave: 'copywriting', dia: 2, numeros: true, pedido: 'Escribí los posts de la semana para las redes de Daniela: 2 de LinkedIn y 1 hilo de X sobre fútbol femenino y datos. Dejá cada uno completo, listo para copiar.' },
+  { clave: 'video', dia: 3, pedido: 'Armá el reel de la semana: de 4 a 6 escenas cortas y su caption, sobre un dato o una idea fuerte de fútbol femenino. Dejalo escrito escena por escena.' },
   { clave: 'demo', dia: 3, cuenta: ['contactada', 'demo'], pedido: 'Prepará la demo para esta cuenta: qué mostrar, en qué orden y qué preguntarle.' },
-  { clave: 'marketing', dia: 4, numeros: true, piezas: true, pedido: 'Armá el carrusel de la semana para Instagram (de 5 a 8 placas) sobre lo que más interesa según los números. Dejalo como PIEZA carrusel.' },
+  { clave: 'marketing', dia: 4, numeros: true, pedido: 'Armá el carrusel de la semana para Instagram (de 5 a 8 placas) sobre lo que más interesa según los números. Dejalo escrito placa por placa.' },
   { clave: 'propuesta', dia: 4, cuenta: ['demo', 'propuesta', 'negociacion'], pedido: 'Armá o actualizá la propuesta para esta cuenta con lo que sabemos.' },
   { clave: 'objeciones', dia: 5, cuenta: ['propuesta', 'negociacion'], sinCuentaIgual: true, pedido: 'Prepará las respuestas a las objeciones más probables de esta semana (de esta cuenta si hay una; si no, las que más aparecen en el fútbol femenino).' },
 ]
@@ -263,10 +263,9 @@ export function resumenSemana(trabajos = [], nombres = {}) {
   }
   const bloques = [...porAgente].map(([agente, lista]) => `### ${nombres[agente] ?? agente} (${lista.length})\n` +
     lista.map(t => `- ${recortar(String(t.pedido ?? 'Sin pedido').replace(/^Rutina semanal:\s*/, ''), 120)}\n  ${recortar(primeraIdea(t.texto), 260)}`).join('\n'))
-  const piezas = trabajos.filter(t => /Quedó en el calendario de UP/.test(t.texto ?? '')).length
   return {
     asunto: ASUNTO_RESUMEN,
-    cuerpo: `Esta semana el equipo dejó ${trabajos.length} ${trabajos.length === 1 ? 'trabajo' : 'trabajos'} en PDG${piezas ? ` (${piezas} con piezas para aprobar en el calendario de UP)` : ''}. Va lo principal de cada uno; lo completo está en PDG › Trabajos.\n\n${bloques.join('\n\n')}`,
+    cuerpo: `Esta semana el equipo dejó ${trabajos.length} ${trabajos.length === 1 ? 'trabajo' : 'trabajos'} en PDG. Va lo principal de cada uno; lo completo está en PDG › Trabajos.\n\n${bloques.join('\n\n')}`,
   }
 }
 // La primera línea con contenido (sin títulos de Markdown).

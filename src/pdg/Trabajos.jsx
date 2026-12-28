@@ -1,39 +1,11 @@
 import { useState } from 'react'
 import { supabase } from '../supabase.js'
 import Md from './Md.jsx'
-import { AGENTES_INFO, AREAS, PIDEN_CUENTA, areaDe, extraerIdeas } from './comercial.mjs'
-import { correrAgente, mandarAUp } from './datos.js'
+import { AGENTES_INFO, AREAS, PIDEN_CUENTA, areaDe } from './comercial.mjs'
+import { correrAgente } from './datos.js'
 
 const ESTADO = { borrador: 'Borrador', aprobado: 'Aprobado', descartado: 'Descartado' }
 const fechaCorta = iso => new Date(iso).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-
-function IdeasParaUp({ texto }) {
-  const [enviadas, setEnviadas] = useState({})
-  const ideas = extraerIdeas(texto)
-  if (!ideas.length) return null
-  async function mandar(idea) {
-    setEnviadas(e => ({ ...e, [idea]: 'mandando' }))
-    try {
-      const fecha = await mandarAUp(idea)
-      setEnviadas(e => ({ ...e, [idea]: `En UP el ${new Date(`${fecha}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}` }))
-    } catch (err) {
-      setEnviadas(e => ({ ...e, [idea]: 'No se pudo: ' + err.message }))
-    }
-  }
-  return (
-    <div className="pdg-ideas">
-      <div className="pdg-rotulo">Mandar ideas al calendario de UP</div>
-      {ideas.map(idea => (
-        <div key={idea} className="pdg-idea">
-          <span>{idea}</span>
-          {enviadas[idea] && enviadas[idea] !== 'mandando'
-            ? <small>{enviadas[idea]}</small>
-            : <button className="pdg-btn" disabled={enviadas[idea] === 'mandando'} onClick={() => mandar(idea)}>{enviadas[idea] ? 'Mandando…' : '→ UP'}</button>}
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export function Trabajo({ trabajo, nombreAgente, cuenta, alCambiar, abierto: abiertoInicial = false }) {
   const [abierto, setAbierto] = useState(abiertoInicial)
@@ -68,7 +40,6 @@ export function Trabajo({ trabajo, nombreAgente, cuenta, alCambiar, abierto: abi
       {abierto && (
         <div className="pdg-trabajo-cuerpo">
           <Md texto={trabajo.texto} />
-          {AGENTES_INFO[trabajo.agente]?.up && <IdeasParaUp texto={trabajo.texto} />}
           {aviso && <p role="alert" className="pdg-error">{aviso}</p>}
           <div className="pdg-acciones">
             <button className="pdg-btn pdg-btn-borrar" onClick={borrar}>Borrar</button>

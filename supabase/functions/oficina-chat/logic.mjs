@@ -1,7 +1,7 @@
 // Lógica pura de oficina-chat: validar el pedido, armar el contexto de cada agente con sus datos reales y el prompt.
 // El agente solo habla de lo que está en sus datos; no hace cambios (para eso están sus pantallas).
 import { armarProveedores } from '../_shared/ia.mjs'
-import { AGENTES_UP, EQUIPOS, herramientasPdg, partirId, generoDe, SUPERVISORES, AREAS_TAREA, limpiarMarcas } from '../_shared/oficina.mjs'
+import { EQUIPOS, herramientasPdg, partirId, generoDe, SUPERVISORES, AREAS_TAREA, limpiarMarcas } from '../_shared/oficina.mjs'
 export { limpiarMarcas }
 
 export const MAX_MENSAJES = 12
@@ -16,11 +16,10 @@ const recortar = (t, max = MAX_DATO) => {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s
 }
 
-// { agente: 'up:redactor', mensajes: [{ role: 'user' | 'assistant', content }] }; el último tiene que ser de la dueña.
+// { agente: 'pdg:copywriting', mensajes: [{ role: 'user' | 'assistant', content }] }; el último tiene que ser de la dueña.
 export function validar(body) {
   const id = partirId(body?.agente)
   if (!id) return { ok: false, error: 'Agente desconocido.' }
-  if (id.equipo === 'up' && !AGENTES_UP[id.clave]) return { ok: false, error: 'Agente desconocido.' }
   if (!Array.isArray(body?.mensajes) || !body.mensajes.length) return { ok: false, error: 'Falta el mensaje.' }
   const mensajes = body.mensajes.slice(-MAX_MENSAJES).map(m => ({
     role: m?.role === 'assistant' ? 'assistant' : 'user',
@@ -90,15 +89,6 @@ function fichaDe(equipo, clave, datos) {
       herramientas: [`corre con este cron (UTC): ${t.frecuencia}`, t.activo ? 'está activo' : 'está pausado'],
       registro: (datos.corridas || []).map(c => `- ${hora(c.iniciado_at)} · ${c.estado}${c.cantidad_resultados != null ? ` · ${c.cantidad_resultados} resultados` : ''}${c.duracion_ms != null ? ` · ${Math.round(c.duracion_ms / 100) / 10} s` : ''}${c.error ? ` · error: ${recortar(c.error, 300)}` : ''}${c.payload ? `\n  resultado: ${recortar(JSON.stringify(c.payload))}` : ''}`),
     }
-  }
-  if (equipo === 'up') {
-    const def = AGENTES_UP[clave]
-    if (!def) return null
-    const registro = clave === 'noruega'
-      ? (datos.chequeos || []).flatMap(ch => [`- revisión ${hora(ch.at)}: ${ch.estado}`, ...(ch.chequeos || []).map(c => `  · ${c.nombre}: ${c.estado} — ${recortar(c.detalle, 300)}`)])
-      : (datos.pasos || []).map(p => `- ${hora(p.at)}${p.red ? ` · ${p.red}` : ''} · ${recortar(`${p.accion}${p.detalle ? ` — ${p.detalle}` : ''}`, 400)}`)
-    for (const p of datos.pendientes || []) registro.push(`- pendiente para Daniela (${p.fecha}${p.red ? `, ${p.red}` : ''}): ${recortar(p.texto, 300)}`)
-    return { nombre: def.nombre, rol: `${def.rol}, en el equipo UP`, descripcion: def.descripcion, herramientas: def.herramientas, registro }
   }
   if (equipo === 'pdg') {
     const a = datos.agente
@@ -191,9 +181,8 @@ Cómo responder:
 - Seguí el hilo: respondé a lo último que te dijo y hacé avanzar la charla. No repitas frases ni respuestas que ya diste. Hablá de vos (nada de «tú» ni «contigo»).
 - Respondé a lo que Daniela te dice, en el contexto de la charla: si te pide ideas u opinión, dalas ahí mismo con lo que sabés de tu área. No recites tu estado ni tu registro salvo que te lo pida o venga al caso.
 - Si Daniela te pide un trabajo de tu área, HACELO AHORA, completo, en esta misma respuesta. Nunca contestes «lo hago», «te lo preparo», «te lo mando en un rato» ni le pidas permiso para hacerlo: entregalo. Si te falta un dato, hacelo igual con [DATO] donde falte y al final preguntale lo que necesitás. Si es largo, mandáselo por el Correo (abajo) y en la charla contale en 2 o 3 líneas qué le mandaste.
-- Si te pide un video o imágenes para redes, entregalo como PIEZA (abajo): un reel o un carrusel. El Diseñador de UP arma solo el video o las placas con lo que escribas, y queda listo para que Daniela lo apruebe. Si te pide algo que no se puede armar así (un video filmado, un audio, un diseño a medida), hacé todo lo que sí se puede ya listo para usar: el guion completo, plano por plano o placa por placa, los textos en pantalla, la voz en off, la música y el formato sugeridos, y decí en una línea qué parte tiene que hacer una persona. Nunca digas que lo vas a hacer.
+- Si te pide un video, imágenes para redes o algo que no podés armar vos (un video filmado, un audio, un diseño a medida), hacé todo lo que sí se puede ya listo para usar: el guion completo, plano por plano o placa por placa, los textos en pantalla, la voz en off, la música y el formato sugeridos, y decí en una línea qué parte tiene que hacer una persona. Nunca digas que lo vas a hacer.
 - Lo que no podés hacer desde esta charla es cambiar algo de la app, publicar, agendar o contactar a alguien: eso va con un pedido de permiso (abajo).
-${REGLA_PIEZAS}
 ${REGLA_CORREO}${c.id === MARIA_ID ? `
 ${REGLA_MISION}` : ''}
 - Si para mostrarle algo conviene ir a su oficina, podés decirle que vas (por ejemplo «voy a tu oficina y te lo muestro»): vas caminando y te sentás en su mesa un rato.
@@ -211,101 +200,9 @@ CORREO: <asunto>
 <el cuerpo completo, en varias líneas si hace falta>
 FIN CORREO
 Solo así le llega. Nunca digas que mandaste un mail o un correo si no escribiste ese bloque, y nunca nombres casillas ni direcciones de mail.`
-// ---------- Piezas para publicar ----------
-// Lo que un agente hace para las redes de Daniela queda en el calendario de UP, listo para aprobar: sale por la misma
-// cadena (el Diseñador arma placas y videos, el Publicador publica lo aprobado).
-export const MAX_PIEZAS = 3
-export const REGLA_PIEZAS = `- Si lo que hacés es para publicar en las redes de Daniela (LinkedIn, X o Instagram), dejalo listo en el calendario de UP con este bloque al final de tu respuesta (como mucho ${MAX_PIEZAS}). Queda esperando que Daniela lo apruebe y, aprobado, sale por la cadena de UP:
-PIEZA: <linkedin, x, carrusel o reel> | <fecha AAAA-MM-DD> | <tema en pocas palabras>
-<el contenido completo, con el formato de abajo>
-FIN PIEZA
-  · linkedin: el post entero (hasta 3000 caracteres).
-  · x: cada post de hasta 280 caracteres, separados por una línea con ---.
-  · carrusel (Instagram, el Diseñador arma las placas): «Placa 1. Título» y abajo su texto corto, de 2 a 10 placas; al final una línea «Caption:» y el texto de la publicación.
-  · reel (Instagram, el Diseñador lo arma en video vertical): «Escena 1. texto que aparece en pantalla» (corto, una idea por escena), de 3 a 8 escenas; al final una línea «Caption:» y el texto de la publicación.
-  Nunca digas que quedó en el calendario o que armaste el video si no escribiste el bloque.`
-
-const TIPO_PIEZA = { linkedin: ['linkedin', 'linkedin'], x: ['x', 'x'], twitter: ['x', 'x'], carrusel: ['instagram', 'carrusel'], instagram: ['instagram', 'carrusel'], reel: ['instagram', 'reel'], video: ['instagram', 'reel'] }
-// Acepta el bloque aunque el modelo lo escriba como título (### PIEZA:) o en negrita.
-const BLOQUE_PIEZA = /^[ \t]*#{0,6}[ \t]*\**[ \t]*PIEZA[ \t]*:[ \t]*(.+?)[ \t]*\**[ \t]*$([\s\S]*?)^[ \t]*#{0,6}[ \t]*\**[ \t]*FIN PIEZA[ \t]*\**[ \t]*$/gimu
-// El cuerpo sin citas de Markdown (> al principio de cada línea), sin espacios al final y sin un rótulo suelto
-// arriba («**Post completo:**»).
-function limpiarCuerpo(cuerpo) {
-  const lineas = String(cuerpo ?? '').split('\n').map(l => l.replace(/^[ \t]*>[ \t]?/, '').trimEnd())
-  while (lineas.length && (!lineas[0].trim() || /^\s*\*\*[^*\n]{1,80}:?\*\*:?\s*$/.test(lineas[0]) || /^-{3,}$/.test(lineas[0].trim()))) lineas.shift()
-  return lineas.join('\n').trim()
-}
-const sumarDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
-function separarCaption(cuerpo) {
-  const [antes, ...resto] = String(cuerpo).split(/^\s*\**Caption\**\s*:[ \t]*/im)
-  return { antes, caption: resto.join('').trim().slice(0, 2200) }
-}
-function bloques(texto, palabra) {
-  const lista = []
-  for (const b of String(texto).split(new RegExp(`^(?=\\s*\\**${palabra}\\s+\\d+\\.)`, 'im'))) {
-    const m = b.match(new RegExp(`^\\s*\\**${palabra}\\s+\\d+\\.\\**[ \\t]*(.*)\\n?([\\s\\S]*)$`, 'i'))
-    if (m) lista.push({ primera: m[1].trim(), resto: m[2].trim() })
-  }
-  return lista
-}
-// El contenido de una pieza con el mismo texto y la misma forma que escribe el Redactor de UP (armarPieza): así el
-// Diseñador, el Revisor y el Publicador la tratan igual que a las suyas.
-export function armarPiezaDeAgente(tipo, cuerpo) {
-  const t = TIPO_PIEZA[String(tipo ?? '').trim().toLowerCase()]
-  const limpio = limpiarCuerpo(cuerpo)
-  if (!t || !limpio) return null
-  const [red, formato] = t
-  if (formato === 'linkedin') return { red, texto: limpio.slice(0, 3000), contenido: { formato } }
-  if (formato === 'x') {
-    const posts = limpio.split(/^\s*-{3,}\s*$/m).map(p => p.trim()).filter(Boolean).slice(0, 8)
-    if (!posts.length) return null
-    return { red, texto: posts.length === 1 ? posts[0] : posts.map((p, i) => `${i + 1}/ ${p}`).join('\n\n'), contenido: { formato, posts } }
-  }
-  const { antes, caption } = separarCaption(limpio)
-  if (formato === 'carrusel') {
-    const placas = bloques(antes, 'Placa').map(b => ({ titulo: b.primera, texto: b.resto })).filter(p => p.titulo || p.texto).slice(0, 10)
-    if (!placas.length) return null
-    const texto = placas.map((p, i) => `Placa ${i + 1}. ${p.titulo}\n${p.texto}`).join('\n\n') + (caption ? `\n\nCaption:\n${caption}` : '')
-    return { red, texto, contenido: { formato, placas, caption } }
-  }
-  const escenas = bloques(antes, 'Escena').map(b => {
-    const fondo = b.resto.match(/^\(?\s*Fondo:\s*(.*?)\)?\s*$/im)?.[1]?.trim() ?? ''
-    const extra = b.resto.replace(/^\(?\s*Fondo:.*$/im, '').trim()
-    return { texto: [b.primera, extra].filter(Boolean).join(' ').slice(0, 200), fondo }
-  }).filter(e => e.texto).slice(0, 8)
-  if (!escenas.length) return null
-  const texto = escenas.map((e, i) => `Escena ${i + 1}. ${e.texto}${e.fondo ? `\n(Fondo: ${e.fondo})` : ''}`).join('\n\n') + (caption ? `\n\nCaption:\n${caption}` : '')
-  return { red, texto, contenido: { formato, escenas, caption } }
-}
-// Saca los bloques PIEZA de la respuesta. La fecha no puede ser antes de mañana si no se dijo una válida (hoy puede que
-// ya haya pasado el horario de publicación).
-export function extraerPiezas(texto, autor, hoy = hoyBA()) {
-  const s = String(texto ?? '')
-  const piezas = []
-  const resto = s.replace(BLOQUE_PIEZA, (_, cabeza, cuerpo) => {
-    const [tipo, fecha = '', tema = ''] = cabeza.split('|').map(x => x.trim())
-    const p = armarPiezaDeAgente(tipo, cuerpo)
-    if (p && piezas.length < MAX_PIEZAS) {
-      const f = /^\d{4}-\d{2}-\d{2}$/.test(fecha) && !Number.isNaN(Date.parse(`${fecha}T12:00:00Z`)) && fecha >= hoy ? fecha : sumarDias(hoy, 1)
-      piezas.push({ ...p, fecha: f, tema: (tema || p.texto.split('\n')[0]).replace(/^(Placa|Escena)\s+\d+\.\s*/i, '').slice(0, 160), contenido: { ...p.contenido, autor } })
-    }
-    return ''
-  })
-  return { texto: resto.trim(), piezas }
-}
-export const NOMBRE_PIEZA = { linkedin: 'LinkedIn', x: 'X', carrusel: 'Instagram (carrusel)', reel: 'Instagram (reel en video)' }
-const fechaDM = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-// La línea que se agrega a la respuesta con lo que quedó de verdad en UP (o lo que no se pudo).
-export function avisoPiezas(guardadas = [], fallidas = []) {
-  const l = []
-  if (guardadas.length) l.push(`📅 Quedó en el calendario de UP para que lo apruebes: ${guardadas.map(g => `${NOMBRE_PIEZA[g.formato] ?? g.red} el ${fechaDM(g.fecha)}`).join(', ')}.${guardadas.some(g => g.formato === 'reel') ? ' El Diseñador arma el video en unos minutos.' : guardadas.some(g => g.formato === 'carrusel') ? ' El Diseñador arma las placas en unos minutos.' : ''}`)
-  if (fallidas.length) l.push(`⚠️ No pude dejar en UP: ${fallidas.map(f => `${NOMBRE_PIEZA[f.formato] ?? f.red} (${f.error})`).join(', ')}.`)
-  return l.join('\n')
-}
-
 // ---------- Números ----------
-// Lo que Daniela tiene medido (Search Console, lo publicado en UP y sus métricas, sus posts): para que los agentes de
-// marketing decidan con datos. d: { sitios, dias, detalle, publicadas, metricas, posts }.
+// Lo que Daniela tiene medido (Search Console, lo publicado, sus posts): para que los agentes de
+// marketing decidan con datos. d: { sitios, dias, detalle, publicadas, posts }.
 export function textoNumeros(d = {}) {
   const l = []
   for (const s of d.sitios || []) {
@@ -318,10 +215,8 @@ export function textoNumeros(d = {}) {
   }
   const pub = d.publicadas || []
   if (pub.length) {
-    const m = new Map((d.metricas || []).map(x => [x.pieza_id, x]))
     const porRed = Object.entries(pub.reduce((a, p) => ({ ...a, [p.red]: (a[p.red] || 0) + 1 }), {})).map(([r, n]) => `${n} en ${r}`).join(', ')
-    const mejores = pub.filter(p => m.get(p.id)?.impresiones).sort((a, b) => m.get(b.id).impresiones - m.get(a.id).impresiones).slice(0, 3)
-    l.push(`- Publicado con UP en los últimos 60 días: ${porRed}.${mejores.length ? ` Lo que mejor anduvo: ${mejores.map(p => `«${recortar(p.texto, 70)}» (${p.red}, ${m.get(p.id).impresiones} impresiones, ${m.get(p.id).reacciones ?? 0} reacciones)`).join('; ')}.` : ' Todavía sin métricas cargadas.'}`)
+    l.push(`- Publicado en los últimos 60 días: ${porRed}. Lo último: ${pub.slice(-3).map(p => `«${recortar(p.texto, 70)}» (${p.red})`).join('; ')}.`)
   }
   const posts = (d.posts || []).slice(0, 5)
   if (posts.length) l.push(`- Tus últimos posts medidos: ${posts.map(p => `${p.plataforma} «${recortar(p.texto, 60)}» (${Object.entries(p.metricas || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ') || 'sin datos'})`).join('; ')}.`)
@@ -374,14 +269,14 @@ export function armarMensajes(c, mensajes, hoy, hilo) {
 }
 
 // ---------- Reunión ----------
-// { reunion: true, asistentes: ['up:redactor', ...], mensajes } — Daniela habla con todos los que vinieron.
+// { reunion: true, asistentes: ['pdg:copywriting', ...], mensajes } — Daniela habla con todos los que vinieron.
 // Responde una sola llamada a la IA con los que tengan algo que decir: { respuestas: [{ agente, texto }] }.
 export const MAX_ASISTENTES = 24
 const MAX_REGISTRO_REUNION = 4
 
 export function validarReunion(body) {
   const ids = Array.isArray(body?.asistentes) ? [...new Set(body.asistentes.map(String))] : []
-  const asistentes = ids.map(id => ({ id, ...partirId(id) })).filter(a => a.equipo && (a.equipo !== 'up' || AGENTES_UP[a.clave]))
+  const asistentes = ids.map(id => ({ id, ...partirId(id) })).filter(a => a.equipo)
   if (!asistentes.length || asistentes.length !== ids.length || asistentes.length > MAX_ASISTENTES) return { ok: false, error: 'Asistentes inválidos.' }
   if (!Array.isArray(body?.mensajes) || !body.mensajes.length) return { ok: false, error: 'Falta el mensaje.' }
   const mensajes = body.mensajes.slice(-16).map(m => ({
@@ -532,8 +427,8 @@ export function sistemaPropuestas(participantes, hoy, hilo) {
   ].join('\n')).join('\n\n')
   return `Es el arranque del día en la Oficina de agentes del Second Brain de Daniela. Hoy es ${hoy}.
 Los equipos traen propuestas para que Daniela las apruebe, como empleados con iniciativa: cosas concretas que
-mejorarían su trabajo o el de la oficina, sacadas de sus datos y de lo que viene pasando (por ejemplo: un calendario
-de redes para UP, un sitio o medio nuevo para que Canillita lea, cuentas o campañas para PDG, una automatización).
+mejorarían su trabajo o el de la oficina, sacadas de sus datos y de lo que viene pasando (por ejemplo: un
+sitio o medio nuevo para que Canillita lea, cuentas o campañas para PDG, una automatización).
 
 Lo que viene pasando en la oficina:
 ${textoHilo(hilo)}
@@ -648,10 +543,8 @@ export function leerConversacion(texto, idsValidos) {
 
 // ---------- Acta ----------
 // Al terminar una reunión, María escribe el acta: el plan que se armó entre todos, las tareas (a cargo del supervisor
-// de cada área, con fecha límite), lo que Sistemas tendría que habilitar y, si se habló de un calendario de redes,
-// sus días. Nada se ejecuta solo: los pedidos a Sistemas quedan esperando la aprobación de Daniela.
+// de cada área, con fecha límite), y lo que Sistemas tendría que habilitar. Nada se ejecuta solo: los pedidos a Sistemas quedan esperando la aprobación de Daniela.
 // { acta: true, asistentes, mensajes: [{ de, texto }], modo, inicio }
-const MAX_DIAS_CALENDARIO = 62
 export function validarActa(body) {
   const v = validarReunion({ asistentes: body?.asistentes, mensajes: [{ role: 'user', content: 'acta' }] })
   if (!v.ok) return v
@@ -681,7 +574,7 @@ Armá el plan que salió de la conversación, sin inventar nada que no se haya d
 - seguimiento: qué pasó en esta reunión con lo pendiente de reuniones anteriores (una línea por tema; lista vacía si no
   se tocó nada de antes).
 - tareas: lo que hay que hacer para cumplir el plan. Cada proyecto lo toma el supervisor de su área, que reparte las
-  tareas en su equipo: para cada tarea poné el área (trabajadores, up, pdg, sistemas o admin), quién de ese equipo la hace
+  tareas en su equipo: para cada tarea poné el área (trabajadores, pdg, sistemas o admin), quién de ese equipo la hace
   (responsable: el id exacto de la lista de abajo) y la fecha límite (vence, AAAA-MM-DD). Si Daniela dijo una fecha,
   respetala; si no, poné una razonable antes de que arranque lo planeado. Ninguna fecha antes de hoy.
   Solo tareas que el responsable pueda hacer con lo que hace: escribir, investigar, armar piezas o preparar material.
@@ -689,14 +582,12 @@ Armá el plan que salió de la conversación, sin inventar nada que no se haya d
   en «sistemas». Nada de tareas para «avisarle» o «mandarle» algo a Daniela: ella lee el acta.
 - sistemas: lo que habría que programar en la app para que funcione solo, como pedidos técnicos claros (qué tiene que
   hacer la app, con qué datos y qué se vería): Sistemas los programa cuando Daniela los aprueba. Lista vacía si no hace falta.
-- calendario: solo si se armó un calendario de redes (UP), los días con su tema: fecha, tema, redes (de linkedin, x,
-  instagram) y formato_instagram (reel, carrusel o ninguno). Como mucho ${MAX_DIAS_CALENDARIO} días; lista vacía si no.
 
 Equipos (id: nombre):
 ${Object.entries(equipos).map(([area, gente]) => `- ${area}: ${gente.map(g => `${g.id} (${g.nombre})`).join(', ') || 'sin equipo'}`).join('\n')}
 
 Respondé SOLO con JSON, sin texto alrededor:
-{"titulo":"...","resumen":"...","decisiones":["..."],"seguimiento":["..."],"tareas":[{"tarea":"...","area":"up","responsable":"up:redactor","vence":"AAAA-MM-DD"}],"sistemas":[{"titulo":"...","detalle":"..."}],"calendario":[{"fecha":"AAAA-MM-DD","tema":"...","redes":["linkedin","x"],"formato_instagram":"ninguno"}]}`
+{"titulo":"...","resumen":"...","decisiones":["..."],"seguimiento":["..."],"tareas":[{"tarea":"...","area":"pdg","responsable":"pdg:marketing","vence":"AAAA-MM-DD"}],"sistemas":[{"titulo":"...","detalle":"..."}]}`
 }
 
 export function mensajesActa(nombres, mensajes, hoyISO, hoy, equipos = {}, hilo) {
@@ -705,7 +596,7 @@ export function mensajesActa(nombres, mensajes, hoyISO, hoy, equipos = {}, hilo)
 }
 
 const fechaValida = (f, desde) => /^\d{4}-\d{2}-\d{2}$/.test(String(f ?? '')) && !Number.isNaN(Date.parse(`${f}T12:00:00Z`)) && (!desde || f >= desde)
-// Lee el acta del modelo y la deja lista para guardar (tareas con su supervisor, calendario con datos válidos).
+// Lee el acta del modelo y la deja lista para guardar (tareas con su supervisor).
 export function leerActa(texto, hoyISO, equipos = {}) {
   const crudo = String(texto ?? '')
   const desde = crudo.indexOf('{'), hasta = crudo.lastIndexOf('}')
@@ -721,14 +612,6 @@ export function leerActa(texto, hoyISO, equipos = {}) {
     const delEquipo = (equipos[area] || []).some(g => g.id === t?.responsable)
     return { tarea: texto1(t?.tarea, 500), area, responsable: delEquipo ? t.responsable : supervisor, supervisor, vence: fechaValida(t?.vence, hoyISO) ? t.vence : null }
   }).filter(t => t.tarea.length >= 3).slice(0, 30)
-  const vistos = new Set()
-  const calendario = lista(d.calendario).map(c => ({
-    fecha: c?.fecha, tema: texto1(c?.tema, 300),
-    redes: [...new Set(lista(c?.redes).filter(r => ['linkedin', 'x', 'instagram'].includes(r)))],
-    formato_instagram: ['reel', 'carrusel', 'ninguno'].includes(c?.formato_instagram) ? c.formato_instagram : 'ninguno',
-  })).filter(c => fechaValida(c.fecha, hoyISO) && c.tema.length >= 3 && c.redes.length && !vistos.has(c.fecha) && vistos.add(c.fecha))
-    .map(c => ({ ...c, formato_instagram: c.redes.includes('instagram') ? c.formato_instagram : 'ninguno' }))
-    .sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, MAX_DIAS_CALENDARIO)
   return {
     titulo: texto1(d.titulo, 200) || 'Reunión',
     resumen: String(d.resumen ?? '').trim().slice(0, 3000),
@@ -736,23 +619,12 @@ export function leerActa(texto, hoyISO, equipos = {}) {
     seguimiento: lista(d.seguimiento).map(x => texto1(x, 400)).filter(Boolean).slice(0, 15),
     tareas,
     sistemas: lista(d.sistemas).map(x => ({ titulo: texto1(x?.titulo, 200), detalle: String(x?.detalle ?? '').trim().slice(0, 4000) })).filter(x => x.titulo.length >= 3).slice(0, 5),
-    calendario,
   }
 }
 
-// Los pedidos que Mesa de entrada (Sistemas) deja con el acta: los técnicos y, si hay calendario, cargarlo en UP.
+// Los pedidos que Mesa de entrada (Sistemas) deja con el acta: los técnicos.
 export function pedidosDelActa(acta) {
-  const pedidos = acta.sistemas.map(x => ({ agente: 'sistemas:mesa_entrada', titulo: x.titulo, detalle: `Sale del acta «${acta.titulo}».\n\n${x.detalle}`.slice(0, 4000), accion: { tipo: 'programar' } }))
-  if (acta.calendario.length) {
-    const c = acta.calendario
-    pedidos.push({
-      agente: 'sistemas:mesa_entrada',
-      titulo: `Cargar el calendario de UP: ${c.length} ${c.length === 1 ? 'día' : 'días'} (${c[0].fecha} a ${c.at(-1).fecha})`,
-      detalle: `Sale del acta «${acta.titulo}». Al aprobarlo se cargan en el calendario de UP los días que todavía no tienen publicación; los que ya tienen, no se tocan. Desde ahí la cadena de UP escribe los borradores sola, como siempre.`,
-      accion: { tipo: 'cargar_calendario_up', titulo: acta.titulo, dias: c },
-    })
-  }
-  return pedidos
+  return acta.sistemas.map(x => ({ agente: 'sistemas:mesa_entrada', titulo: x.titulo, detalle: `Sale del acta «${acta.titulo}».\n\n${x.detalle}`.slice(0, 4000), accion: { tipo: 'programar' } }))
 }
 
 // El chat de la oficina, para el prompt: los últimos mensajes (el más viejo primero).

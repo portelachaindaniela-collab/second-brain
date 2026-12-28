@@ -14,7 +14,7 @@ export const ETAPAS_PDG = ['prospecto', 'contactada', 'demo', 'propuesta', 'nego
 // Groq primero (búsqueda web con Compound), OpenRouter con el mismo modelo y Gemini de respaldo. Ver _shared/ia.mjs.
 export const proveedores = env => armarProveedores(env, 'bs67-chat', { groq: env.BS67_MODELO_GROQ || 'openai/gpt-oss-120b', gemini: env.BS67_MODEL || 'gemini-3.6-flash' })
 
-export const GUIA = `Second Brain tiene tres apps y vos estás en las tres (Daniela entra a cada una desde Inicio):
+export const GUIA = `Second Brain tiene tres apps y vos estás en dos: Second Brain y PDG comercial (Daniela entra a cada una desde Inicio):
 - Hoy: el resumen del día (agenda, tareas, mails, avisos).
 - Flujo: el tablero de tareas con columnas Ideas, En curso, Esperando y Listo. Cada tarea puede tener proyecto y vencimiento.
 - Proyectos: cada uno con resumen, tareas, docs, archivos, mails y calendario propios. Estados: activo, pausado, idea, archivado.
@@ -24,7 +24,7 @@ export const GUIA = `Second Brain tiene tres apps y vos estás en las tres (Dani
 - Eventos: charlas y eventos a los que podría ir, con un veredicto de si le conviene.
 - Mi nicho: noticias por país y referentes, juntadas por Canillita.
 - Trabajadores: los procesos automáticos (sitios, tareas estancadas, Google, Canillita, eventos) y María, que los coordina y avisa si algo falla.
-- UP: su app de publicaciones de LinkedIn, X e Instagram (calendario editorial con planes de trabajo, borradores de los agentes, Ficha de datos). Adentro de UP también estás vos, con herramientas propias de UP.
+- UP: su app de publicaciones de LinkedIn, X e Instagram (Hoy: qué sale y qué viene, con el texto y las imágenes para que Daniela publique a mano; Piezas: los materiales y sus textos por red). Adentro de UP no estás.
 - PDG comercial: el departamento de ventas y marketing de Point Data Global. Cuentas (empresas) con segmento, país, contacto, etapa (prospecto, contactada, demo, propuesta, negociacion, ganada, perdida), próxima acción y su fecha; trabajos que escriben los agentes de PDG para cada cuenta (mails, propuestas, investigación); y el Manual comercial con cómo vende PDG.
 Las charlas con vos quedan guardadas: con buscar_charlas podés recordar lo que hablaron antes, en cualquiera de las tres apps.`
 
@@ -61,7 +61,7 @@ export const HERRAMIENTAS = [
   fn('ver_eventos_para_ir', 'Eventos y charlas anotados en la pantalla Eventos, con su veredicto.'),
   fn('ver_noticias', 'Noticias recientes de Mi nicho (Canillita).', { texto: { type: 'string' }, solo_no_leidas: { type: 'boolean' } }),
   fn('estado_trabajadores', 'Lo último que hizo cada trabajador automático y si María vio algún problema.'),
-  fn('ver_up', 'UP: los próximos días del calendario editorial y lo que necesita a Daniela (preguntas, revisiones, aprobados sin publicar).'),
+  fn('ver_up', 'UP: qué sale hoy, qué quedó sin publicar y qué viene, con lo que ya marcó como publicado.'),
   fn('ver_cuentas_pdg', 'PDG comercial: las cuentas (empresas) con etapa, contacto, próxima acción y fecha.', { etapa: { type: 'string', enum: ETAPAS_PDG }, texto: { type: 'string' } }),
   fn('ver_trabajos_pdg', 'PDG comercial: lo que escribieron los agentes de PDG (mails, propuestas, investigación), de una cuenta o los últimos.', { cuenta_id: id, texto: { type: 'string' } }),
   fn('leer_manual_pdg', 'PDG comercial: el Manual comercial (qué vende Point Data Global y cómo).'),

@@ -17,7 +17,7 @@ export default function Marketing({ agentes, trabajos, cuentas, recargar }) {
     <>
       <section className="pdg-caja">
         <h3 className="pdg-h3">Equipo de marketing</h3>
-        <p className="pdg-ayuda">Elegí el área y el agente. Para algo de una cuenta puntual, entrá a la cuenta. Las ideas de marketing, contenido y redes se mandan al calendario de UP con un clic, dentro del plan "PDG".</p>
+        <p className="pdg-ayuda">Elegí el área y el agente. Para algo de una cuenta puntual, entrá a la cuenta.</p>
         <Lanzador agentes={agentes} alTerminar={t => { setNuevo(t.id); setFiltro(''); recargar() }} />
       </section>
       <section className="pdg-seccion">

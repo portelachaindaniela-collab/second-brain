@@ -1,4 +1,4 @@
-// La IA de BS67 (bs67-chat y up-asistente): Groq primero, después OpenRouter (créditos pagos, mismo modelo que Groq) y
+// La IA de BS67 (bs67-chat): Groq primero, después OpenRouter (créditos pagos, mismo modelo que Groq) y
 // por último Gemini. Si uno falla por límite (429), por créditos (402), por un error suyo (5xx) o no responde, el mismo
 // mensaje se hace de cero con el siguiente. Recién si fallan todos se devuelve el error.
 // OpenRouter usa OPENROUTER_API_KEY; sin esa clave se saltea.

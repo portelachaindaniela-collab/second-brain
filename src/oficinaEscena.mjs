@@ -5,7 +5,7 @@
 // mira: hacia dónde mira la persona sentada (0 = hacia +z, π = hacia -z).
 import { generoDe } from '../supabase/functions/_shared/oficina.mjs'
 
-export const ORDEN_EQUIPOS = ['trabajadores', 'up', 'pdg', 'pdg-marketing', 'admin', 'sistemas']
+export const ORDEN_EQUIPOS = ['trabajadores', 'pdg', 'pdg-marketing', 'admin', 'sistemas']
 export const PUESTO = { ancho: 1.4, escritorio: 0.75, fila: 2.5 } // entre columnas, de la silla al centro de la mesa, entre filas
 export const MARIA = 'trabajadores:maria'
 export const OFICINA = { ancho: 5, fondo: 5.2 }
@@ -127,13 +127,6 @@ export const ACCESORIOS = {
   'trabajadores:scraper_empleo': 'corbata',
   'trabajadores:tareas_estancadas': 'lentes',
   'trabajadores:agenda_valentina': 'vincha',
-  'up:planificador': 'monio',
-  'up:investigador': 'sombrero',
-  'up:redactor': 'boina',
-  'up:revisor': 'lentes',
-  'up:disenador': 'vincha',
-  'up:publicador': 'visera',
-  'up:noruega': 'gorro-lana',
   'pdg:prospector': 'safari',
   'pdg:demo': 'headset',
   'pdg:objeciones': 'corbata',
@@ -148,7 +141,6 @@ export const ACCESORIOS = {
   'admin:search_console': 'lentes',
   'admin:resumen_diario': 'monio',
   'admin:agenda_dulce': 'vincha',
-  'admin:historial_up': 'visera',
   'admin:limpieza': 'gorra-canillita',
   'sistemas:mesa_entrada': 'headset',
   'sistemas:guardian': 'lentes-sol',
