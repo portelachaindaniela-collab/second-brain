@@ -65,7 +65,7 @@ export function vistaDe(v) {
     if (!aMano && c.placas?.length) return { red: 'instagram', placas: c.placas, caption: c.caption ?? '' }
     const [cuerpo, caption] = sinCaption(texto)
     const placas = bloques(cuerpo).map(b => {
-      const [primera, ...resto] = b.replace(/^Placa\s+\d+\.\s*/, '').split('\n')
+      const [primera, ...resto] = b.replace(/^Placa\s+\d+\.[ \t]*/, '').split('\n')
       return { titulo: primera.trim(), texto: resto.join('\n').trim() }
     })
     return { red: 'instagram', placas, caption }
