@@ -90,6 +90,7 @@
 .up-hoy-acc .boton { display: inline-flex; align-items: center; align-self: auto; min-height: 44px; padding: 0 16px; border-radius: 4px; color: var(--up-papel-claro); text-decoration: none; }
 .up-hoy input { min-height: 44px; padding: 0 12px; border: 1px solid #8f8a7e; border-radius: 4px; background: var(--blanco); font: 400 16px var(--up-sans); color: var(--up-tinta); }
 .up-hoy-acc input { flex: 1 1 200px; min-width: 0; }
+.up-hoy-copiado { margin: 10px 0 0; font: 600 14px/1.4 var(--up-sans); color: var(--up-tinta-2); }
 .up-hoy-aviso { margin: 10px 0 0; font: 600 14px/1.4 var(--up-sans); color: var(--up-error); }
 .up-hoy-viene { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin: 16px 0 20px; }
 .up-hoy-viene button { display: block; padding: 0; border: 0; background: none; text-align: left; font: 600 15px/1.3 var(--up-sans); color: var(--up-tinta); overflow-wrap: anywhere; }

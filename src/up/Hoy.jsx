@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { hoyIso, fechaLarga } from './fechas.js'
+import { copiar, copiarYa } from './copiar.js'
 import { nombreRed, repartir, cuenta, tapaDe, sinDia, textoBajar, leerLink, posteosDe, abrirX, paraPegar } from './hoy.mjs'
 
 // Hoy: qué sale y con qué. De cada red se copia el texto, se bajan las imágenes o el video y se marca lo publicado.
@@ -29,7 +30,7 @@ async function bajar(archivos, urls) {
 
 function Copiar({ texto, children = 'Copiar texto' }) {
   const [dice, setDice] = useState('')
-  return <button type="button" onClick={() => navigator.clipboard.writeText(texto).then(() => setDice('Copiado'), () => setDice('No se pudo copiar'))}>{dice || children}</button>
+  return <button type="button" onClick={() => copiar(texto).then(() => setDice('Copiado'), () => setDice('No se pudo copiar'))}>{dice || children}</button>
 }
 
 function Tarjeta({ s, urls, alCambiar }) {
@@ -38,6 +39,7 @@ function Tarjeta({ s, urls, alCambiar }) {
   const [link, setLink] = useState('')
   const [bajando, setBajando] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [copiado, setCopiado] = useState(false)
   const lista = Boolean(s.publicada_at)
   const posteos = s.red === 'x' ? posteosDe(s.texto) : []
   const pegar = paraPegar(s)
@@ -58,6 +60,13 @@ function Tarjeta({ s, urls, alCambiar }) {
     const { link: url, error } = leerLink(link)
     if (error) setAviso(error)
     else guardar({ publicada_at: new Date().toISOString(), url_publicada: url })
+  }
+  // Primero copia y después se abre la red. Si no se pudo copiar, no la abre: lo dice acá.
+  function copiarYAbrir(e) {
+    const ok = copiarYa(pegar)
+    if (!ok) e.preventDefault()
+    setCopiado(ok)
+    setAviso(ok ? '' : 'No se pudo copiar el texto. Seleccionalo, copialo a mano y abrí la red vos.')
   }
   async function alBajar() {
     setBajando(true); setAviso('')
@@ -82,7 +91,7 @@ function Tarjeta({ s, urls, alCambiar }) {
         {!lista && posteos.length > 0 && <a className="boton lleno" href={abrirX(posteos[0])} target="_blank" rel="noreferrer">{posteos.length > 1 ? 'Abrir X con el posteo 1' : 'Abrir X con el texto'}</a>}
         {posteos.length > 1 && posteos.slice(lista ? 0 : 1).map((p, i) => <Copiar key={i} texto={p}>{`Copiar posteo ${i + (lista ? 1 : 2)}`}</Copiar>)}
         {!lista && ABRIR[s.red] && s.texto && !faltaArchivo && <a className="boton lleno" href={ABRIR[s.red]} target="_blank" rel="noreferrer"
-          onClick={() => navigator.clipboard.writeText(pegar).then(() => setAviso(''), () => setAviso('No se pudo copiar el texto. Seleccionalo y copialo a mano.'))}>Copiar y abrir {red}</a>}
+          onClick={copiarYAbrir}>Copiar y abrir {red}</a>}
         {s.texto && posteos.length < 2 && (lista || !ABRIR[s.red] || faltaArchivo) && <Copiar texto={posteos[0] ?? pegar} />}
         {!lista && !pide && <button type="button" onClick={() => setPide(true)}>Ya lo publiqué</button>}
         {!lista && pide && <>
@@ -92,6 +101,7 @@ function Tarjeta({ s, urls, alCambiar }) {
         {lista && s.url_publicada && <a href={s.url_publicada} target="_blank" rel="noreferrer">{s.red === 'web' ? 'Abrir la nota' : 'Ver la publicación'}</a>}
         {lista && <button type="button" onClick={() => guardar({ publicada_at: null, url_publicada: null })}>Me equivoqué</button>}
       </form>
+      {copiado && !lista && <p className="up-hoy-copiado" role="status">Texto copiado. Pegalo en {red} con Ctrl + V.</p>}
       {aviso && <p className="up-hoy-aviso" role="status">{aviso}</p>}
     </article>
   )
