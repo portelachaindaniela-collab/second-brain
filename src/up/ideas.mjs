@@ -1,9 +1,8 @@
 // Lo que calcula la pantalla «Ideas», sin tocar la base. Los textos del plan se guardan de a un punto por renglón.
-export const PROYECTOS = [
-  { id: 'pdg', nombre: 'Point Data Global' },
-  { id: 'odba', nombre: 'ODBA' },
-  { id: 'radar', nombre: 'Radar Laboral' },
-]
+// El material que se puede hacer con cada tema y en qué estado está. Vacío = de ese tema no se hace.
+export const MATERIAL = [['video', 'Video corto'], ['camara', 'Video en cámara'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['x', 'X'], ['web', 'Blog']]
+export const ESTADOS = [['', '·'], ['por_hacer', 'Por hacer'], ['espera', 'Te espera'], ['listo', 'Listo'], ['publicado', 'Publicado']]
+
 const REDES = ['x', 'linkedin', 'instagram', 'video', 'web']
 
 export const renglones = texto => (texto ?? '').split('\n').map(r => r.trim()).filter(Boolean)
@@ -25,3 +24,13 @@ export const porRed = salidas => REDES.map(red => {
 })
 
 export const textosDe = variantes => ({ total: variantes.length, esperan: variantes.filter(v => v.estado === 'borrador').length })
+
+// Si el tema ya está en Hoy con el mismo título, su estado sale de ahí y no hay que marcarlo a mano.
+const igual = t => (t ?? '').trim().toLowerCase()
+export function deHoy(tema, material, salidas) {
+  const suyas = salidas.filter(s => s.red === material && igual(tema) && igual(s.titulo) === igual(tema))
+  if (!suyas.length) return null
+  return suyas.some(s => s.publicada_at) ? 'publicado' : 'listo'
+}
+
+export const hojasDe = planes => planes.filter(p => p.proyecto !== 'receta').sort((a, b) => a.orden - b.orden)

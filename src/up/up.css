@@ -112,10 +112,35 @@
 .up-pub li > button { justify-self: start; }
 .up-pub li > form { margin: 0; padding: 6px 0; }
 .up-pub li > p { grid-column: 3; margin: 0 0 8px; }
-.up-ids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; margin-top: 8px; }
-.up-id { min-width: 0; padding-top: 8px; border-top: 3px double var(--up-tinta); }
-.up-id-llena { grid-column: 1 / -1; }
-.up-id > h3 { font: 700 20px/1.2 var(--up-titulo); }
+/* Ideas: una hoja por proyecto, con el temario arriba y el plan de acción abajo */
+.up-id { min-width: 0; }
+.up-pag:has(.up-id-hojas) { padding-bottom: 80px; }
+.up-id-tit { display: flex; align-items: baseline; gap: var(--esp-12); }
+.up-id-tit .up-hoy-mas { align-self: auto; }
+.up-hoy .up-id h2 { font-size: 22px; }
+.up-id-nombre { max-width: 560px; }
+.up-tm-caja { overflow-x: auto; }
+.up-tm table { width: 100%; min-width: 1000px; border-collapse: collapse; table-layout: fixed; background: var(--up-papel-claro); font: 500 13px/1.3 var(--up-sans); }
+.up-tm th, .up-tm td { padding: 0; border: 1px solid var(--up-filete); text-align: left; vertical-align: middle; }
+.up-tm thead th { width: 92px; padding: 5px 6px; background: var(--up-papel-mesa); font: 700 12px/1.2 var(--up-sans); }
+.up-tm thead th:nth-child(1) { width: 25%; } .up-tm thead th:nth-child(2) { width: auto; } .up-tm thead th:last-child { width: 30px; }
+.up-tm tbody th div { display: flex; align-items: baseline; }
+.up-tm i { flex: 0 0 24px; padding-left: 6px; font: 500 12px/1 var(--up-sans); color: var(--up-tinta-3); }
+.up-id .up-tm textarea { display: block; field-sizing: content; padding: 6px; border: 0; border-radius: 0; background: none; font: inherit; line-height: 1.3; resize: none; }
+.up-id .up-tm th textarea { font-weight: 700; }
+.up-tm-e { position: relative; }
+.up-tm-e span { display: block; padding: 0 6px; font-weight: 600; pointer-events: none; }
+.up-tm-e select { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; cursor: pointer; }
+.up-tm-e select:disabled { cursor: default; }
+.up-tm-e:focus-within { outline: 2px solid var(--up-link); outline-offset: -2px; }
+.up-tm-e:has(select:enabled):hover { box-shadow: inset 0 0 0 1px var(--up-tinta); }
+.up-tm-e span { color: var(--up-tinta-3); }
+.up-tm-e.espera { background: #F6E3C5; } .up-tm-e.espera span { color: #7A430A; }
+.up-tm-e.listo { background: #E3ECE2; } .up-tm-e.listo span { color: #2F5A3F; }
+.up-tm-e.publicado { background: var(--up-ok); } .up-tm-e.publicado span { color: var(--blanco); }
+.up-tm-x button { display: block; width: 100%; min-height: 26px; padding: 0; border: 0; background: none; font: 600 12px/1 var(--up-sans); color: var(--up-tinta-3); }
+.up-tm-x button:hover { color: var(--up-tinta); text-decoration: underline; }
+.up-id > h3 { margin-top: 4px; padding-top: 8px; border-top: 3px double var(--up-tinta); font: 700 18px/1.2 var(--up-titulo); }
 .up-id-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 28px; }
 .up-id-parte { min-width: 0; margin-top: 8px; }
 .up-id-enc { display: flex; justify-content: space-between; align-items: baseline; gap: var(--esp-8); }
@@ -139,12 +164,17 @@
 .up-hoy :focus-visible, .up-secc :focus-visible { outline: 3px solid var(--up-link); outline-offset: 2px; }
 @media (max-width: 1100px) { .up-id-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .up-hoy-viene { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 860px) {
-  .up-hoy-redes, .up-ids, .up-id-cols { grid-template-columns: minmax(0, 1fr); }
+  .up-hoy-redes, .up-id-cols { grid-template-columns: minmax(0, 1fr); }
   .up-hoy-viene { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .up-hoy-mas, .up-hoy-acc button, .up-hoy-acc .boton, .up-hoy input, .up-secc button { min-height: 44px; font-size: 15px; }
   .up-hoy input, .up-id textarea { font-size: 16px; }
   .up-hoy-gris, .up-hoy-paso, .up-hoy-enc span { font-size: 14px; }
   .up-id-parte { margin-top: 10px; }
+  .up-tm table { min-width: 940px; font-size: 14px; }
+  .up-tm thead th:nth-child(1) { width: 150px; }
+  .up-tm tbody th, .up-tm thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--up-papel-claro); box-shadow: 1px 0 0 var(--up-filete); }
+  .up-tm thead th:first-child { background: var(--up-papel-mesa); }
+  .up-tm tbody tr { height: 44px; }
   .up-id-enc { align-items: center; margin-bottom: -4px; }
   .up-id h4 { font-size: 15px; }
   .up-id-enc .up-hoy-mas { margin: -6px 0; }
