@@ -490,7 +490,7 @@ function Mesa({ material, pieza, variantes, alCambiar }) {
       if (!await guardar()) throw new Error('hay cambios sin guardar')
       const { data: vs, error: e0 } = await supabase.from('up_variantes').select(COLUMNAS_VARIANTE).eq('pieza_madre_id', pieza.id)
       if (e0) throw new Error(e0.message)
-      const nuevas = filasDeSalida(vs, { titulo: mesa.titulo.trim() || pieza.titulo, fecha, portada: pieza.portada })
+      const nuevas = filasDeSalida(vs, { titulo: mesa.titulo.trim() || pieza.titulo, fecha, portada: pieza.portada, proyecto: material.proyecto })
       const { error: e1 } = await supabase.from('up_salidas').upsert(nuevas, { onConflict: 'variante_id' })
       if (e1) throw new Error(e1.message)
       const { error: e2 } = await supabase.from('up_variantes').update({ estado: 'enviada' }).in('id', nuevas.map(n => n.variante_id))
