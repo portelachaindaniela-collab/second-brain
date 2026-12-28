@@ -1,6 +1,5 @@
 // Correo de Second Brain (sin React, con tests): agrupa los correos en hilos y arma la lista de a quién escribir.
 // Un correo: { id, de, para, asunto, cuerpo, hilo_id, mision_id, leido, creado }. de / para: 'daniela' o un agente.
-import { AGENTES_UP } from '../supabase/functions/_shared/oficina.mjs'
 
 export const DANIELA = 'daniela'
 export const MARIA = 'trabajadores:maria'
@@ -43,7 +42,6 @@ export const sinLeer = (correos = []) => correos.filter(c => c.para === DANIELA 
 export function destinatarios({ trabajadores = [], pdg = [] } = {}) {
   const lista = [
     ...trabajadores.map(t => ({ id: `trabajadores:${t.clave}`, nombre: t.nombre, equipo: 'Trabajadores' })),
-    ...Object.entries(AGENTES_UP).map(([clave, a]) => ({ id: `up:${clave}`, nombre: a.nombre, equipo: 'UP' })),
     ...pdg.map(a => ({ id: `pdg:${a.clave}`, nombre: a.nombre, equipo: (a.orden ?? 0) >= 100 ? 'Marketing de PDG' : 'PDG comercial' })),
   ]
   const maria = lista.find(x => x.id === MARIA)

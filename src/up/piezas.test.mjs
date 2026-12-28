@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mezcla, desvios, partesDe, vistaDe, cortar, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial, fechaHoja, detalleHoja } from './piezas.mjs'
+import { mezcla, desvios, partesDe, vistaDe, cortar, ordenarVariantes, tipoDeArchivo, mananaIso, estadoMaterial, fechaHoja, detalleHoja } from './piezas.mjs'
 
 const P = pilares => pilares.map(pilar => ({ pilar }))
 
@@ -20,25 +20,6 @@ test('partes de cada variante', () => {
 
 test('orden de las variantes', () => {
   assert.deepEqual(ordenarVariantes([{ red: 'web', nombre: '' }, { red: 'x', nombre: '' }, { red: 'otra', nombre: 'Threads' }]).map(v => v.red), ['x', 'web', 'otra'])
-})
-
-const v = (id, red, estado = 'aprobada', nombre = '') => ({ id, red, estado, nombre })
-const datos = { pieza: 'Clausura', material: 'Ebook', fecha: '2026-12-28' }
-
-test('envío: un día con LinkedIn, X y carrusel; el reel aparte; web queda afuera', () => {
-  const r = planDeEnvio([v(1, 'x'), v(2, 'video'), v(3, 'instagram'), v(4, 'linkedin'), v(5, 'web'), v(6, 'x', 'borrador', '')], datos)
-  assert.equal(r.dias.length, 2)
-  assert.deepEqual(r.dias[0].calendario, { fecha: '2026-12-28', tema_semana: 'Ebook', tema_dia: 'Clausura', redes: ['linkedin', 'x', 'instagram'], formato_instagram: 'carrusel' })
-  assert.deepEqual(r.dias[1].calendario.redes, ['instagram'])
-  assert.equal(r.dias[1].calendario.formato_instagram, 'reel')
-  assert.deepEqual(r.fuera.map(x => x.id), [5])
-})
-
-test('envío: solo el video va como reel; nada aprobado, nada que enviar', () => {
-  const r = planDeEnvio([v(2, 'video'), v(1, 'x', 'borrador')], datos)
-  assert.equal(r.dias.length, 1)
-  assert.equal(r.dias[0].calendario.formato_instagram, 'reel')
-  assert.deepEqual(planDeEnvio([v(1, 'x', 'enviada')], datos), { dias: [], fuera: [] })
 })
 
 test('archivos y fecha', () => {

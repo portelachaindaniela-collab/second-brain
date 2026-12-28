@@ -9,8 +9,7 @@ import {
   mensajesCierre, resumenDe, recortar, semanaBA, rutinasPendientes, pedidoRutina, MARCA_RUTINA, resumenSemana, ASUNTO_RESUMEN,
   tareaHacible, pedidoDeTarea, PLAN_TAREAS, OBJETIVO_TAREAS,
 } from "./logic.mjs";
-import { REGLA_PIEZAS } from "../oficina-chat/logic.mjs";
-import { leerNumeros, conPiezas } from "../_shared/salida.ts";
+import { leerNumeros } from "../_shared/salida.ts";
 
 // María directora. Con sesión: { objetivo } crea una misión; { mision_id, indicacion } le suma una indicación de
 // Daniela; { mision_id, accion: 'pausar' | 'seguir' | 'avanzar' }. Con el secreto (cron cada 3 minutos): avanza un paso
@@ -20,7 +19,6 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const env = Deno.env.toObject();
 const TZ = "America/Argentina/Buenos_Aires";
-const hoyISO = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const hoy = () => new Intl.DateTimeFormat("es-AR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
 const ACTIVAS = ["planificando", "trabajando", "cerrando"];
@@ -103,7 +101,7 @@ async function cerrar(m: any) {
   const { data: doc, error } = await admin.from("docs").insert({ owner_id: m.owner_id, title: `Misión de María: ${m.plan.titulo}`, body: documento, tags: ["maria"] }).select("id").single();
   if (error) console.error("maria-directora: no se pudo guardar el doc", error.message);
   const resumen = resumenDe(documento);
-  await correo(m, `Misión: ${m.plan.titulo} — terminada`, `${resumen ? `${resumen}\n\n` : ""}Terminamos. Abajo va el documento completo${doc ? " (también quedó en tus Docs)" : ""}. Las ideas para redes las podés mandar al calendario de UP desde este correo.\n\n---\n\n${documento}`);
+  await correo(m, `Misión: ${m.plan.titulo} — terminada`, `${resumen ? `${resumen}\n\n` : ""}Terminamos. Abajo va el documento completo${doc ? " (también quedó en tus Docs)" : ""}.\n\n---\n\n${documento}`);
   return { estado: "terminada", documento, doc_id: doc?.id ?? null };
 }
 
@@ -136,9 +134,8 @@ async function rutina(owner: string) {
     if (eC) throw new Error(eC.message);
     try {
       const [manual, numeros] = await Promise.all([manualDe(owner), r.numeros ? leerNumeros(admin, owner).catch(() => "") : Promise.resolve("")]);
-      const { texto, ia } = await pensar(proveedoresAgentes(env), mensajesAgentePdg({ manual, agente, cuenta, pedido: r.pedido, hoy: hoy(), reglas: r.piezas ? REGLA_PIEZAS : "", numeros }), 4000, 100000);
-      const final = r.piezas ? await conPiezas(admin, texto, `pdg:${r.clave}`, hoyISO(), owner) : texto;
-      const { error } = await admin.from("pdg_trabajos").update({ texto: final, modelo: ia }).eq("id", candado.id);
+      const { texto, ia } = await pensar(proveedoresAgentes(env), mensajesAgentePdg({ manual, agente, cuenta, pedido: r.pedido, hoy: hoy(), numeros }), 4000, 100000);
+      const { error } = await admin.from("pdg_trabajos").update({ texto, modelo: ia }).eq("id", candado.id);
       if (error) throw new Error(error.message);
     } catch (e) {
       await admin.from("pdg_trabajos").delete().eq("id", candado.id);
@@ -185,11 +182,10 @@ async function hacerTarea(owner: string, equipo: any[]) {
       const agente = equipo.find((a: any) => a.clave === quien.clave);
       const deMarketing = DE_MARKETING.includes(quien.clave);
       const [manual, numeros] = await Promise.all([manualDe(owner), deMarketing ? leerNumeros(admin, owner).catch(() => "") : Promise.resolve("")]);
-      const { texto, ia } = await pensar(proveedoresAgentes(env), mensajesAgentePdg({ manual, agente, cuenta: null, pedido: pedidoDeTarea(t), hoy: hoy(), reglas: deMarketing ? REGLA_PIEZAS : "", numeros }), 4000, 100000);
-      const final = deMarketing ? await conPiezas(admin, texto, `pdg:${quien.clave}`, hoyISO(), owner) : texto;
-      const { error } = await admin.from("pdg_trabajos").insert({ owner_id: owner, cuenta_id: null, agente: quien.clave, pedido: recortar(pedidoDeTarea(t), 4000), texto: final, modelo: ia });
+      const { texto, ia } = await pensar(proveedoresAgentes(env), mensajesAgentePdg({ manual, agente, cuenta: null, pedido: pedidoDeTarea(t), hoy: hoy(), numeros }), 4000, 100000);
+      const { error } = await admin.from("pdg_trabajos").insert({ owner_id: owner, cuenta_id: null, agente: quien.clave, pedido: recortar(pedidoDeTarea(t), 4000), texto, modelo: ia });
       if (error) throw new Error(error.message);
-      nota = `La hizo ${agente.nombre}: está en PDG › Trabajos${/Quedó en el calendario de UP/.test(final) ? " y dejó piezas para aprobar en UP" : ""}.`;
+      nota = `La hizo ${agente.nombre}: está en PDG › Trabajos.`;
     }
     await admin.from("oficina_tareas").update({ estado: "hecha", nota, actualizada: new Date().toISOString() }).eq("id", t.id);
     return { tarea: t.id, quien: quien.clave ?? "maria" };

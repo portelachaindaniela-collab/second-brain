@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agenteTrabajador, agentesUp, agentesPdg, agentesAdmin, teToca, contarEstados, hoyAR, partirId, agentesSistemas, ABIERTA } from './oficina.mjs'
+import { agenteTrabajador, agentesPdg, agentesAdmin, teToca, contarEstados, hoyAR, partirId, agentesSistemas, ABIERTA, nombreDeAgente, sinRetirados } from './oficina.mjs'
 
 const ahora = Date.parse('2026-11-11T15:00:00Z')
 const hace = min => new Date(ahora - min * 60_000).toISOString()
@@ -30,33 +30,6 @@ test('trabajador: pausado, sin corridas y libre', () => {
   assert.equal(a.tareas[0].texto, '4 resultados · 2.5 s')
 })
 
-test('UP: el agente del último paso de una corrida en curso está trabajando; los demás, libres', () => {
-  const corridas = [{ estado: 'corriendo', iniciado_at: hace(3), pasos: [
-    { agente: 'planificador', accion: 'armó el día', at: hace(3) },
-    { agente: 'investigador', accion: 'eligió 3 datos', at: hace(2) },
-    { agente: 'redactor', accion: 'escribiendo LinkedIn', at: hace(1) },
-  ] }]
-  const up = Object.fromEntries(agentesUp(corridas, null, ahora).map(a => [a.clave, a]))
-  assert.equal(up.redactor.estado, 'trabajando')
-  assert.equal(up.redactor.ahora, 'escribiendo LinkedIn')
-  assert.equal(up.planificador.estado, 'libre')
-  assert.equal(up.publicador.estado, 'nuevo')
-  assert.equal(up.noruega.estado, 'nuevo')
-})
-
-test('UP: una falla que marca Noruega va al agente; Noruega sigue libre (hizo su trabajo)', () => {
-  const chequeo = { at: hace(5), estado: 'falla', chequeos: [
-    { id: 'borradores', nombre: 'Borradores de hoy', estado: 'ok', detalle: 'Están todos.' },
-    { id: 'disenador', nombre: 'Diseñador', estado: 'falla', detalle: '1 carrusel espera sus placas.' },
-  ] }
-  const up = Object.fromEntries(agentesUp([], chequeo, ahora).map(a => [a.clave, a]))
-  assert.equal(up.disenador.estado, 'error')
-  assert.match(up.disenador.ahora, /Noruega avisa: 1 carrusel/)
-  assert.equal(up.noruega.estado, 'libre')
-  assert.match(up.noruega.ahora, /Diseñador/)
-  assert.equal(up.noruega.tareas.length, 2)
-})
-
 test('PDG: el último trabajo de cada agente, con su cuenta', () => {
   const agentes = [{ clave: 'marketing', nombre: 'Marketing', rol: 'Prepara contenido. Y más.', orden: 2 }, { clave: 'prospector', nombre: 'Prospector', rol: 'Busca.', orden: 1 }]
   const trabajos = [{ agente: 'prospector', estado: 'borrador', created_at: hace(60), cuenta: { nombre: 'Club A' } }]
@@ -69,27 +42,19 @@ test('PDG: el último trabajo de cada agente, con su cuenta', () => {
   assert.ok(!d.herramientas.includes('Lee la web de la cuenta'))
 })
 
-test('te toca: junta alertas, Noruega, UP y PDG, con los errores primero', () => {
+test('te toca: junta alertas y PDG, con los errores primero', () => {
   const lista = teToca({
     hoy: '2026-11-11',
-    alertas: [{ nivel: 'aviso', texto: 'Canillita: 2 horas sin correr' }],
-    chequeo: { chequeos: [{ id: 'disenador', nombre: 'Diseñador', estado: 'falla', detalle: 'placas atrasadas' }, { id: 'corridas', nombre: 'Corridas', estado: 'ok', detalle: '' }] },
-    piezas: [
-      { fecha: '2026-11-12', estado: 'falta_info' }, { fecha: '2026-11-12', estado: 'falta_info' }, { fecha: '2026-11-13', estado: 'falta_info' },
-      { fecha: '2026-11-01', estado: 'falta_info' },
-      { fecha: '2026-11-11', estado: 'pendiente', tiene_texto: true }, { fecha: '2026-11-11', estado: 'pendiente', tiene_texto: false },
-    ],
+    alertas: [{ nivel: 'aviso', texto: 'Canillita: 2 horas sin correr' }, { nivel: 'error', texto: 'Ópera: falló' }],
     trabajos: [{ agente: 'demo', estado: 'borrador' }, { agente: 'demo', estado: 'aprobado' }],
     cuentas: [{ nombre: 'Liga B', proxima_fecha: '2026-11-10', etapa: 'demo' }, { nombre: 'Club C', proxima_fecha: '2026-11-10', etapa: 'ganada' }],
   })
   assert.equal(lista[0].nivel, 'error')
-  assert.equal(lista[0].agente, 'up:disenador')
+  assert.equal(lista[0].texto, 'Ópera: falló')
   const textos = lista.map(i => i.texto)
-  assert.ok(textos.includes('El Investigador te dejó preguntas para 2 días'))
-  assert.ok(textos.includes('1 borrador espera tu aprobación'))
   assert.ok(textos.includes('PDG: 1 borrador para revisar'))
   assert.ok(textos.some(t => t.startsWith('PDG: 1 cuenta tiene') && t.includes('Liga B') && !t.includes('Club C')))
-  assert.equal(lista.length, 6)
+  assert.equal(lista.length, 4)
 })
 
 test('contar estados', () => {
@@ -98,9 +63,9 @@ test('contar estados', () => {
 
 test('hoy en Buenos Aires y los ids de agente', () => {
   assert.equal(hoyAR(Date.parse('2026-11-12T02:00:00Z')), '2026-11-11')
-  assert.deepEqual(partirId('up:noruega'), { equipo: 'up', clave: 'noruega' })
+  assert.deepEqual(partirId('pdg:femina'), { equipo: 'pdg', clave: 'femina' })
   assert.equal(partirId('otro:x'), null)
-  assert.equal(partirId('up:../x'), null)
+  assert.equal(partirId('pdg:../x'), null)
 })
 
 test('reunión: informe de cada agente con sus datos y lo que necesita', async () => {
@@ -125,7 +90,7 @@ test('armarOficina: las alertas de un trabajador quedan asociadas a él', async 
   const ahora = Date.parse('2026-11-11T15:00:00Z')
   const t = { clave: 'opera', nombre: 'Ópera', tipo: 'scraper', activo: true, color: 'bordo', frecuencia: '0 * * * *', minutos_trabado: 10, created_at: '2026-01-01T00:00:00Z' }
   const d = { trabajadores: [t], corridasPor: { opera: [{ estado: 'error', error: 'HTTP 404', iniciado_at: new Date(ahora - 600000).toISOString(), finalizado_at: new Date(ahora - 590000).toISOString() }] },
-    salud: null, upCorridas: [], chequeo: null, piezas: [], pdgAgentes: [], pdgTrabajos: [], pdgCuentas: [], hoy: '2026-11-11' }
+    salud: null, pdgAgentes: [], pdgTrabajos: [], pdgCuentas: [], hoy: '2026-11-11' }
   const { pendientes } = armarOficina(d, ahora)
   const suya = pendientes.find(p => p.texto.startsWith('Ópera:'))
   assert.equal(suya?.agente, 'trabajadores:opera')
@@ -139,7 +104,6 @@ test('Administración: cada tarea programada con su estado según sus corridas',
     fila('resumen-diario-push', '2026-11-11T10:00:00Z', 'failed', { mensaje: 'timeout' }),
     fila('agenda-dulce-1410', '2026-11-10T17:10:00Z', 'succeeded'),
     fila('agenda-dulce-1900', '2026-11-11T14:59:00Z', 'running'),
-    fila('up-historial', null, null),
     fila('limpiar-historial', '2026-11-01T03:00:00Z', 'succeeded', { activo: false }),
   ]
   const por = Object.fromEntries(agentesAdmin(corridas, ahora).map(a => [a.clave, a]))
@@ -148,17 +112,16 @@ test('Administración: cada tarea programada con su estado según sus corridas',
   assert.equal(por.resumen_diario.estado, 'error')
   assert.match(por.resumen_diario.ahora, /timeout/)
   assert.equal(por.agenda_dulce.estado, 'trabajando', 'la más reciente de sus dos tareas')
-  assert.equal(por.historial_up.estado, 'nuevo')
   assert.equal(por.limpieza.estado, 'pausado')
   assert.ok(Object.values(por).every(a => a.sinCharla && a.equipo === 'admin'))
-  assert.equal(agentesAdmin([], ahora).length, 5)
+  assert.equal(agentesAdmin([], ahora).length, 4)
 })
 
 test('Sistemas: Mesa de entrada, Guardián de claves y Operador con datos reales', async () => {
   const { agentesSistemas, riesgoDe, recomendacion } = await import('./oficina.mjs')
   const ahora = Date.parse('2026-11-11T15:00:00Z')
   const solicitudes = [
-    { id: 1, agente: 'up:noruega', titulo: 'Tokens de API de UP', detalle: '', estado: 'pendiente', creada: '2026-11-11T14:00:00Z' },
+    { id: 1, agente: 'trabajadores:maria', titulo: 'Tokens de API', detalle: '', estado: 'pendiente', creada: '2026-11-11T14:00:00Z' },
     { id: 2, agente: 'trabajadores:maria', titulo: 'Revisar el cron del Publicador', detalle: 'falló dos veces', estado: 'pendiente', creada: '2026-11-11T13:00:00Z' },
     { id: 3, agente: 'trabajadores:maria', titulo: 'Algo viejo', detalle: '', estado: 'hecha', creada: '2026-11-10T13:00:00Z' },
   ]
@@ -166,51 +129,51 @@ test('Sistemas: Mesa de entrada, Guardián de claves y Operador con datos reales
   assert.equal(riesgoDe(solicitudes[1]), 'normal')
   assert.match(recomendacion(solicitudes[0]), /rechazar/)
   const conexiones = [
-    { origen: 'UP · linkedin', nombre: 'D', expira_at: '2026-11-15T00:00:00Z', renovable: false },
+    { origen: 'linkedin', nombre: 'D', expira_at: '2026-11-15T00:00:00Z', renovable: false },
     { origen: 'google', nombre: 'd@x', expira_at: '2026-11-11T14:00:00Z', renovable: true },
   ]
   const operador = [
-    { jobname: 'up-publicador', activo: true, ultima: '2026-11-11T14:45:00Z', estado: 'failed', corridas_24h: 96, fallas_24h: 3 },
+    { jobname: 'agenda-dulce-1410', activo: true, ultima: '2026-11-11T14:45:00Z', estado: 'failed', corridas_24h: 96, fallas_24h: 3 },
     { jobname: 'google-sync', activo: true, ultima: '2026-11-11T14:45:00Z', estado: 'succeeded', corridas_24h: 96, fallas_24h: 0 },
   ]
   const [mesa, guardian, op] = agentesSistemas({ solicitudes, conexiones, operador }, ahora)
   assert.equal(mesa.estado, 'trabajando')
   assert.match(mesa.ahora, /2 pedidos esperan.*1 riesgoso/)
   assert.equal(guardian.estado, 'libre')
-  assert.match(guardian.ahora, /UP · linkedin \(en 3 días\)/)
+  assert.match(guardian.ahora, /linkedin \(en 3 días\)/)
   assert.equal(guardian.porVencer.length, 1, 'Google se renueva sola: no cuenta')
   assert.equal(op.estado, 'error')
-  assert.match(op.ahora, /up-publicador/)
+  assert.match(op.ahora, /agenda-dulce-1410/)
   assert.ok([mesa, guardian, op].every(a => a.equipo === 'sistemas' && a.sinCharla))
-  const vencida = agentesSistemas({ conexiones: [{ origen: 'UP · x', expira_at: '2026-11-01T00:00:00Z', renovable: false }] }, ahora)[1]
+  const vencida = agentesSistemas({ conexiones: [{ origen: 'x', expira_at: '2026-11-01T00:00:00Z', renovable: false }] }, ahora)[1]
   assert.equal(vencida.estado, 'error')
 })
 
 test('Te toca: las tareas de las reuniones que vencen pronto, con su supervisor', async () => {
   const { armarOficina } = await import('./oficina.mjs')
-  const base = { trabajadores: [{ clave: 'maria', nombre: 'María', activo: true, frecuencia: '0 * * * *', tipo: 'orquestador' }], corridasPor: { maria: [] }, salud: null, upCorridas: [], chequeo: null, piezas: [], pdgAgentes: [], pdgTrabajos: [], pdgCuentas: [], hoy: '2026-12-25' }
+  const base = { trabajadores: [{ clave: 'maria', nombre: 'María', activo: true, frecuencia: '0 * * * *', tipo: 'orquestador' }], corridasPor: { maria: [] }, salud: null, pdgAgentes: [], pdgTrabajos: [], pdgCuentas: [], hoy: '2026-12-25' }
   const tareas = [
-    { id: 1, tarea: 'Calendario de enero cargado', area: 'up', responsable: 'up:noruega', vence: '2026-12-27', estado: 'pendiente' },
+    { id: 1, tarea: 'Calendario de enero cargado', area: 'pdg', responsable: 'trabajadores:maria', vence: '2026-12-27', estado: 'pendiente' },
     { id: 2, tarea: 'Revisar textos', area: 'trabajadores', responsable: 'trabajadores:maria', vence: '2026-12-20', estado: 'en_curso' },
-    { id: 3, tarea: 'Lejana', area: 'up', responsable: 'up:noruega', vence: '2027-02-01', estado: 'pendiente' },
-    { id: 4, tarea: 'Ya hecha', area: 'up', responsable: 'up:noruega', vence: '2026-12-20', estado: 'hecha' },
+    { id: 3, tarea: 'Lejana', area: 'pdg', responsable: 'trabajadores:maria', vence: '2027-02-01', estado: 'pendiente' },
+    { id: 4, tarea: 'Ya hecha', area: 'pdg', responsable: 'trabajadores:maria', vence: '2026-12-20', estado: 'hecha' },
   ]
   const { pendientes } = armarOficina({ ...base, tareas }, Date.parse('2026-12-25T15:00:00Z'))
   const deTareas = pendientes.filter(p => p.donde === 'Oficina › Archivo')
   assert.equal(deTareas.length, 2)
   assert.ok(deTareas.some(p => p.nivel === 'error' && /Venció: Revisar textos \(a cargo de María\)/.test(p.texto)))
-  assert.ok(deTareas.some(p => p.nivel === 'aviso' && /Vence el 2026-12-27: Calendario de enero cargado \(a cargo de Noruega\)/.test(p.texto)))
+  assert.ok(deTareas.some(p => p.nivel === 'aviso' && /Vence el 2026-12-27: Calendario de enero cargado \(a cargo de María\)/.test(p.texto)))
 })
 
 test('cuando el equipo termina todas las tareas de un plan, el supervisor pide una reunión para mostrarlo', async () => {
   const { armarOficina } = await import('./oficina.mjs')
-  const base = { trabajadores: [{ clave: 'maria', nombre: 'María', activo: true, frecuencia: '0 * * * *', tipo: 'orquestador' }], corridasPor: { maria: [] }, salud: null, upCorridas: [], chequeo: null, piezas: [], pdgAgentes: [], pdgTrabajos: [], pdgCuentas: [], hoy: '2026-12-25', actas: [{ id: 7, titulo: 'Plan de enero 2027' }] }
-  const t = (id, estado, extra = {}) => ({ id, acta_id: 7, tarea: `T${id}`, area: 'up', responsable: id === 1 ? 'up:redactor' : 'up:disenador', supervisor: 'up:noruega', vence: '2027-01-10', estado, presentada: false, ...extra })
+  const base = { trabajadores: [{ clave: 'maria', nombre: 'María', activo: true, frecuencia: '0 * * * *', tipo: 'orquestador' }], corridasPor: { maria: [] }, salud: null, pdgAgentes: [{ clave: 'copywriting', nombre: 'Redacción' }, { clave: 'video', nombre: 'Video' }], pdgTrabajos: [], pdgCuentas: [], hoy: '2026-12-25', actas: [{ id: 7, titulo: 'Plan de enero 2027' }] }
+  const t = (id, estado, extra = {}) => ({ id, acta_id: 7, tarea: `T${id}`, area: 'pdg', responsable: id === 1 ? 'pdg:copywriting' : 'pdg:video', supervisor: 'trabajadores:maria', vence: '2027-01-10', estado, presentada: false, ...extra })
   const pide = tareas => armarOficina({ ...base, tareas }, Date.parse('2026-12-25T15:00:00Z')).pendientes.filter(p => p.reunion)
   assert.equal(pide([t(1, 'hecha'), t(2, 'en_curso')]).length, 0, 'todavía falta una')
   const [p] = pide([t(1, 'hecha'), t(2, 'hecha')])
-  assert.match(p.texto, /Noruega pide una reunión para mostrarte «Plan de enero 2027»: su equipo terminó 2 tareas/)
-  assert.deepEqual(p.reunion.asistentes, ['up:noruega', 'up:redactor', 'up:disenador'])
+  assert.match(p.texto, /María pide una reunión para mostrarte «Plan de enero 2027»: su equipo terminó 2 tareas/)
+  assert.deepEqual(p.reunion.asistentes, ['trabajadores:maria', 'pdg:copywriting', 'pdg:video'])
   assert.deepEqual(p.reunion.tareas, [1, 2])
   assert.equal(pide([t(1, 'hecha', { presentada: true }), t(2, 'hecha', { presentada: true })]).length, 0, 'ya se mostró')
 })
@@ -247,9 +210,9 @@ test('propuestas del día: una vez por día; recomendación según el tipo de pe
 test('calendario de la oficina: reuniones, agendadas, por aprobar y vencimientos, en la grilla del mes', async () => {
   const { eventosOficina, mesOficina, mesVecino, reunionesAgendadas } = await import('./oficina.mjs')
   const solicitudes = [
-    { id: 1, estado: 'aprobada', titulo: 'Ver el plan', accion: { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['up:noruega'], tema: 'Plan de enero' } },
+    { id: 1, estado: 'aprobada', titulo: 'Ver el plan', accion: { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['trabajadores:maria'], tema: 'Plan de enero' } },
     { id: 2, estado: 'pendiente', titulo: 'Campaña', accion: { tipo: 'reunion', fecha: '2026-11-21', asistentes: ['pdg:marketing'], tema: 'Campaña PDG' } },
-    { id: 3, estado: 'hecha', titulo: 'Vieja', accion: { tipo: 'reunion', fecha: '2026-11-02', asistentes: ['up:noruega'] } },
+    { id: 3, estado: 'hecha', titulo: 'Vieja', accion: { tipo: 'reunion', fecha: '2026-11-02', asistentes: ['trabajadores:maria'] } },
     { id: 4, estado: 'aprobada', titulo: 'Código', accion: { tipo: 'programar' } },
   ]
   const ev = eventosOficina({
@@ -272,27 +235,27 @@ test('calendario de la oficina: reuniones, agendadas, por aprobar y vencimientos
 
 test('Te toca: la reunión agendada aparece el día que toca, para convocarla con su tema', async () => {
   const { armarOficina } = await import('./oficina.mjs')
-  const base = { trabajadores: [], corridasPor: {}, upCorridas: [], chequeo: null, piezas: [], pdgAgentes: [], pdgTrabajos: [], pdgCuentas: [], admin: [], conexiones: [], operador: [], tareas: [], actas: [], hoy: '2026-11-20' }
-  const solicitudes = [{ id: 1, agente: 'up:noruega', estado: 'aprobada', titulo: 'Ver el plan', detalle: 'Les muestro el avance', accion: { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['up:noruega', 'up:planificador', 'pdg:fantasma'], tema: 'Plan de enero' } },
-    { id: 2, agente: 'up:noruega', estado: 'aprobada', titulo: 'Más adelante', accion: { tipo: 'reunion', fecha: '2026-11-25', asistentes: ['up:noruega'], tema: 'Otra' } }]
+  const base = { trabajadores: [{ clave: 'maria', nombre: 'María', activo: true, frecuencia: '0 * * * *', tipo: 'orquestador' }], corridasPor: { maria: [] }, pdgAgentes: [{ clave: 'copywriting', nombre: 'Redacción' }], pdgTrabajos: [], pdgCuentas: [], admin: [], conexiones: [], operador: [], tareas: [], actas: [], hoy: '2026-11-20' }
+  const solicitudes = [{ id: 1, agente: 'trabajadores:maria', estado: 'aprobada', titulo: 'Ver el plan', detalle: 'Les muestro el avance', accion: { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['trabajadores:maria', 'pdg:copywriting', 'pdg:fantasma'], tema: 'Plan de enero' } },
+    { id: 2, agente: 'trabajadores:maria', estado: 'aprobada', titulo: 'Más adelante', accion: { tipo: 'reunion', fecha: '2026-11-25', asistentes: ['trabajadores:maria'], tema: 'Otra' } }]
   const { pendientes } = armarOficina({ ...base, solicitudes }, Date.parse('2026-11-20T15:00:00Z'))
   const r = pendientes.filter(p => p.reunion)
   assert.equal(r.length, 1)
-  assert.match(r[0].texto, /^Hoy: reunión «Plan de enero», la pidió Noruega\./)
-  assert.deepEqual(r[0].reunion, { asistentes: ['up:noruega', 'up:planificador'], solicitud: 1, tema: 'Plan de enero', detalle: 'Les muestro el avance', pidio: 'up:noruega' })
+  assert.match(r[0].texto, /^Hoy: reunión «Plan de enero», la pidió María\./)
+  assert.deepEqual(r[0].reunion, { asistentes: ['trabajadores:maria', 'pdg:copywriting'], solicitud: 1, tema: 'Plan de enero', detalle: 'Les muestro el avance', pidio: 'trabajadores:maria' })
 })
 
 test('pedidos como hojas de Excel: una por agente, las que esperan respuesta primero', async () => {
   const { hojasDePedidos } = await import('./oficina.mjs')
   const p = (id, agente, estado, creada) => ({ id, agente, estado, creada, titulo: `p${id}` })
   const hojas = hojasDePedidos([
-    p(1, 'up:noruega', 'hecha', '2026-11-13T10:00:00Z'), p(2, 'up:noruega', 'pendiente', '2026-11-10T10:00:00Z'),
-    p(3, 'up:noruega', 'aprobada', '2026-11-12T10:00:00Z'), p(4, 'up:noruega', 'pendiente', '2026-11-11T10:00:00Z'),
+    p(1, 'pdg:video', 'hecha', '2026-11-13T10:00:00Z'), p(2, 'pdg:video', 'pendiente', '2026-11-10T10:00:00Z'),
+    p(3, 'pdg:video', 'aprobada', '2026-11-12T10:00:00Z'), p(4, 'pdg:video', 'pendiente', '2026-11-11T10:00:00Z'),
     p(5, 'trabajadores:maria', 'pendiente', '2026-11-13T09:00:00Z'),
     p(6, 'trabajadores:canillita', 'rechazada', '2026-11-13T11:00:00Z'),
     p(7, 'pdg:femina', 'hecha', '2026-11-01T11:00:00Z'),
   ])
-  assert.deepEqual(hojas.map(h => [h.agente, h.pendientes]), [['up:noruega', 2], ['trabajadores:maria', 1], ['trabajadores:canillita', 0], ['pdg:femina', 0]])
+  assert.deepEqual(hojas.map(h => [h.agente, h.pendientes]), [['pdg:video', 2], ['trabajadores:maria', 1], ['trabajadores:canillita', 0], ['pdg:femina', 0]])
   assert.deepEqual(hojas[0].pedidos.map(x => x.id), [4, 2, 3, 1], 'pendientes (lo más nuevo arriba), en marcha, cerrados')
   assert.deepEqual(hojasDePedidos([]), [])
 })
@@ -300,21 +263,21 @@ test('pedidos como hojas de Excel: una por agente, las que esperan respuesta pri
 test('encuentros a pie: el agente cercano dice lo que tiene para Daniela, una cosa por vez', async () => {
   const { encuentroCon, primerEncuentro } = await import('./oficina.mjs')
   const solicitudes = [
-    { id: 1, agente: 'up:noruega', estado: 'pendiente', titulo: 'Revisar las placas', creada: '2026-11-13T10:00:00Z', accion: { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['up:noruega'], tema: 'Revisar las placas' } },
-    { id: 2, agente: 'up:noruega', estado: 'pendiente', titulo: 'Pantalla de métricas', creada: '2026-11-13T12:00:00Z', origen: 'propuesta', accion: { tipo: 'programar' } },
+    { id: 1, agente: 'trabajadores:maria', estado: 'pendiente', titulo: 'Revisar las placas', creada: '2026-11-13T10:00:00Z', accion: { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['trabajadores:maria'], tema: 'Revisar las placas' } },
+    { id: 2, agente: 'trabajadores:maria', estado: 'pendiente', titulo: 'Pantalla de métricas', creada: '2026-11-13T12:00:00Z', origen: 'propuesta', accion: { tipo: 'programar' } },
     { id: 3, agente: 'trabajadores:canillita', estado: 'aprobada', titulo: 'Ya aprobado', creada: '2026-11-13T12:00:00Z' },
   ]
-  const pendientes = [{ agente: 'up:investigador', texto: 'El Investigador te dejó preguntas para 1 día' }]
-  const e = encuentroCon('up:noruega', { solicitudes, pendientes })
+  const pendientes = [{ agente: 'pdg:investigador', texto: 'El Investigador te dejó preguntas para 1 día' }]
+  const e = encuentroCon('trabajadores:maria', { solicitudes, pendientes })
   assert.equal(e.pedido.id, 2, 'lo más nuevo primero')
   assert.match(e.texto, /^¿Tenés un minuto\? Se me ocurrió algo: «Pantalla de métricas»\. Necesita código.*\(Y tengo 1 cosa más para cuando puedas\.\)$/)
-  const r = encuentroCon('up:noruega', { solicitudes, pendientes }, new Set(['p2']))
+  const r = encuentroCon('trabajadores:maria', { solicitudes, pendientes }, new Set(['p2']))
   assert.match(r.texto, /Quería armar una reunión: «Revisar las placas», para el viernes, 20 de noviembre\./)
   assert.equal(encuentroCon('trabajadores:canillita', { solicitudes, pendientes }), null, 'lo aprobado no se repite')
-  assert.match(encuentroCon('up:investigador', { solicitudes, pendientes }).texto, /^Daniela, una cosa: El Investigador te dejó preguntas/)
-  assert.equal(encuentroCon('up:investigador', { solicitudes, pendientes }, new Set(['aEl Investigador te dejó preguntas para 1 día'])), null)
+  assert.match(encuentroCon('pdg:investigador', { solicitudes, pendientes }).texto, /^Daniela, una cosa: El Investigador te dejó preguntas/)
+  assert.equal(encuentroCon('pdg:investigador', { solicitudes, pendientes }, new Set(['aEl Investigador te dejó preguntas para 1 día'])), null)
   // Entre los cercanos, habla el primero que tenga algo.
-  assert.equal(primerEncuentro(['trabajadores:canillita', 'up:investigador', 'up:noruega'], { solicitudes, pendientes }).id, 'up:investigador')
+  assert.equal(primerEncuentro(['trabajadores:canillita', 'pdg:investigador', 'trabajadores:maria'], { solicitudes, pendientes }).id, 'pdg:investigador')
   assert.equal(primerEncuentro([], { solicitudes, pendientes }), null)
 })
 
@@ -333,11 +296,11 @@ test('reuniones internas: cuál toca y cómo se ven en el calendario', async () 
 
 test('encuentros: «ahora no» lo frena un rato y después el agente te lo vuelve a decir', async () => {
   const { primerEncuentro, pospuestos, POSPONER_ENCUENTRO_MS } = await import('./oficina.mjs')
-  const datos = { solicitudes: [{ id: 7, agente: 'up:noruega', titulo: 'Frenar la pieza', estado: 'pendiente', creada: '2026-11-15T12:00:00Z' }] }
+  const datos = { solicitudes: [{ id: 7, agente: 'trabajadores:maria', titulo: 'Frenar la pieza', estado: 'pendiente', creada: '2026-11-15T12:00:00Z' }] }
   const t0 = Date.parse('2026-11-15T13:00:00Z')
   const despues = new Map([['p7', t0 + POSPONER_ENCUENTRO_MS]])
-  assert.equal(primerEncuentro(['up:noruega'], datos, pospuestos(despues, t0 + 60_000)), null)
-  assert.equal(primerEncuentro(['up:noruega'], datos, pospuestos(despues, t0 + POSPONER_ENCUENTRO_MS + 1))?.clave, 'p7')
+  assert.equal(primerEncuentro(['trabajadores:maria'], datos, pospuestos(despues, t0 + 60_000)), null)
+  assert.equal(primerEncuentro(['trabajadores:maria'], datos, pospuestos(despues, t0 + POSPONER_ENCUENTRO_MS + 1))?.clave, 'p7')
 })
 
 test('visita: si el agente dice que va a tu oficina, camina hasta ahí', async () => {
@@ -354,19 +317,19 @@ test('visita: si el agente dice que va a tu oficina, camina hasta ahí', async (
 
 test('golpear la puerta: de a uno, con pausa y sin repetir', async () => {
   const { quienGolpea, ENTRE_GOLPES_MS } = await import('./oficina.mjs')
-  const datos = { solicitudes: [{ id: 3, agente: 'up:noruega', titulo: 'Frenar la pieza', estado: 'pendiente', creada: '2026-11-15T12:00:00Z' }] }
+  const datos = { solicitudes: [{ id: 3, agente: 'trabajadores:maria', titulo: 'Frenar la pieza', estado: 'pendiente', creada: '2026-11-15T12:00:00Z' }] }
   const t = Date.parse('2026-11-15T13:00:00Z')
-  assert.equal(quienGolpea(['pdg:femina', 'up:noruega'], datos, new Set(), 0, t)?.id, 'up:noruega')
-  assert.equal(quienGolpea(['up:noruega'], datos, new Set(), t - 60_000, t), null)
-  assert.equal(quienGolpea(['up:noruega'], datos, new Set(['p3']), t - ENTRE_GOLPES_MS - 1, t), null)
+  assert.equal(quienGolpea(['pdg:femina', 'trabajadores:maria'], datos, new Set(), 0, t)?.id, 'trabajadores:maria')
+  assert.equal(quienGolpea(['trabajadores:maria'], datos, new Set(), t - 60_000, t), null)
+  assert.equal(quienGolpea(['trabajadores:maria'], datos, new Set(['p3']), t - ENTRE_GOLPES_MS - 1, t), null)
 })
 
 test('pasillo: el mismo agente no te para de nuevo enseguida', async () => {
   const { puedenPararte, ENTRE_ENCUENTROS_MS } = await import('./oficina.mjs')
   const t = Date.parse('2026-11-15T13:00:00Z')
-  const ultimos = new Map([['up:noruega', t - 60_000]])
-  assert.deepEqual(puedenPararte(['up:noruega', 'pdg:femina'], ultimos, t), ['pdg:femina'])
-  assert.deepEqual(puedenPararte(['up:noruega'], ultimos, t + ENTRE_ENCUENTROS_MS), ['up:noruega'])
+  const ultimos = new Map([['trabajadores:maria', t - 60_000]])
+  assert.deepEqual(puedenPararte(['trabajadores:maria', 'pdg:femina'], ultimos, t), ['pdg:femina'])
+  assert.deepEqual(puedenPararte(['trabajadores:maria'], ultimos, t + ENTRE_ENCUENTROS_MS), ['trabajadores:maria'])
 })
 
 test('llamarlo: si le pedís que venga a tu oficina, va', async () => {
@@ -383,33 +346,33 @@ test('llamarlo: si le pedís que venga a tu oficina, va', async () => {
 test('visitas: pueden venir varios a la vez', async () => {
   const { sumarVisita, escenaDeVisitas, VISITA_MS } = await import('./oficina.mjs')
   let v = sumarVisita([], 'pdg:femina', false, 1000)
-  v = sumarVisita(v, 'up:noruega', true, 2000)
-  assert.deepEqual(escenaDeVisitas(v), { id: 1000, agentes: ['pdg:femina', 'up:noruega'], desdePuerta: ['up:noruega'], destino: 'oficina' })
+  v = sumarVisita(v, 'trabajadores:maria', true, 2000)
+  assert.deepEqual(escenaDeVisitas(v), { id: 1000, agentes: ['pdg:femina', 'trabajadores:maria'], desdePuerta: ['trabajadores:maria'], destino: 'oficina' })
   // Si Femina vuelve a decir que viene, se queda más rato y no cambia el orden ni la escena.
   const v2 = sumarVisita(v, 'pdg:femina', false, 5000)
   assert.equal(v2.find(x => x.agente === 'pdg:femina').hasta, 5000 + VISITA_MS)
-  assert.deepEqual(escenaDeVisitas(v2).agentes, ['pdg:femina', 'up:noruega'])
+  assert.deepEqual(escenaDeVisitas(v2).agentes, ['pdg:femina', 'trabajadores:maria'])
   assert.equal(escenaDeVisitas([]), null)
 })
 
 test('el que pidió una reunión aprobada te viene a buscar para arrancarla', async () => {
   const { encuentroCon } = await import('./oficina.mjs')
-  const reunion = { asistentes: ['up:noruega', 'up:redactor'], solicitud: 9, tema: 'Calendario de enero', pidio: 'up:noruega' }
-  const pendientes = [{ agente: 'up:noruega', texto: 'Algo de antes' }, { agente: 'up:noruega', texto: 'Hoy: reunión «Calendario de enero», la pidió Noruega.', reunion }]
-  const e = encuentroCon('up:noruega', { solicitudes: [], pendientes })
+  const reunion = { asistentes: ['trabajadores:maria', 'pdg:copywriting'], solicitud: 9, tema: 'Calendario de enero', pidio: 'trabajadores:maria' }
+  const pendientes = [{ agente: 'trabajadores:maria', texto: 'Algo de antes' }, { agente: 'trabajadores:maria', texto: 'Hoy: reunión «Calendario de enero», la pidió María.', reunion }]
+  const e = encuentroCon('trabajadores:maria', { solicitudes: [], pendientes })
   assert.equal(e.tipo, 'reunion')
   assert.deepEqual(e.reunion, reunion)
   assert.match(e.texto, /¿Arrancamos la reunión «Calendario de enero»\?/)
-  assert.equal(encuentroCon('up:noruega', { solicitudes: [], pendientes }, new Set([e.clave])).texto, 'Daniela, una cosa: Algo de antes')
+  assert.equal(encuentroCon('trabajadores:maria', { solicitudes: [], pendientes }, new Set([e.clave])).texto, 'Daniela, una cosa: Algo de antes')
 })
 
 test('comunicados: lo tuyo, lo de las reuniones y los avisos, lo más nuevo primero', async () => {
   const { comunicados } = await import('./oficina.mjs')
-  const agentes = [{ id: 'pdg:femina', nombre: 'Femina' }, { id: 'up:noruega', nombre: 'Noruega (madre)' }, { id: 'trabajadores:canillita', nombre: 'Canillita', estado: 'error', ahora: 'no pudo leer los diarios' }]
+  const agentes = [{ id: 'pdg:femina', nombre: 'Femina' }, { id: 'trabajadores:maria', nombre: 'María (madre)' }, { id: 'trabajadores:canillita', nombre: 'Canillita', estado: 'error', ahora: 'no pudo leer los diarios' }]
   const lista = comunicados({
     general: [{ id: 1, tipo: 'comunicado', autor: 'daniela', texto: 'Desde hoy, los viernes no hay reuniones.', creado: '2026-11-15T10:00:00Z' },
       { id: 3, tipo: 'charla', autor: 'daniela', texto: 'hola', creado: '2026-11-15T11:00:00Z' }],
-    solicitudes: [{ id: 7, agente: 'up:noruega', titulo: 'Calendario de enero', estado: 'aprobada', decidida: '2026-11-14T12:00:00Z' }, { id: 8, agente: 'up:noruega', titulo: 'Otra', estado: 'pendiente' }],
+    solicitudes: [{ id: 7, agente: 'trabajadores:maria', titulo: 'Calendario de enero', estado: 'aprobada', decidida: '2026-11-14T12:00:00Z' }, { id: 8, agente: 'trabajadores:maria', titulo: 'Otra', estado: 'pendiente' }],
     actas: [{ id: 4, fin: '2026-11-13T15:00:00Z', titulo: 'Plan de redes', plan: { decisiones: ['Tres posts por semana'] } }],
     tareas: [{ id: 5, estado: 'hecha', actualizada: '2026-11-12T10:00:00Z', responsable: 'pdg:femina', tarea: 'Buscar 5 cuentas' }],
     agentes,
@@ -430,14 +393,29 @@ test('agentesPdg: los de marketing (orden 100 o más) aparecen siempre, en la is
 
 test('Operador: una Action que falla lo pone en rojo, la explica y va a «Te toca»; las tareas cerradas no cuentan', () => {
   const [, , op] = agentesSistemas({ github: [
-    { workflow: 'up-disenador.yml', nombre: 'UP · Diseñador', conclusion: 'failure', at: '2026-12-08T20:55:00Z', breve: 'No se pudo instalar Chromium', explicacion: 'GitHub cambió de Ubuntu.', solicitud_id: 7 },
+    { workflow: 'radar.yml', nombre: 'Radar', conclusion: 'failure', at: '2026-12-08T20:55:00Z', breve: 'No se pudo instalar Chromium', explicacion: 'GitHub cambió de Ubuntu.', solicitud_id: 7 },
     { workflow: 'deploy-pages.yml', nombre: 'Publicar en GitHub Pages', conclusion: 'success' },
   ] })
   assert.equal(op.estado, 'error')
-  assert.match(op.ahora, /«UP · Diseñador» \(No se pudo instalar Chromium\)/)
-  assert.equal(op.tareas[0].texto, 'Action «UP · Diseñador»: GitHub cambió de Ubuntu.')
-  assert.deepEqual(op.actionsFallando.map(g => g.workflow), ['up-disenador.yml'])
+  assert.match(op.ahora, /«Radar» \(No se pudo instalar Chromium\)/)
+  assert.equal(op.tareas[0].texto, 'Action «Radar»: GitHub cambió de Ubuntu.')
+  assert.deepEqual(op.actionsFallando.map(g => g.workflow), ['radar.yml'])
   const [, , sano] = agentesSistemas({ github: [{ workflow: 'a.yml', nombre: 'A', conclusion: 'success' }] })
   assert.notEqual(sano.estado, 'error')
   assert.deepEqual(ABIERTA, ['pendiente', 'en_curso'])
+})
+
+test('los agentes de UP que ya no están: su historia se lee con el nombre y lo que dejaron abierto no se muestra', () => {
+  assert.equal(nombreDeAgente([], 'up:noruega'), 'Noruega')
+  assert.equal(nombreDeAgente([{ id: 'trabajadores:google_sync', nombre: 'Google (calendario y mail)' }], 'trabajadores:google_sync'), 'Google')
+  assert.equal(nombreDeAgente([], 'pdg:nuevo'), 'pdg:nuevo')
+  const d = sinRetirados({
+    hoy: '2026-12-28',
+    solicitudes: [{ id: 1, agente: 'up:noruega', estado: 'pendiente' }, { id: 2, agente: 'up:noruega', estado: 'hecha' }, { id: 3, agente: 'pdg:femina', estado: 'pendiente' }],
+    tareas: [{ id: 1, responsable: 'up:redactor', estado: 'pendiente' }, { id: 2, responsable: 'up:redactor', estado: 'cerrada' }, { id: 3, responsable: 'trabajadores:maria', estado: 'pendiente' }],
+    conexiones: [{ origen: 'UP · linkedin' }, { origen: 'google' }],
+    github: [{ workflow: 'up-disenador.yml' }, { workflow: 'deploy-pages.yml' }],
+  })
+  assert.deepEqual([d.solicitudes.map(x => x.id), d.tareas.map(x => x.id)], [[2, 3], [2, 3]])
+  assert.deepEqual([d.conexiones.length, d.github.length, d.hoy], [1, 1, '2026-12-28'])
 })

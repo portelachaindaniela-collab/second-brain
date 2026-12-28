@@ -40,8 +40,8 @@ async function probarBS67() {
     if (!clave) return "sin_clave";
     try { return (await pedir(clave)).ok ? "ok" : "error"; } catch { return "error"; }
   };
-  const [chat, up, groq, openrouter, gemini] = await Promise.all([
-    funcion("bs67-chat"), funcion("up-asistente"),
+  const [chat, groq, openrouter, gemini] = await Promise.all([
+    funcion("bs67-chat"),
     ia(Deno.env.get("GROQ_API_KEY"), c => fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${c}` }, signal: AbortSignal.timeout(15000) })),
     ia(Deno.env.get("OPENROUTER_API_KEY"), async c => {
       const pedir = (ruta: string) => fetch(`https://openrouter.ai/api/v1/${ruta}`, { headers: { Authorization: `Bearer ${c}` }, signal: AbortSignal.timeout(15000) });
@@ -52,7 +52,7 @@ async function probarBS67() {
     }),
     ia(Deno.env.get("GEMINI_API_KEY_BS67"), c => fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${c}`, { signal: AbortSignal.timeout(15000) })),
   ]);
-  return { funciones: { "bs67-chat": chat, "up-asistente": up }, ias: { groq, openrouter, gemini } };
+  return { funciones: { "bs67-chat": chat }, ias: { groq, openrouter, gemini } };
 }
 
 async function consolidar(admin: any, ownerId: string) {

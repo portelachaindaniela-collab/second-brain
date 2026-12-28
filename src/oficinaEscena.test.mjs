@@ -5,7 +5,6 @@ import { planoOficina, poseDe, DESCANSO, MARIA, FONDO_SALA } from './oficinaEsce
 const agentes = [
   { id: MARIA, equipo: 'trabajadores' },
   ...Array.from({ length: 8 }, (_, i) => ({ id: `trabajadores:${i}`, equipo: 'trabajadores' })),
-  ...Array.from({ length: 7 }, (_, i) => ({ id: `up:${i}`, equipo: 'up' })),
   ...Array.from({ length: 6 }, (_, i) => ({ id: `pdg:${i}`, equipo: 'pdg' })),
   ...Array.from({ length: 5 }, (_, i) => ({ id: `admin:${i}`, equipo: 'admin' })),
   ...Array.from({ length: 3 }, (_, i) => ({ id: `sistemas:${i}`, equipo: 'sistemas' })),
@@ -35,15 +34,15 @@ test('las zonas no se pisan y entran en el salón; hay rincón de descanso', () 
 
 test('dos filas enfrentadas: la de atrás mira adelante y la de adelante mira atrás', () => {
   const p = planoOficina(agentes)
-  const up = p.puestos.filter(x => x.equipo === 'up')
-  assert.deepEqual(up.map(x => x.mira).slice(0, 2), [0, Math.PI])
-  assert.equal(new Set(up.map(x => x.z)).size, 2)
+  const pdg = p.puestos.filter(x => x.equipo === 'pdg')
+  assert.deepEqual(pdg.map(x => x.mira).slice(0, 2), [0, Math.PI])
+  assert.equal(new Set(pdg.map(x => x.z)).size, 2)
 })
 
 test('un equipo de uno solo queda en una fila; los equipos desconocidos van al final', () => {
-  const p = planoOficina([{ id: 'x:1', equipo: 'otro' }, { id: 'up:1', equipo: 'up' }])
-  assert.deepEqual(p.zonas.map(z => z.equipo), ['up', 'otro', 'descanso', 'oficina-daniela'])
-  assert.equal(p.puestos.find(x => x.id === 'up:1').mira, 0)
+  const p = planoOficina([{ id: 'x:1', equipo: 'otro' }, { id: 'pdg:1', equipo: 'pdg' }])
+  assert.deepEqual(p.zonas.map(z => z.equipo), ['pdg', 'otro', 'descanso', 'oficina-daniela'])
+  assert.equal(p.puestos.find(x => x.id === 'pdg:1').mira, 0)
 })
 
 test('es siempre igual para los mismos agentes', () => {
@@ -68,7 +67,7 @@ test('poseDe: cada estado y el café de los libres', () => {
 test('varianteDe: María es mujer, siempre el mismo muñequito', async () => {
   const { varianteDe } = await import('./oficinaEscena.mjs')
   assert.ok([1, 2].includes(varianteDe('trabajadores:maria').pelo))
-  assert.deepEqual(varianteDe('up:redactor'), varianteDe('up:redactor'))
+  assert.deepEqual(varianteDe('pdg:copywriting'), varianteDe('pdg:copywriting'))
 })
 
 test('María en su oficina, vos en la tuya, a la derecha de las islas', () => {
@@ -84,7 +83,7 @@ test('María en su oficina, vos en la tuya, a la derecha de las islas', () => {
 })
 
 test('sin María no hay oficina de María', () => {
-  const p = planoOficina([{ id: 'up:1', equipo: 'up' }])
+  const p = planoOficina([{ id: 'pdg:1', equipo: 'pdg' }])
   assert.ok(!p.zonas.some(z => z.equipo === 'oficina-maria'))
 })
 

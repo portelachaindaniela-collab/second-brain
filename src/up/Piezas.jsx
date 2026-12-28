@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase.js'
-import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, vistaDe, cortar, CORTE_LINKEDIN, CORTE_CAPTION, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial, fechaHoja, detalleHoja } from './piezas.mjs'
-import { REDES_MESA, NOMBRE_MESA, FUENTE_PROPIA, abrirMesa, modoDe, seguirTexto, escribirPropia, volverAlEditor, tieneEditor, cambiaConElTexto, avisoDeLargo, contenidoParaCalendario, piezaInicial } from './mesa.mjs'
+import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, vistaDe, cortar, CORTE_LINKEDIN, CORTE_CAPTION, tipoDeArchivo, mananaIso, estadoMaterial, fechaHoja, detalleHoja } from './piezas.mjs'
+import { REDES_MESA, NOMBRE_MESA, FUENTE_PROPIA, abrirMesa, modoDe, seguirTexto, escribirPropia, volverAlEditor, tieneEditor, cambiaConElTexto, avisoDeLargo, piezaInicial } from './mesa.mjs'
+import { largoX, MAX_X } from '../../supabase/functions/_shared/largoX.mjs'
+import { filasDeSalida } from './hoy.mjs'
 
 // Piezas: de un material (PDF, texto o link) el editor propone piezas; de cada pieza salen sus variantes por red.
-// Las variantes aprobadas pasan al calendario y siguen el flujo de siempre en Esta semana.
+// Las variantes aprobadas se mandan a «Hoy» con el día en que salen.
 const BUCKET = 'up-materiales'
 const dos = n => String(n).padStart(2, '0')
 
@@ -210,7 +212,7 @@ function VistaRed({ v, entero }) {
           <div className="up-rd-tw-cuerpo">
             <div><b>Daniela Portela Chain</b> <span className="up-rd-gris">@danielachain · {i + 1}/{d.posts.length}</span></div>
             <p>{p}</p>
-            <div className={'up-rd-cuenta' + (p.length > 280 ? ' mal' : '')}>{p.length}/280</div>
+            <div className={'up-rd-cuenta' + (largoX(p) > MAX_X ? ' mal' : '')}>{largoX(p)}/{MAX_X}</div>
           </div>
         </div>
       ))}
@@ -271,7 +273,7 @@ function Variante({ v, alCambiar }) {
   const nombre = v.red === 'otra' ? v.nombre : NOMBRE_VARIANTE[v.red]
   return (
     <article className="up-pz-var">
-      <div className="up-pz-var-cab">{nombre}<span className={enviada || v.estado === 'aprobada' ? 'e-aprobado' : ''}>{enviada ? 'En el calendario' : v.estado === 'aprobada' ? 'Aprobada' : 'Borrador'}</span></div>
+      <div className="up-pz-var-cab">{nombre}<span className={enviada || v.estado === 'aprobada' ? 'e-aprobado' : ''}>{enviada ? 'Mandada' : v.estado === 'aprobada' ? 'Aprobada' : 'Borrador'}</span></div>
       {v.contenido?.formato && v.red === 'otra' && <div className="up-pz-var-formato">{v.contenido.formato}</div>}
       {editando
         ? <textarea className="up-pz-var-texto" value={texto} onChange={e => setTexto(e.target.value)} />
@@ -295,9 +297,9 @@ const fechaDia = iso => {
   const [a, m, d] = iso.split('-').map(Number)
   return new Date(a, m - 1, d).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
 }
-const COLUMNAS_VARIANTE = 'id, red, nombre, texto, contenido, alertas, estado, updated_at, calendario_id, up_calendario(fecha)'
+const COLUMNAS_VARIANTE = 'id, red, nombre, texto, contenido, alertas, estado, updated_at, up_calendario(fecha), up_salidas(fecha)'
 
-// Al adaptar, el editor reescribe todo lo que no está en el calendario. Lo aprobado y lo escrito aparte se guarda antes
+// Al adaptar, el editor reescribe todo lo que no se mandó. Lo aprobado y lo escrito aparte se guarda antes
 // y se repone después, también si se cerró la app en el medio.
 const claveRespaldo = id => `up-mesa-respaldo-${id}`
 async function reponer(piezaId) {
@@ -317,26 +319,25 @@ async function marcarDelEditor(piezaId) {
   await Promise.all(data.filter(v => !v.contenido?.modo).map(v => supabase.from('up_variantes').update({ contenido: { ...v.contenido, modo: modoDe(v) } }).eq('id', v.id)))
 }
 
-function TarjetaRed({ v, activa, hacer, abrirPublicacion }) {
+function TarjetaRed({ v, activa, hacer }) {
   const [copiado, setCopiado] = useState(false)
   const modo = modoDe(v)
   const enviada = v.estado === 'enviada'
   const aprobada = v.estado === 'aprobada'
-  const dia = v.up_calendario?.fecha
+  const dia = v.up_salidas?.fecha ?? v.up_calendario?.fecha // las de antes de «Hoy» tienen su día en el calendario viejo
   const hay = Boolean(v.texto.trim())
   const aviso = enviada || aprobada ? '' : avisoDeLargo(v)
-  const origen = enviada ? (dia ? `Va el ${fechaDia(dia)}` : 'Ya está en el calendario')
-    : aprobada ? (v.red === 'web' ? 'No va al calendario: copiala desde acá' : 'Aprobada: ya no cambia cuando escribís')
+  const origen = enviada ? (dia ? `Va el ${fechaDia(dia)}` : 'Ya la mandaste')
+    : aprobada ? 'Aprobada: ya no cambia cuando escribís'
       : { editor: 'La preparó el editor', texto: 'Sigue tu texto', propia: 'La escribiste solo para esta red' }[modo]
   return (
     <article className={'up-ms-red' + (activa ? ' on' : '')} data-red={v.red}>
-      <div className="up-pz-var-cab">{NOMBRE_VARIANTE[v.red]}<span className={enviada || aprobada ? 'e-aprobado' : ''}>{enviada ? 'En el calendario' : aprobada ? 'Aprobada' : 'Borrador'}</span></div>
+      <div className="up-pz-var-cab">{NOMBRE_VARIANTE[v.red]}<span className={enviada || aprobada ? 'e-aprobado' : ''}>{enviada ? 'Mandada' : aprobada ? 'Aprobada' : 'Borrador'}</span></div>
       <div className="up-ms-ver">{hay ? <VistaRed v={v} entero /> : <p className="up-ms-vacio">Escribí en el medio y acá ves cómo queda.</p>}</div>
       {aviso && <div className="up-pz-alerta">{aviso}</div>}
       {v.alertas?.length > 0 && <div className="up-pz-alerta">{v.alertas.join(' ')}</div>}
       <div className="up-ms-origen">{origen}</div>
       <div className="up-ms-acc">
-        {enviada && dia && <button className="up-ms-link" onClick={() => abrirPublicacion(dia, v.red === 'video' ? 'instagram' : v.red, v.calendario_id)}>Abrir la publicación</button>}
         {v.red === 'web' && hay && <button className="up-ms-link" onClick={async () => { await navigator.clipboard.writeText(v.texto); setCopiado(true) }}>{copiado ? 'Copiado' : 'Copiar'}</button>}
         {v.estado === 'borrador' && <>
           {modo !== 'editor' && tieneEditor(v) && <button className="up-ms-link" onClick={() => hacer('editor', v.red)}>Volver a la del editor</button>}
@@ -349,7 +350,7 @@ function TarjetaRed({ v, activa, hacer, abrirPublicacion }) {
   )
 }
 
-function Mesa({ material, pieza, variantes, abrirPublicacion, alCambiar }) {
+function Mesa({ material, pieza, variantes, alCambiar }) {
   const [mesa, setMesa] = useState(() => sinGuardar.get(pieza.id)?.mesa ?? abrirMesa(pieza, variantes))
   const [para, setPara] = useState('todas')
   const [estado, setEstado] = useState('')
@@ -363,7 +364,7 @@ function Mesa({ material, pieza, variantes, abrirPublicacion, alCambiar }) {
   const propia = pieza.fuente === FUENTE_PROPIA
   const filas = REDES_MESA.map(r => mesa.redes[r])
   const aprobables = filas.filter(v => v.estado === 'borrador' && v.texto.trim())
-  const alCalendario = filas.filter(v => v.estado === 'aprobada' && v.red !== 'web').length
+  const paraMandar = filas.filter(v => v.estado === 'aprobada').length
 
   // Guarda lo pendiente de esta pieza. Los guardados van de a uno; si algo falla, queda pendiente para el próximo.
   const guardar = useCallback(() => {
@@ -438,7 +439,7 @@ function Mesa({ material, pieza, variantes, abrirPublicacion, alCambiar }) {
     cambiar({ ...mesa, redes: { ...mesa.redes, ...Object.fromEntries(aprobables.map(v => [v.red, { ...v, estado: 'aprobada' }])) } }, aprobables.map(v => v.red), { ya: true })
   }
 
-  // Vuelve a leer las redes de la base, después de que las cambió el editor o el calendario.
+  // Vuelve a leer las redes de la base, después de que las cambió el editor o se mandaron a Hoy.
   const recargar = useCallback(async () => {
     const { data, error } = await supabase.from('up_variantes').select(COLUMNAS_VARIANTE).eq('pieza_madre_id', pieza.id)
     if (error) throw new Error(error.message)
@@ -489,18 +490,13 @@ function Mesa({ material, pieza, variantes, abrirPublicacion, alCambiar }) {
       if (!await guardar()) throw new Error('hay cambios sin guardar')
       const { data: vs, error: e0 } = await supabase.from('up_variantes').select(COLUMNAS_VARIANTE).eq('pieza_madre_id', pieza.id)
       if (e0) throw new Error(e0.message)
-      const { dias } = planDeEnvio(vs, { pieza: mesa.titulo.trim() || pieza.titulo, material: material.titulo, fecha })
-      for (const d of dias) {
-        const { data: cal, error } = await supabase.from('up_calendario').insert(d.calendario).select('id').single()
-        if (error) throw new Error(error.message)
-        const nuevas = d.variantes.map(v => ({ calendario_id: cal.id, fecha, red: v.red === 'video' ? 'instagram' : v.red, texto: v.texto, contenido: contenidoParaCalendario(v), estado: 'aprobado' }))
-        const { error: e2 } = await supabase.from('up_piezas').insert(nuevas)
-        if (e2) throw new Error(e2.message)
-        const { error: e3 } = await supabase.from('up_variantes').update({ estado: 'enviada', calendario_id: cal.id }).in('id', d.variantes.map(v => v.id))
-        if (e3) throw new Error(e3.message)
-      }
+      const nuevas = filasDeSalida(vs, { titulo: mesa.titulo.trim() || pieza.titulo, fecha, portada: pieza.portada })
+      const { error: e1 } = await supabase.from('up_salidas').upsert(nuevas, { onConflict: 'variante_id' })
+      if (e1) throw new Error(e1.message)
+      const { error: e2 } = await supabase.from('up_variantes').update({ estado: 'enviada' }).in('id', nuevas.map(n => n.variante_id))
+      if (e2) throw new Error(e2.message)
       await recargar()
-      setAviso(`Listo: quedaron en el calendario para el ${fechaDia(fecha)}.`)
+      setAviso(`Listo: en Hoy vas a ver esta pieza el ${fechaDia(fecha)}.`)
     } catch (e) {
       setAviso('No se pudo mandar: ' + e.message)
       await recargar().catch(() => {})
@@ -510,7 +506,7 @@ function Mesa({ material, pieza, variantes, abrirPublicacion, alCambiar }) {
 
   const texto = para === 'todas' ? mesa.base : mesa.redes[para].texto
   const trabajando = Boolean(ocupado) || pieza.estado === 'armando'
-  const tarjeta = r => <TarjetaRed key={r} v={mesa.redes[r]} activa={para === r} hacer={hacer} abrirPublicacion={abrirPublicacion} />
+  const tarjeta = r => <TarjetaRed key={r} v={mesa.redes[r]} activa={para === r} hacer={hacer} />
   const otras = variantes.filter(v => v.red === 'otra')
   return (
     <>
@@ -545,11 +541,11 @@ function Mesa({ material, pieza, variantes, abrirPublicacion, alCambiar }) {
             <button className="up-ms-aprobar" disabled={para === 'todas' ? !aprobables.length : !texto.trim()} onClick={aprobar}>
               {para !== 'todas' ? `Aprobar ${NOMBRE_MESA[para]}` : aprobables.length === 1 ? `Aprobar ${NOMBRE_MESA[aprobables[0].red]}` : aprobables.length ? `Aprobar las ${aprobables.length} redes` : filas.some(v => v.estado !== 'borrador') ? 'Todo aprobado' : 'Aprobar'}
             </button>
-            {alCalendario > 0 && (
+            {paraMandar > 0 && (
               <div className="up-ms-envio">
                 <label htmlFor="ms-dia">Día</label>
                 <input id="ms-dia" className="up-pz-input up-pz-fecha" type="date" value={fecha} onChange={e => setFecha(e.target.value)} />
-                <button className="up-btn up-btn-p" disabled={!fecha} onClick={mandar}>{ocupado === 'mandar' ? 'Mandando…' : alCalendario === 1 ? 'Mandar la aprobada al calendario' : `Mandar las ${alCalendario} aprobadas al calendario`}</button>
+                <button className="up-btn up-btn-p" disabled={!fecha} onClick={mandar}>{ocupado === 'mandar' ? 'Mandando…' : paraMandar === 1 ? 'Mandar la aprobada a Hoy' : `Mandar las ${paraMandar} aprobadas a Hoy`}</button>
               </div>
             )}
             {aviso && <p className="up-ms-aviso" role="status">{aviso}</p>}
@@ -609,8 +605,8 @@ function Hojas({ materiales, activa, abrir }) {
   )
 }
 
-export default function Piezas({ abrirPublicacion }) {
-  const [vista, setVista] = useState({ material: null, pieza: null }) // material: el id de la hoja abierta, o 'nuevo'
+export default function Piezas({ inicial }) {
+  const [vista, setVista] = useState(inicial ?? { material: null, pieza: null }) // material: el id de la hoja abierta, o 'nuevo'
   const [materiales, setMateriales] = useState(null)
   const [piezas, setPiezas] = useState([])
   const [variantes, setVariantes] = useState([])
@@ -668,7 +664,7 @@ export default function Piezas({ abrirPublicacion }) {
       {material && pieza && <>
         <TiraPiezas piezas={deHoja} activa={pieza.id} abrir={id => setVista({ material: material.id, pieza: id })} nueva={nueva} />
         {aviso && <div className="up-error">{aviso}</div>}
-        <Mesa key={pieza.id} material={material} pieza={pieza} variantes={variantes.filter(v => v.pieza_madre_id === pieza.id)} abrirPublicacion={abrirPublicacion} alCambiar={cargar} />
+        <Mesa key={pieza.id} material={material} pieza={pieza} variantes={variantes.filter(v => v.pieza_madre_id === pieza.id)} alCambiar={cargar} />
       </>}
       <Hojas materiales={materiales} activa={material ? material.id : 'nuevo'} abrir={abrirHoja} />
     </>

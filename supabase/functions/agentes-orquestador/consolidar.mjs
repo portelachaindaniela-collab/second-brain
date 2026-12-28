@@ -145,7 +145,7 @@ export function reporteMaria(saludes) {
 // BS67, el asistente de las tres apps: es lo primero que controla María. Mira lo que BS67 registró en las últimas 24 h
 // (cada respuesta y cada acción) y la prueba que hace ella misma en cada vuelta: que las funciones de BS67 respondan y
 // que haya alguna IA disponible. Si Groq falla y responde OpenRouter o Gemini, el registro trae el motivo en respaldo.
-// prueba: { funciones: { 'bs67-chat': bool, 'up-asistente': bool }, ias: { groq: 'ok'|'error'|'sin_clave', openrouter: ..., gemini: ... } }
+// prueba: { funciones: { 'bs67-chat': bool }, ias: { groq: 'ok'|'error'|'sin_clave', openrouter: ..., gemini: ... } }
 const NOMBRE_APP = { bs67: 'BS67', up: 'UP', pdg: 'PDG' }
 const NOMBRE_IA = { groq: 'Groq', openrouter: 'OpenRouter', gemini: 'Gemini' }
 export const BS67_LENTO_MS = 30_000

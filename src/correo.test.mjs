@@ -36,7 +36,7 @@ test('destinatarios: María primero; los de marketing de PDG aparte', () => {
   assert.equal(d[0].id, 'trabajadores:maria')
   assert.equal(d.find(x => x.id === 'pdg:seo-audit').equipo, 'Marketing de PDG')
   assert.equal(d.find(x => x.id === 'pdg:marketing').equipo, 'PDG comercial')
-  assert.ok(d.some(x => x.id.startsWith('up:')))
+  assert.ok(!d.some(x => x.id.startsWith('up:')), 'los de UP ya no están')
   assert.equal(nombreDe('daniela'), 'Vos')
   assert.equal(nombreDe('pdg:seo-audit', { 'pdg:seo-audit': 'Auditoría SEO' }), 'Auditoría SEO')
 })

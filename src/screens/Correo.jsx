@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { CabeceraPantalla, Bloques, Bloque } from '../estructura.jsx'
 import { DANIELA, MARIA, FILTROS, hilos, filtrar, sinLeer, destinatarios, nombreDe, cuando } from '../correo.mjs'
-import { extraerIdeas } from '../pdg/comercial.mjs'
-import { mandarAUp } from '../pdg/datos.js'
 import Md from '../pdg/Md.jsx'
 import MisionesMaria, { llamarMaria } from './MisionesMaria.jsx'
 import './Correo.css'
@@ -17,27 +15,6 @@ async function contestar(id) {
   if (error?.context) { try { r = await error.context.json() } catch { /* queda el error genérico */ } }
   if (error || r?.error) throw new Error(r?.error || 'No pudo contestar.')
   return r
-}
-
-function IdeasUp({ texto }) {
-  const [hechas, setHechas] = useState({})
-  const ideas = extraerIdeas(texto)
-  if (!ideas.length) return null
-  async function mandar(idea) {
-    setHechas(h => ({ ...h, [idea]: 'mandando' }))
-    try {
-      const fecha = await mandarAUp(idea)
-      setHechas(h => ({ ...h, [idea]: `En UP el ${new Date(`${fecha}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}` }))
-    } catch (e) { setHechas(h => ({ ...h, [idea]: 'No se pudo: ' + e.message })) }
-  }
-  return <div className="correo-ideas">
-    <strong>Mandar ideas al calendario de UP</strong>
-    {ideas.map(idea => <div key={idea} className="correo-idea">
-      <span>{idea}</span>
-      {hechas[idea] && hechas[idea] !== 'mandando' ? <small>{hechas[idea]}</small>
-        : <button className="btn btn-sm" disabled={hechas[idea] === 'mandando'} onClick={() => mandar(idea)}>{hechas[idea] ? 'Mandando…' : '→ UP'}</button>}
-    </div>)}
-  </div>
 }
 
 function Hilo({ hilo, nombres, alCambiar, volver }) {
@@ -73,7 +50,6 @@ function Hilo({ hilo, nombres, alCambiar, volver }) {
       <header><strong>{nombreDe(m.de, nombres)}</strong><span className="tenue">para {nombreDe(m.para, nombres)} · {cuando(m.creado)}</span></header>
       {m.asunto !== hilo.asunto && <p className="correo-msj-asunto">{m.asunto}</p>}
       <Md texto={m.cuerpo} />
-      {m.de !== DANIELA && <IdeasUp texto={m.cuerpo} />}
     </article>)}
     {otro !== DANIELA && <form className="correo-responder" onSubmit={responder}>
       <textarea rows={4} value={texto} onChange={e => setTexto(e.target.value)} placeholder={`Responderle a ${nombreDe(otro, nombres)}${otro === MARIA && hilo.mision_id ? ' (lo que le digas cambia cómo sigue la misión)' : ''}`} aria-label="Respuesta" />

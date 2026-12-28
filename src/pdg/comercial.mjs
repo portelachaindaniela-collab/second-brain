@@ -1,5 +1,5 @@
 // Cálculos del departamento comercial de PDG (sin React, con tests).
-export { NOMBRE_SEGMENTO, NOMBRE_ETAPA, extraerIdeas } from '../../supabase/functions/pdg-agente/logic.mjs'
+export { NOMBRE_SEGMENTO, NOMBRE_ETAPA } from '../../supabase/functions/pdg-agente/logic.mjs'
 import { EQUIPO_MARKETING } from '../../supabase/functions/pdg-agente/equipo.mjs'
 export { AREAS, EQUIPO_MARKETING } from '../../supabase/functions/pdg-agente/equipo.mjs'
 
@@ -13,8 +13,8 @@ export const AGENTES_INFO = {
   objeciones: { corto: 'Objeciones', ayuda: 'Responde a lo que frena la venta. Sin objeción, arma las 5 más probables.', pedido: 'Ej.: "ya tenemos datos de Opta"' },
   propuesta: { corto: 'Propuesta', ayuda: 'Redacta la propuesta comercial y técnica con fases y entregables.', pedido: 'Ej.: quieren portal + informe post partido, sin app' },
   femina: { corto: 'Femina', ayuda: 'Trabaja sola todos los días: vigila las webs de tus cuentas, junta noticias de su sector y busca prospectos nuevos. Lo que encuentra está en el Tablero.', pedido: '' },
-  marketing: { corto: 'Marketing', ayuda: 'Escribe ideas y piezas que muestran lo que hace el sistema, listas para mandar a UP.', pedido: 'Ej.: campaña para agencias de representación', up: true },
-  ...Object.fromEntries(EQUIPO_MARKETING.map(a => [a.clave, { corto: a.corto, ayuda: a.ayuda, pedido: a.pedido, area: a.area, up: a.up }])),
+  marketing: { corto: 'Marketing', ayuda: 'Escribe ideas y piezas que muestran lo que hace el sistema.', pedido: 'Ej.: campaña para agencias de representación' },
+  ...Object.fromEntries(EQUIPO_MARKETING.map(a => [a.clave, { corto: a.corto, ayuda: a.ayuda, pedido: a.pedido, area: a.area }])),
 }
 
 // Área de cada agente: los seis originales son Ventas; el resto, la del equipo de marketing.
@@ -48,24 +48,6 @@ export function cifras(cuentas, hoy = hoyISO()) {
 
 export function porSegmento(cuentas) {
   return SEGMENTOS.map(s => ({ segmento: s, total: cuentas.filter(c => c.segmento === s && ETAPAS_ABIERTAS.includes(c.etapa)).length })).filter(x => x.total > 0)
-}
-
-// Primer día a partir de mañana que no tiene publicación en el calendario de UP.
-export function primerDiaLibre(ocupadas, hoy = hoyISO()) {
-  const usadas = new Set(ocupadas)
-  const d = new Date(`${hoy}T12:00:00Z`)
-  for (let i = 1; i < 400; i++) {
-    d.setUTCDate(d.getUTCDate() + 1)
-    const f = d.toISOString().slice(0, 10)
-    if (!usadas.has(f)) return f
-  }
-  return null
-}
-
-// "[club] Idea" → { segmento: 'club', idea: 'Idea' }
-export function partirIdea(linea) {
-  const m = String(linea).match(/^\[([^\]]+)\]\s*(.+)$/)
-  return m ? { segmento: m[1].trim(), idea: m[2].trim() } : { segmento: '', idea: String(linea).trim() }
 }
 
 // Manual y agentes por defecto a partir de los .md de sales-system-pdg (se cargan la primera vez).

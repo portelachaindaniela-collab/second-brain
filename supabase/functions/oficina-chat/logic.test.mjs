@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { validar, contexto, sistema, armarMensajes, MAX_MENSAJES } from './logic.mjs'
 
 test('validar: agente conocido y último mensaje de la dueña', () => {
-  const v = validar({ agente: 'up:redactor', mensajes: [{ role: 'user', content: ' ¿qué hiciste hoy? ' }] })
+  const v = validar({ agente: 'pdg:copywriting', mensajes: [{ role: 'user', content: ' ¿qué hiciste hoy? ' }] })
   assert.equal(v.ok, true)
-  assert.equal(v.equipo, 'up')
-  assert.equal(v.clave, 'redactor')
+  assert.equal(v.equipo, 'pdg')
+  assert.equal(v.clave, 'copywriting')
   assert.equal(v.mensajes[0].content, '¿qué hiciste hoy?')
   assert.equal(validar({ agente: 'up:inventado', mensajes: [{ role: 'user', content: 'hola' }] }).ok, false)
   assert.equal(validar({ agente: 'otro:x', mensajes: [{ role: 'user', content: 'hola' }] }).ok, false)
@@ -32,16 +32,6 @@ test('contexto de un trabajador: sus corridas', () => {
   assert.equal(contexto('trabajadores', 'x', {}), null)
 })
 
-test('contexto de UP y de Noruega', () => {
-  const r = contexto('up', 'investigador', { pasos: [{ at: '2026-11-11T09:02:00Z', accion: 'preguntó', detalle: '¿Qué querés contar?' }], pendientes: [{ fecha: '2026-11-12', texto: '¿Cuál fue el resultado?' }] })
-  assert.equal(r.nombre, 'Investigador')
-  assert.match(r.registro[0], /preguntó — ¿Qué querés contar\?/)
-  assert.match(r.registro[1], /pendiente para Daniela \(2026-11-12\)/)
-  const n = contexto('up', 'noruega', { chequeos: [{ at: '2026-11-11T01:35:00Z', estado: 'falla', chequeos: [{ nombre: 'Diseñador', estado: 'falla', detalle: 'placas atrasadas' }] }] })
-  assert.equal(n.registro.length, 2)
-  assert.match(n.registro[1], /Diseñador: falla — placas atrasadas/)
-})
-
 test('contexto de PDG y prompt', () => {
   const c = contexto('pdg', 'prospector', { agente: { nombre: 'Prospector', rol: 'Busca cuentas.', instrucciones: 'Investigá.' }, trabajos: [{ created_at: '2026-11-10T12:00:00Z', estado: 'borrador', texto: 'Hola club', pdg_cuentas: { nombre: 'Club A' } }] })
   assert.match(c.registro[0], /cuenta Club A · borrador/)
@@ -52,75 +42,75 @@ test('contexto de PDG y prompt', () => {
   const m = armarMensajes(c, [{ role: 'user', content: 'hola' }], 'hoy')
   assert.equal(m[0].role, 'system')
   assert.equal(m.length, 2)
-  const vacio = sistema(contexto('up', 'publicador', {}), 'hoy')
+  const vacio = sistema(contexto('pdg', 'demo', { agente: { nombre: 'Demo', rol: 'Muestra.' } }), 'hoy')
   assert.match(vacio, /todavía no hay nada registrado/)
 })
 
 test('reunión: valida asistentes y mensajes', async () => {
   const { validarReunion } = await import('./logic.mjs')
-  const ok = validarReunion({ reunion: true, asistentes: ['up:redactor', 'trabajadores:maria'], mensajes: [{ role: 'user', content: 'Hola a todos' }] })
+  const ok = validarReunion({ reunion: true, asistentes: ['pdg:copywriting', 'trabajadores:maria'], mensajes: [{ role: 'user', content: 'Hola a todos' }] })
   assert.equal(ok.ok, true)
   assert.equal(ok.asistentes.length, 2)
   assert.equal(validarReunion({ asistentes: ['up:inventado'], mensajes: [{ role: 'user', content: 'x' }] }).ok, false)
   assert.equal(validarReunion({ asistentes: [], mensajes: [{ role: 'user', content: 'x' }] }).ok, false)
   assert.equal(validarReunion({ asistentes: Array.from({ length: 30 }, (_, i) => `pdg:a${'b'.repeat(i)}`), mensajes: [{ role: 'user', content: 'x' }] }).ok, false)
-  assert.equal(validarReunion({ asistentes: ['up:redactor'], mensajes: [{ role: 'assistant', content: 'x' }] }).ok, false)
+  assert.equal(validarReunion({ asistentes: ['pdg:copywriting'], mensajes: [{ role: 'assistant', content: 'x' }] }).ok, false)
 })
 
 test('reunión: el prompt lleva la ficha de cada uno y pide JSON', async () => {
   const { sistemaReunion } = await import('./logic.mjs')
-  const c = contexto('up', 'redactor', { pasos: [{ at: '2026-11-11T09:02:00Z', accion: 'escribió LinkedIn' }] })
-  const s = sistemaReunion([{ id: 'up:redactor', c }], 'hoy')
-  assert.match(s, /### Redactor \(id: up:redactor\)/)
+  const c = contexto('pdg', 'copywriting', { agente: { nombre: 'Redactor', rol: 'Escribe.' }, trabajos: [{ created_at: '2026-11-11T09:02:00Z', estado: 'borrador', texto: 'escribió LinkedIn' }] })
+  const s = sistemaReunion([{ id: 'pdg:copywriting', c }], 'hoy')
+  assert.match(s, /### Redactor \(id: pdg:copywriting\)/)
   assert.match(s, /escribió LinkedIn/)
   assert.match(s, /"respuestas"/)
 })
 
 test('reunión: lee las respuestas aunque vengan con texto alrededor y descarta ids ajenos', async () => {
   const { leerRespuestas } = await import('./logic.mjs')
-  const r = leerRespuestas('Claro:\n{"respuestas":[{"agente":"up:redactor","texto":" Ya escribí LinkedIn. "},{"agente":"pdg:otro","texto":"hola"},{"agente":"up:revisor","texto":""}]}', ['up:redactor', 'up:revisor'])
-  assert.deepEqual(r, [{ agente: 'up:redactor', texto: 'Ya escribí LinkedIn.' }])
-  assert.deepEqual(leerRespuestas('no es json', ['up:redactor']), [])
+  const r = leerRespuestas('Claro:\n{"respuestas":[{"agente":"pdg:copywriting","texto":" Ya escribí LinkedIn. "},{"agente":"pdg:otro","texto":"hola"},{"agente":"pdg:objeciones","texto":""}]}', ['pdg:copywriting', 'pdg:objeciones'])
+  assert.deepEqual(r, [{ agente: 'pdg:copywriting', texto: 'Ya escribí LinkedIn.' }])
+  assert.deepEqual(leerRespuestas('no es json', ['pdg:copywriting']), [])
 })
 
 test('pedidos: cualquiera de los presentes pide permiso; código va a Sistemas, lo demás es su tarea', async () => {
   const { leerSolicitudes, extraerSolicitudes } = await import('./logic.mjs')
   const crudo = JSON.stringify({ respuestas: [], pedidos: [
-    { agente: 'up:planificador', titulo: 'Calendario de enero 2027', detalle: 'armo los temas de enero', tipo: 'tarea' },
+    { agente: 'pdg:marketing-plan', titulo: 'Calendario de enero 2027', detalle: 'armo los temas de enero', tipo: 'tarea' },
     { agente: 'trabajadores:canillita', titulo: 'Leer el sitio de Olé femenino', detalle: 'sumar su RSS', tipo: 'codigo' },
-    { agente: 'up:redactor', titulo: 'Quiero el token de LinkedIn', detalle: 'x', tipo: 'tarea' },
+    { agente: 'pdg:copywriting', titulo: 'Quiero el token de LinkedIn', detalle: 'x', tipo: 'tarea' },
     { agente: 'pdg:demo', titulo: 'No vino a la reunión', detalle: 'x' },
-    { agente: 'up:planificador', titulo: 'ok', detalle: 'título muy corto' },
+    { agente: 'pdg:marketing-plan', titulo: 'ok', detalle: 'título muy corto' },
   ] })
-  const r = leerSolicitudes(crudo, ['up:planificador', 'trabajadores:canillita', 'up:redactor'])
+  const r = leerSolicitudes(crudo, ['pdg:marketing-plan', 'trabajadores:canillita', 'pdg:copywriting'])
   assert.deepEqual(r.map(s => s.titulo), ['Calendario de enero 2027', 'Leer el sitio de Olé femenino'])
-  assert.deepEqual(r[0].accion, { tipo: 'tarea', area: 'up', responsable: 'up:planificador', supervisor: 'up:noruega' })
+  assert.deepEqual(r[0].accion, { tipo: 'tarea', area: 'pdg', responsable: 'pdg:marketing-plan', supervisor: 'trabajadores:maria' })
   assert.deepEqual(r[1].accion, { tipo: 'programar' })
-  assert.deepEqual(leerSolicitudes('sin json', ['up:noruega']), [])
+  assert.deepEqual(leerSolicitudes('sin json', ['trabajadores:maria']), [])
   // Las respuestas viejas («solicitudes») se siguen leyendo.
-  assert.equal(leerSolicitudes(JSON.stringify({ solicitudes: [{ agente: 'up:noruega', titulo: 'Revisar el Publicador' }] }), ['up:noruega']).length, 1)
-  const e = extraerSolicitudes('Dale, lo armo.\nPEDIDO: Calendario de enero | temas por semana | tarea\nPEDIDO: Pantalla de métricas | ver alcance por red | codigo', 'up:planificador')
+  assert.equal(leerSolicitudes(JSON.stringify({ solicitudes: [{ agente: 'trabajadores:maria', titulo: 'Revisar el Publicador' }] }), ['trabajadores:maria']).length, 1)
+  const e = extraerSolicitudes('Dale, lo armo.\nPEDIDO: Calendario de enero | temas por semana | tarea\nPEDIDO: Pantalla de métricas | ver alcance por red | codigo', 'pdg:marketing-plan')
   assert.equal(e.texto, 'Dale, lo armo.')
   assert.deepEqual(e.solicitudes.map(x => [x.titulo, x.accion.tipo]), [['Calendario de enero', 'tarea'], ['Pantalla de métricas', 'programar']])
-  assert.equal(extraerSolicitudes('SOLICITUD: Dame la clave de X | ya', 'up:redactor').solicitudes.length, 0)
+  assert.equal(extraerSolicitudes('SOLICITUD: Dame la clave de X | ya', 'pdg:copywriting').solicitudes.length, 0)
 })
 
 test('hilo: actas, tareas y pedidos entran en la charla, la reunión, las propuestas y el acta', async () => {
   const { textoHilo, sistema, sistemaReunion, sistemaPropuestas, mensajesActa } = await import('./logic.mjs')
   const hilo = {
     actas: [{ fin: '2026-11-12T15:00:00Z', titulo: 'Plan de enero 2027', resumen: 'Se armó el plan de redes.', plan: { decisiones: ['Tres posts por semana'] } }],
-    tareas: [{ tarea: 'Calendario de enero cargado', area: 'up', responsable: 'up:planificador', vence: '2026-12-27', estado: 'pendiente' }],
+    tareas: [{ tarea: 'Calendario de enero cargado', area: 'pdg', responsable: 'pdg:marketing-plan', vence: '2026-12-27', estado: 'pendiente' }],
     pedidos: [{ agente: 'trabajadores:canillita', titulo: 'Leer Olé femenino', estado: 'pendiente' }],
   }
   const t = textoHilo(hilo)
   assert.match(t, /«Plan de enero 2027»: Se armó el plan de redes\. Decidido: Tres posts por semana\./)
-  assert.match(t, /Calendario de enero cargado \(up, la hace up:planificador, pendiente, vence 2026-12-27\)/)
+  assert.match(t, /Calendario de enero cargado \(pdg, la hace pdg:marketing-plan, pendiente, vence 2026-12-27\)/)
   assert.match(t, /«Leer Olé femenino» de trabajadores:canillita: esperando tu permiso/)
   assert.match(textoHilo(), /primer día/)
   const ficha = id => ({ id, nombre: 'X', rol: 'r', descripcion: 'd', herramientas: [], registro: [] })
-  assert.match(sistema(ficha('up:planificador'), 'hoy', hilo), /Plan de enero 2027[\s\S]*PEDIDO: <título corto>/)
-  assert.match(sistemaReunion([{ id: 'up:planificador', c: ficha('up:planificador') }], 'hoy', hilo), /Plan de enero 2027[\s\S]*"pedidos":/)
-  assert.match(sistemaPropuestas([{ id: 'up:planificador', c: ficha('up:planificador') }], 'hoy', hilo), /Leer Olé femenino[\s\S]*"propuestas":/)
+  assert.match(sistema(ficha('pdg:marketing-plan'), 'hoy', hilo), /Plan de enero 2027[\s\S]*PEDIDO: <título corto>/)
+  assert.match(sistemaReunion([{ id: 'pdg:marketing-plan', c: ficha('pdg:marketing-plan') }], 'hoy', hilo), /Plan de enero 2027[\s\S]*"pedidos":/)
+  assert.match(sistemaPropuestas([{ id: 'pdg:marketing-plan', c: ficha('pdg:marketing-plan') }], 'hoy', hilo), /Leer Olé femenino[\s\S]*"propuestas":/)
   assert.match(mensajesActa(['X'], [{ de: 'Vos', texto: 'hola' }], '2026-11-13', 'hoy', {}, hilo)[0].content, /sigue el hilo[\s\S]*Plan de enero 2027[\s\S]*seguimiento/)
 })
 
@@ -134,11 +124,11 @@ test('propuestas: del agente que la haría, sin claves y como mucho 5', async ()
 test('género: las mujeres hablan en femenino (en la charla y en la reunión)', async () => {
   const { sistema, sistemaReunion } = await import('./logic.mjs')
   const ficha = id => ({ id, nombre: 'X', rol: 'r', descripcion: 'd', herramientas: [], registro: [] })
-  assert.match(sistema(ficha('up:noruega'), 'hoy'), /Sos mujer/)
-  assert.match(sistema(ficha('up:redactor'), 'hoy'), /en masculino/)
-  const r = sistemaReunion([{ id: 'trabajadores:maria', c: ficha('trabajadores:maria') }, { id: 'up:redactor', c: ficha('up:redactor') }], 'hoy')
+  assert.match(sistema(ficha('trabajadores:maria'), 'hoy'), /Sos mujer/)
+  assert.match(sistema(ficha('pdg:copywriting'), 'hoy'), /en masculino/)
+  const r = sistemaReunion([{ id: 'trabajadores:maria', c: ficha('trabajadores:maria') }, { id: 'pdg:copywriting', c: ficha('pdg:copywriting') }], 'hoy')
   assert.match(r, /trabajadores:maria\) — r — mujer/)
-  assert.match(r, /up:redactor\) — r — varón/)
+  assert.match(r, /pdg:copywriting\) — r — varón/)
 })
 
 test('reunión y charla: conversan en contexto, traen propuestas y no prometen entregas', async () => {
@@ -152,42 +142,33 @@ test('reunión y charla: conversan en contexto, traen propuestas y no prometen e
   assert.match(sistema(ficha('pdg:marketing'), 'hoy'), /Nunca pidas claves/)
 })
 
-test('acta: María arma el plan, las tareas quedan con su supervisor y el calendario se valida', async () => {
+test('acta: María arma el plan, las tareas quedan con su supervisor ', async () => {
   const { validarActa, leerActa, pedidosDelActa, mensajesActa } = await import('./logic.mjs')
-  assert.equal(validarActa({ asistentes: ['up:noruega'], mensajes: [], modo: 'sala', inicio: '2026-11-11T10:00:00Z' }).ok, false)
-  const v = validarActa({ asistentes: ['up:noruega', 'trabajadores:maria'], mensajes: [{ de: 'Vos', texto: 'Quiero un plan de enero 2027' }], modo: 'sala', inicio: '2026-11-11T10:00:00Z' })
+  assert.equal(validarActa({ asistentes: ['trabajadores:maria'], mensajes: [], modo: 'sala', inicio: '2026-11-11T10:00:00Z' }).ok, false)
+  const v = validarActa({ asistentes: ['pdg:femina', 'trabajadores:maria'], mensajes: [{ de: 'Vos', texto: 'Quiero un plan de enero 2027' }], modo: 'sala', inicio: '2026-11-11T10:00:00Z' })
   assert.ok(v.ok)
-  assert.match(mensajesActa(['Noruega'], v.mensajes, '2026-11-11', 'hoy')[1].content, /Vos: Quiero un plan/)
+  assert.match(mensajesActa(['Femina'], v.mensajes, '2026-11-11', 'hoy')[1].content, /Vos: Quiero un plan/)
   const crudo = JSON.stringify({
     titulo: 'Plan de enero 2027', resumen: 'Se armó el plan.', decisiones: ['Tres posts por semana'],
-    tareas: [{ tarea: 'Escribir los textos', area: 'up', vence: '2026-12-27' }, { tarea: 'Revisar cuentas', area: 'pdg', vence: '2020-01-01' }, { tarea: 'x', area: 'up' }],
+    tareas: [{ tarea: 'Escribir los textos', area: 'pdg', vence: '2026-12-27' }, { tarea: 'Revisar cuentas', area: 'admin', vence: '2020-01-01' }, { tarea: 'x', area: 'pdg' }],
     sistemas: [{ titulo: 'Recordatorio de vencimientos', detalle: 'Avisar 3 días antes' }],
-    calendario: [
-      { fecha: '2027-01-04', tema: 'Arranque del año', redes: ['linkedin', 'tiktok'], formato_instagram: 'reel' },
-      { fecha: '2027-01-04', tema: 'Repetido', redes: ['x'] },
-      { fecha: '2027-01-06', tema: 'Carrusel de tendencias', redes: ['instagram', 'linkedin'], formato_instagram: 'carrusel' },
-      { fecha: '2025-01-01', tema: 'Pasado', redes: ['x'] },
-    ],
   })
-  const equipos = { up: [{ id: 'up:redactor', nombre: 'Redactor' }], pdg: [{ id: 'pdg:propuesta', nombre: 'Propuestas' }] }
-  const acta = leerActa(`Acá va: ${crudo.replace('"area":"up",', '"area":"up","responsable":"up:redactor",').replace('"area":"pdg",', '"area":"pdg","responsable":"up:redactor",')}`, '2026-11-11', equipos)
+  const equipos = { pdg: [{ id: 'pdg:copywriting', nombre: 'Redacción' }], admin: [] }
+  const acta = leerActa(`Acá va: ${crudo.replace('"area":"pdg",', '"area":"pdg","responsable":"pdg:copywriting",').replace('"area":"admin",', '"area":"admin","responsable":"pdg:copywriting",')}`, '2026-11-11', equipos)
   assert.equal(acta.titulo, 'Plan de enero 2027')
-  // UP: la hace el Redactor y la supervisa Noruega; PDG: el responsable no es de su equipo, queda en el supervisor.
-  assert.deepEqual(acta.tareas.map(t => [t.area, t.responsable, t.supervisor, t.vence]), [['up', 'up:redactor', 'up:noruega', '2026-12-27'], ['pdg', 'trabajadores:maria', 'trabajadores:maria', null]])
-  assert.deepEqual(acta.calendario.map(c => [c.fecha, c.redes, c.formato_instagram]), [['2027-01-04', ['linkedin'], 'ninguno'], ['2027-01-06', ['instagram', 'linkedin'], 'carrusel']])
+  // PDG: la hace Redacción y la supervisa María; Administración: el responsable no es de su equipo, queda en la supervisora.
+  assert.deepEqual(acta.tareas.map(t => [t.area, t.responsable, t.supervisor, t.vence]), [['pdg', 'pdg:copywriting', 'trabajadores:maria', '2026-12-27'], ['admin', 'trabajadores:maria', 'trabajadores:maria', null]])
   const pedidos = pedidosDelActa(acta)
-  assert.equal(pedidos.length, 2)
+  assert.equal(pedidos.length, 1)
   assert.ok(pedidos.every(p => p.agente === 'sistemas:mesa_entrada'))
   assert.deepEqual(pedidos[0].accion, { tipo: 'programar' })
-  assert.equal(pedidos[1].accion.tipo, 'cargar_calendario_up')
-  assert.match(pedidos[1].titulo, /2 días \(2027-01-04 a 2027-01-06\)/)
   assert.equal(leerActa('sin json', '2026-11-11'), null)
 })
 
 test('los supervisores ven las tareas de su equipo en su contexto', async () => {
   const { contexto } = await import('./logic.mjs')
-  const c = contexto('up', 'noruega', { chequeos: [], tareas: [{ tarea: 'Que el calendario de enero esté cargado', area: 'up', responsable: 'up:redactor', vence: '2026-12-27', estado: 'pendiente' }] })
-  assert.match(c.registro[0], /tarea de tu equipo \(la hace up:redactor\) \(pendiente, vence 2026-12-27, área up\): Que el calendario/)
+  const c = contexto('trabajadores', 'maria', { trabajador: { nombre: 'María', tipo: 'orquestador' }, tareas: [{ tarea: 'Que el calendario de enero esté cargado', area: 'pdg', responsable: 'pdg:copywriting', vence: '2026-12-27', estado: 'pendiente' }] })
+  assert.match(c.registro[0], /tarea de tu equipo \(la hace pdg:copywriting\) \(pendiente, vence 2026-12-27, área pdg\): Que el calendario/)
 })
 
 test('contexto: Femina cuenta sus vueltas y lo que encontró; habla en femenino', async () => {
@@ -200,35 +181,35 @@ test('contexto: Femina cuenta sus vueltas y lo que encontró; habla en femenino'
 
 test('reuniones: un agente pide juntarse con fecha y convocados; conoce el plantel', async () => {
   const { accionDePedido, extraerSolicitudes, leerSolicitudes, textoHilo } = await import('./logic.mjs')
-  const a = accionDePedido('up:noruega', 'reunion', { fecha: '2026-11-20', asistentes: ['up:planificador', 'pdg:marketing', 'nadie', 'up:noruega'], titulo: 'Calendario de enero' }, '2026-11-13')
-  assert.deepEqual(a, { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['up:noruega', 'up:planificador', 'pdg:marketing'], tema: 'Calendario de enero' })
-  assert.equal(accionDePedido('up:noruega', 'reunión', { fecha: '2026-11-01' }, '2026-11-13').fecha, '2026-11-13', 'una fecha pasada se corre a hoy')
-  const e = extraerSolicitudes('Armemos una reunión.\nPEDIDO: Mostrar el plan de enero | les cuento el avance | reunion | 2026-11-20 | up:planificador, pdg:marketing', 'up:noruega')
+  const a = accionDePedido('trabajadores:maria', 'reunion', { fecha: '2026-11-20', asistentes: ['pdg:marketing-plan', 'pdg:marketing', 'nadie', 'trabajadores:maria'], titulo: 'Calendario de enero' }, '2026-11-13')
+  assert.deepEqual(a, { tipo: 'reunion', fecha: '2026-11-20', asistentes: ['trabajadores:maria', 'pdg:marketing-plan', 'pdg:marketing'], tema: 'Calendario de enero' })
+  assert.equal(accionDePedido('trabajadores:maria', 'reunión', { fecha: '2026-11-01' }, '2026-11-13').fecha, '2026-11-13', 'una fecha pasada se corre a hoy')
+  const e = extraerSolicitudes('Armemos una reunión.\nPEDIDO: Mostrar el plan de enero | les cuento el avance | reunion | 2026-11-20 | pdg:marketing-plan, pdg:marketing', 'trabajadores:maria')
   assert.equal(e.solicitudes[0].accion.tipo, 'reunion')
-  assert.deepEqual(e.solicitudes[0].accion.asistentes, ['up:noruega', 'up:planificador', 'pdg:marketing'])
-  const r = leerSolicitudes(JSON.stringify({ pedidos: [{ agente: 'up:noruega', titulo: 'Ver métricas juntos', tipo: 'reunion', fecha: '2099-01-02', asistentes: ['pdg:marketing'] }] }), ['up:noruega'])
+  assert.deepEqual(e.solicitudes[0].accion.asistentes, ['trabajadores:maria', 'pdg:marketing-plan', 'pdg:marketing'])
+  const r = leerSolicitudes(JSON.stringify({ pedidos: [{ agente: 'trabajadores:maria', titulo: 'Ver métricas juntos', tipo: 'reunion', fecha: '2099-01-02', asistentes: ['pdg:marketing'] }] }), ['trabajadores:maria'])
   assert.equal(r[0].accion.fecha, '2099-01-02')
-  assert.match(textoHilo({ plantel: [{ id: 'up:noruega', nombre: 'Noruega' }] }), /Noruega \(up:noruega\)/)
+  assert.match(textoHilo({ plantel: [{ id: 'trabajadores:maria', nombre: 'Noruega' }] }), /Noruega \(trabajadores:maria\)/)
 })
 
 test('reuniones internas: se agendan sin pedir permiso, solo entre agentes que conversan', async () => {
   const { accionDePedido, separarInternas, leerSolicitudes, sistemaReunionInterna, leerConversacion, validarActa } = await import('./logic.mjs')
-  const a = accionDePedido('up:noruega', 'reunion_interna', { fecha: '2026-11-20', asistentes: ['up:planificador', 'sistemas:operador', 'pdg:marketing'], titulo: 'Repartir el calendario' }, '2026-11-14')
-  assert.deepEqual(a, { tipo: 'reunion_interna', fecha: '2026-11-20', asistentes: ['up:noruega', 'up:planificador', 'pdg:marketing'], tema: 'Repartir el calendario' })
+  const a = accionDePedido('trabajadores:maria', 'reunion_interna', { fecha: '2026-11-20', asistentes: ['pdg:marketing-plan', 'sistemas:operador', 'pdg:marketing'], titulo: 'Repartir el calendario' }, '2026-11-14')
+  assert.deepEqual(a, { tipo: 'reunion_interna', fecha: '2026-11-20', asistentes: ['trabajadores:maria', 'pdg:marketing-plan', 'pdg:marketing'], tema: 'Repartir el calendario' })
   const pedidos = leerSolicitudes(JSON.stringify({ pedidos: [
-    { agente: 'up:noruega', titulo: 'Repartir el calendario', detalle: 'Coordinar quién hace qué', tipo: 'reunion_interna', fecha: '2026-11-20', asistentes: ['up:planificador'] },
-    { agente: 'up:noruega', titulo: 'Pantalla de métricas', tipo: 'codigo' },
-    { agente: 'up:noruega', titulo: 'Sola no se puede', tipo: 'reunion_interna', asistentes: [] },
-  ] }), ['up:noruega'])
+    { agente: 'trabajadores:maria', titulo: 'Repartir el calendario', detalle: 'Coordinar quién hace qué', tipo: 'reunion_interna', fecha: '2099-11-20', asistentes: ['pdg:marketing-plan'] },
+    { agente: 'trabajadores:maria', titulo: 'Pantalla de métricas', tipo: 'codigo' },
+    { agente: 'trabajadores:maria', titulo: 'Sola no se puede', tipo: 'reunion_interna', asistentes: [] },
+  ] }), ['trabajadores:maria'])
   const { internas, solicitudes } = separarInternas(pedidos)
-  assert.deepEqual(internas, [{ convoca: 'up:noruega', asistentes: ['up:noruega', 'up:planificador'], tema: 'Repartir el calendario', detalle: 'Coordinar quién hace qué', fecha: '2026-11-20' }])
+  assert.deepEqual(internas, [{ convoca: 'trabajadores:maria', asistentes: ['trabajadores:maria', 'pdg:marketing-plan'], tema: 'Repartir el calendario', detalle: 'Coordinar quién hace qué', fecha: '2099-11-20' }])
   assert.deepEqual(solicitudes.map(x => x.titulo), ['Pantalla de métricas'], 'una reunión de uno solo no se agenda')
-  const ficha = id => ({ id, nombre: id === 'up:noruega' ? 'Noruega' : 'Planificador', rol: 'r', descripcion: 'd', herramientas: [], registro: [] })
-  const prompt = sistemaReunionInterna([{ id: 'up:noruega', c: ficha('up:noruega') }, { id: 'up:planificador', c: ficha('up:planificador') }], { convoca: 'up:noruega', tema: 'Repartir el calendario', detalle: '' }, 'hoy', {})
+  const ficha = id => ({ id, nombre: id === 'trabajadores:maria' ? 'Noruega' : 'Planificador', rol: 'r', descripcion: 'd', herramientas: [], registro: [] })
+  const prompt = sistemaReunionInterna([{ id: 'trabajadores:maria', c: ficha('trabajadores:maria') }, { id: 'pdg:marketing-plan', c: ficha('pdg:marketing-plan') }], { convoca: 'trabajadores:maria', tema: 'Repartir el calendario', detalle: '' }, 'hoy', {})
   assert.match(prompt, /sin Daniela[\s\S]*Noruega los convocó para hablar de «Repartir el calendario»[\s\S]*"mensajes"/)
-  const conv = leerConversacion(JSON.stringify({ mensajes: [{ agente: 'up:noruega', texto: 'Arranco yo.' }, { agente: 'pdg:otro', texto: 'No estoy' }, { agente: 'up:planificador', texto: '' }] }), ['up:noruega', 'up:planificador'])
-  assert.deepEqual(conv, [{ agente: 'up:noruega', texto: 'Arranco yo.' }])
-  assert.equal(validarActa({ asistentes: ['up:noruega'], mensajes: [{ de: 'Noruega', texto: 'hola' }], modo: 'interna', inicio: '2026-11-14T10:00:00Z' }).ok, true)
+  const conv = leerConversacion(JSON.stringify({ mensajes: [{ agente: 'trabajadores:maria', texto: 'Arranco yo.' }, { agente: 'pdg:otro', texto: 'No estoy' }, { agente: 'pdg:marketing-plan', texto: '' }] }), ['trabajadores:maria', 'pdg:marketing-plan'])
+  assert.deepEqual(conv, [{ agente: 'trabajadores:maria', texto: 'Arranco yo.' }])
+  assert.equal(validarActa({ asistentes: ['trabajadores:maria'], mensajes: [{ de: 'Noruega', texto: 'hola' }], modo: 'interna', inicio: '2026-11-14T10:00:00Z' }).ok, true)
 })
 
 test('conversación: el agente lee todo lo que habló con Daniela (chat, pasillo y reuniones)', async () => {
@@ -246,9 +227,9 @@ test('conversación: el agente lee todo lo que habló con Daniela (chat, pasillo
   assert.equal(m[2].role, 'user')
   assert.match(m[2].content, /^\[en el pasillo, .*Ahora no\.\n\n¿Qué me querías decir en el pasillo\?/)
   assert.doesNotMatch(JSON.stringify(m), /viejo/)
-  assert.equal(validar({ agente: 'up:noruega', mensajes: [{ role: 'user', content: 'hola' }], lugar: 'reunion' }).lugar, 'reunion')
-  assert.equal(validar({ agente: 'up:noruega', mensajes: [{ role: 'user', content: 'hola' }] }).lugar, 'charla')
-  assert.match(sistema(contexto('up', 'noruega', { chequeos: [] }), 'hoy', {}), /toda tu conversación con Daniela/)
+  assert.equal(validar({ agente: 'trabajadores:maria', mensajes: [{ role: 'user', content: 'hola' }], lugar: 'reunion' }).lugar, 'reunion')
+  assert.equal(validar({ agente: 'trabajadores:maria', mensajes: [{ role: 'user', content: 'hola' }] }).lugar, 'charla')
+  assert.match(sistema(contexto('pdg', 'femina', { agente: { nombre: 'Femina', rol: 'Explora.' } }), 'hoy', {}), /toda tu conversación con Daniela/)
 })
 
 test('reunión interna: si la respuesta llega cortada, se rescatan los turnos completos', async () => {
@@ -274,7 +255,7 @@ test('Las negativas enlatadas de la IA no cuentan como respuesta ni quedan en el
 
 test('Chat de la oficina: de trabajo, contestan todos', async () => {
   const { sistemaGeneral, leerGeneral, validarGeneral, proveedores } = await import('./logic.mjs')
-  const plantel = [{ id: 'up:noruega', nombre: 'Noruega' }, { id: 'pdg:femina', nombre: 'Femina' }]
+  const plantel = [{ id: 'trabajadores:maria', nombre: 'Noruega' }, { id: 'pdg:femina', nombre: 'Femina' }]
   const g = sistemaGeneral(plantel, [{ autor: 'daniela', texto: '¿Cómo va la semana?' }], 'hoy')
   assert.match(g, /Daniela: ¿Cómo va la semana\?/)
   assert.match(g, /Todo es laboral/)
@@ -306,9 +287,9 @@ test('Lo que un agente dice que publica en el grupo se publica de verdad y sabe 
   const { extraerGrupo, lineasDelGrupo } = await import('./logic.mjs')
   assert.deepEqual(extraerGrupo('Listo, ahí lo puse.\nGRUPO: «Mañana reviso las placas»'), { texto: 'Listo, ahí lo puse.', grupo: ['Mañana reviso las placas'] })
   assert.deepEqual(extraerGrupo('Nada para el grupo.'), { texto: 'Nada para el grupo.', grupo: [] })
-  const lineas = lineasDelGrupo([{ autor: 'up:noruega', texto: 'Todo en orden.' }, { autor: 'daniela', texto: '¿Cómo va UP?' }], { 'up:noruega': 'Noruega' })
+  const lineas = lineasDelGrupo([{ autor: 'trabajadores:maria', texto: 'Todo en orden.' }, { autor: 'daniela', texto: '¿Cómo va UP?' }], { 'trabajadores:maria': 'Noruega' })
   assert.deepEqual(lineas, ['- Noruega: Todo en orden.', '- Daniela: ¿Cómo va UP?'])
-  const c = { ...contexto('up', 'noruega', { chequeos: [] }), grupo: lineas }
+  const c = { ...contexto('pdg', 'femina', { agente: { nombre: 'Femina', rol: 'Explora.' } }), grupo: lineas }
   const p = sistema(c, 'hoy', {})
   assert.match(p, /Lo último en el chat de toda la oficina/)
   assert.match(p, /GRUPO: <el mensaje/)
@@ -322,7 +303,7 @@ test('los ids que escribe la IA en los textos se cambian por el nombre', async (
 
 test('en el chat de la oficina contestan todos', async () => {
   const { leerGeneral, sistemaGeneral } = await import('./logic.mjs')
-  const ids = ['up:noruega', 'pdg:femina', 'trabajadores:maria', 'up:redactor']
+  const ids = ['trabajadores:maria', 'pdg:femina', 'trabajadores:maria', 'pdg:copywriting']
   const r = leerGeneral(JSON.stringify({ respuestas: ids.map(autor => ({ autor, texto: '¡Hola!' })) }), ids)
   assert.equal(r.length, 4)
   assert.match(sistemaGeneral(ids.map(id => ({ id, nombre: id })), [{ autor: 'daniela', texto: 'hola' }], [], [], 'hoy'), /Contestan TODOS/)
@@ -330,14 +311,14 @@ test('en el chat de la oficina contestan todos', async () => {
 
 test('los malentendidos se arreglan por chat: entre compañeros sin reunión y con Daniela por privado', async () => {
   const { accionDePedido, separarInternas, extraerSolicitudes, sistemaChatInterno, leerChatInterno, leerAclarar, sistemaGeneral } = await import('./logic.mjs')
-  assert.deepEqual(accionDePedido('up:redactor', 'chat', { asistentes: 'pdg:femina, cualquiera', titulo: 'El tono del post' }), { tipo: 'chat', asistentes: ['up:redactor', 'pdg:femina'], tema: 'El tono del post' })
-  const { solicitudes } = extraerSolicitudes('Lo hablo con ella.\nPEDIDO: El tono del post | aclararlo | chat | | pdg:femina', 'up:redactor')
+  assert.deepEqual(accionDePedido('pdg:copywriting', 'chat', { asistentes: 'pdg:femina, cualquiera', titulo: 'El tono del post' }), { tipo: 'chat', asistentes: ['pdg:copywriting', 'pdg:femina'], tema: 'El tono del post' })
+  const { solicitudes } = extraerSolicitudes('Lo hablo con ella.\nPEDIDO: El tono del post | aclararlo | chat | | pdg:femina', 'pdg:copywriting')
   const { internas, solicitudes: resto, chats } = separarInternas(solicitudes)
   assert.equal(internas.length + resto.length, 0)
-  assert.deepEqual(chats, [{ agentes: ['up:redactor', 'pdg:femina'], tema: 'El tono del post', detalle: 'aclararlo' }])
-  const p = [{ id: 'up:redactor', c: { nombre: 'Redactor', rol: 'escribe' } }, { id: 'pdg:femina', c: { nombre: 'Femina', rol: 'busca' } }]
+  assert.deepEqual(chats, [{ agentes: ['pdg:copywriting', 'pdg:femina'], tema: 'El tono del post', detalle: 'aclararlo' }])
+  const p = [{ id: 'pdg:copywriting', c: { nombre: 'Redactor', rol: 'escribe' } }, { id: 'pdg:femina', c: { nombre: 'Femina', rol: 'busca' } }]
   assert.match(sistemaChatInterno(p, chats[0], 'hoy'), /malentendido[\s\S]*«El tono del post»/)
-  const r = leerChatInterno('{"mensajes":[{"agente":"up:redactor","texto":"Perdón"},{"agente":"pdg:femina","texto":"Todo bien"},{"agente":"up:otro","texto":"x"}],"resumen":"Quedaron bien."}', ['up:redactor', 'pdg:femina'])
+  const r = leerChatInterno('{"mensajes":[{"agente":"pdg:copywriting","texto":"Perdón"},{"agente":"pdg:femina","texto":"Todo bien"},{"agente":"up:otro","texto":"x"}],"resumen":"Quedaron bien."}', ['pdg:copywriting', 'pdg:femina'])
   assert.equal(r.mensajes.length, 2)
   assert.equal(r.resumen, 'Quedaron bien.')
   assert.deepEqual(leerAclarar('{"respuestas":[],"aclarar":[{"agente":"pdg:femina","texto":"¿Lo hablamos?"},{"agente":"up:otro","texto":"no"}]}', ['pdg:femina']), [{ agente: 'pdg:femina', texto: '¿Lo hablamos?' }])
@@ -348,12 +329,12 @@ test('la reunión sabe lo último que habló cada uno con Daniela', async () => 
   const { charlaReciente, sistemaReunion } = await import('./logic.mjs')
   const charla = charlaReciente([{ de: 'daniela', texto: 'Hablemos del calendario' }, { de: 'agente', texto: 'Dale, te escucho.' }])
   assert.deepEqual(charla, ['  · Daniela: Hablemos del calendario', '  · respondió: Dale, te escucho.'])
-  const c = { ...contexto('up', 'noruega', { chequeos: [] }), charla }
-  assert.match(sistemaReunion([{ id: 'up:noruega', c }], 'hoy', {}), /Lo último que habló a solas con Daniela[\s\S]*Hablemos del calendario/)
+  const c = { ...contexto('pdg', 'femina', { agente: { nombre: 'Femina', rol: 'Explora.' } }), charla }
+  assert.match(sistemaReunion([{ id: 'trabajadores:maria', c }], 'hoy', {}), /Lo último que habló a solas con Daniela[\s\S]*Hablemos del calendario/)
 })
 
 test('el agente sabe que le escribe Daniela y que la relación es laboral', () => {
-  const p = sistema(contexto('up', 'noruega', { chequeos: [] }), 'hoy', {})
+  const p = sistema(contexto('pdg', 'femina', { agente: { nombre: 'Femina', rol: 'Explora.' } }), 'hoy', {})
   assert.match(p, /Quien te escribe en esta charla es Daniela en persona/)
   assert.match(p, /la relación con Daniela y con los demás es laboral/)
   assert.doesNotMatch(p, /pareja|novias|celosa|invitás a salir/)
@@ -370,8 +351,8 @@ test('extraerCorreo: saca el bloque CORREO del texto (con o sin FIN CORREO)', as
   assert.deepEqual(extraerMision('Arranco ya.\nMISION: Estrategia 2027 de fútbol femenino'), { texto: 'Arranco ya.', mision: 'Estrategia 2027 de fútbol femenino' })
   const c = { id: 'trabajadores:maria', nombre: 'María', rol: 'r', descripcion: 'd', herramientas: [], registro: [] }
   assert.match(sistema(c, 'hoy', {}), /MISION: <el objetivo/)
-  assert.doesNotMatch(sistema({ ...c, id: 'up:redactor' }, 'hoy', {}), /MISION:/)
-  assert.match(sistema({ ...c, id: 'up:redactor' }, 'hoy', {}), /Correo de Second Brain/)
+  assert.doesNotMatch(sistema({ ...c, id: 'pdg:copywriting' }, 'hoy', {}), /MISION:/)
+  assert.match(sistema({ ...c, id: 'pdg:copywriting' }, 'hoy', {}), /Correo de Second Brain/)
 })
 
 test('sistema: el agente hace el trabajo que le piden en el momento (y si es un video, el guion completo)', () => {
@@ -384,39 +365,10 @@ test('sistema: el agente hace el trabajo que le piden en el momento (y si es un 
   assert.match(s, /Entregá guion plano por plano/)
 })
 
-test('extraerPiezas: saca los bloques y arma cada pieza como el Redactor de UP', async () => {
-  const { extraerPiezas, avisoPiezas } = await import('./logic.mjs')
-  const r = extraerPiezas('Listo.\nPIEZA: carrusel | 2026-12-20 | Agenda\nPlaca 1. Hola\ntexto uno\nPlaca 2. Chau\ntexto dos\nCaption: miralo\nFIN PIEZA\nPIEZA: x | ayer | t\nuno\n---\ndos\nFIN PIEZA\nPIEZA: tiktok | 2026-12-20 | t\nalgo\nFIN PIEZA', 'pdg:ana', '2026-12-08')
-  assert.equal(r.texto, 'Listo.')
-  assert.equal(r.piezas.length, 2)
-  assert.deepEqual(r.piezas[0].contenido, { formato: 'carrusel', placas: [{ titulo: 'Hola', texto: 'texto uno' }, { titulo: 'Chau', texto: 'texto dos' }], caption: 'miralo', autor: 'pdg:ana' })
-  assert.equal(r.piezas[0].red, 'instagram')
-  assert.equal(r.piezas[1].fecha, '2026-12-09')
-  assert.equal(r.piezas[1].texto, '1/ uno\n\n2/ dos')
-  assert.match(avisoPiezas([{ red: 'instagram', formato: 'reel', fecha: '2026-12-20' }]), /reel en video\) el 20\/12\. El Diseñador arma el video/)
-})
-
-test('extraerPiezas: un reel con escenas y fondo', async () => {
-  const { extraerPiezas } = await import('./logic.mjs')
-  const { piezas } = extraerPiezas('PIEZA: reel | 2026-12-10 | x\nEscena 1. Arranca\n(Fondo: cancha)\nEscena 2. Sigue\nCaption: dale\nFIN PIEZA', 'a', '2026-12-08')
-  assert.deepEqual(piezas[0].contenido.escenas, [{ texto: 'Arranca', fondo: 'cancha' }, { texto: 'Sigue', fondo: '' }])
-})
-
 test('textoNumeros: resume Google y lo publicado', async () => {
   const { textoNumeros } = await import('./logic.mjs')
-  const t = textoNumeros({ sitios: [{ site_url: 's', nombre: 'PDG' }], dias: [{ site_url: 's', clics: 3, impresiones: 100, posicion: 10 }, { site_url: 's', clics: 1, impresiones: 50, posicion: 12 }], detalle: [{ site_url: 's', tipo: 'busqueda', clave: 'pdg', clics: 2, impresiones: 9 }], publicadas: [{ id: 'p', red: 'linkedin', texto: 'Hola' }], metricas: [{ pieza_id: 'p', impresiones: 40, reacciones: 2 }] })
+  const t = textoNumeros({ sitios: [{ site_url: 's', nombre: 'PDG' }], dias: [{ site_url: 's', clics: 3, impresiones: 100, posicion: 10 }, { site_url: 's', clics: 1, impresiones: 50, posicion: 12 }], detalle: [{ site_url: 's', tipo: 'busqueda', clave: 'pdg', clics: 2, impresiones: 9 }], publicadas: [{ red: 'linkedin', texto: 'Hola' }] })
   assert.match(t, /PDG\), últimos 2 días: 4 clics, 150 impresiones, posición promedio 11\.0\. Búsquedas que más traen: «pdg» \(2 clics\)/)
-  assert.match(t, /1 en linkedin\. Lo que mejor anduvo: «Hola» \(linkedin, 40 impresiones, 2 reacciones\)/)
+  assert.match(t, /1 en linkedin\. Lo último: «Hola» \(linkedin\)/)
   assert.equal(textoNumeros({}), '')
-})
-
-test('extraerPiezas: acepta la pieza escrita como título, con rótulo y con el texto citado', async () => {
-  const { extraerPiezas } = await import('./logic.mjs')
-  const texto = 'Mensaje de la semana.\n\n---  \n\n### PIEZA: LinkedIn | 2026-12-12 | Datos en vivo  \n\n**Post completo (≤ 3000 caracteres):**  \n\n> ⚽️ **El mayor obstáculo** es la información.  \n>   \n> Hablemos.  \n\n**FIN PIEZA**'
-  const { texto: resto, piezas } = extraerPiezas(texto, 'pdg:product-marketing', '2026-12-09')
-  assert.equal(piezas.length, 1)
-  assert.equal(piezas[0].red, 'linkedin')
-  assert.equal(piezas[0].fecha, '2026-12-12')
-  assert.equal(piezas[0].texto, '⚽️ **El mayor obstáculo** es la información.\n\nHablemos.')
-  assert.match(resto, /^Mensaje de la semana\./)
 })

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { proximasAcciones, cifras, primerDiaLibre, partirIdea, leerAgenteMd, porSegmento } from './comercial.mjs'
+import { proximasAcciones, cifras, leerAgenteMd, porSegmento } from './comercial.mjs'
 
 const C = (o) => ({ nombre: 'X', segmento: 'club', etapa: 'prospecto', proxima_accion: null, proxima_fecha: null, ...o })
 
@@ -22,16 +22,6 @@ test('cifras y porSegmento', () => {
   const k = cifras(cs, '2026-10-12')
   assert.deepEqual([k.abiertas, k.enDemo, k.enPropuesta, k.ganadas, k.vencidas, k.sinAccion], [3, 1, 1, 1, 1, 2])
   assert.deepEqual(porSegmento(cs), [{ segmento: 'club', total: 2 }, { segmento: 'liga', total: 1 }])
-})
-
-test('primerDiaLibre salta los días ocupados desde mañana', () => {
-  assert.equal(primerDiaLibre(['2026-10-13', '2026-10-14'], '2026-10-12'), '2026-10-15')
-  assert.equal(primerDiaLibre([], '2026-12-31'), '2027-01-01')
-})
-
-test('partirIdea separa el segmento', () => {
-  assert.deepEqual(partirIdea('[club] Informe post partido solo'), { segmento: 'club', idea: 'Informe post partido solo' })
-  assert.deepEqual(partirIdea('Sin segmento'), { segmento: '', idea: 'Sin segmento' })
 })
 
 test('leerAgenteMd toma nombre, rol e instrucciones', () => {

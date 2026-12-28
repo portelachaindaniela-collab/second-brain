@@ -1,8 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { enTramos, desdeBase, seguirTexto, escribirPropia, volverAlEditor, tieneEditor, modoDe, cambiaConElTexto, abrirMesa, avisoDeLargo, contenidoParaCalendario, piezaInicial } from './mesa.mjs'
+import { enTramos, desdeBase, seguirTexto, escribirPropia, volverAlEditor, tieneEditor, modoDe, cambiaConElTexto, abrirMesa, avisoDeLargo, piezaInicial } from './mesa.mjs'
 import { vistaDe } from './piezas.mjs'
-import { placasDeTexto, escenasDeTexto } from '../../supabase/functions/up-disenador/logic.mjs'
 
 const BASE = 'San Lorenzo sumó 66 puntos. Nadie hizo más.\n\nSe ve en pointdataglobal.netlify.app y ya pasó los 3.000 datos.'
 const deIA = { id: 1, red: 'x', nombre: '', estado: 'borrador', texto: '1/ a\n\n2/ b', contenido: { formato: 'x', posts: ['a', 'b'] }, alertas: ['Ojo'] }
@@ -24,13 +23,12 @@ test('el texto del medio toma la forma de cada red', () => {
   for (const r of ['x', 'video', 'linkedin', 'instagram', 'web']) assert.equal(desdeBase(r, '  ', 'T').texto, '')
 })
 
-test('el diseñador y la vista leen igual lo que arma la mesa, también si después se edita', () => {
+test('la vista lee igual lo que arma la mesa si después se edita', () => {
   const ig = desdeBase('instagram', BASE, 'Título')
-  assert.deepEqual(placasDeTexto(ig.texto), { placas: ig.contenido.placas, caption: BASE })
   const editada = vistaDe({ red: 'instagram', texto: ig.texto, contenido: { editado: true } })
   assert.deepEqual([editada.placas, editada.caption], [ig.contenido.placas, BASE])
   const vid = desdeBase('video', BASE, 'T')
-  assert.deepEqual(escenasDeTexto(vid.texto).escenas, vid.contenido.escenas)
+  assert.deepEqual(vistaDe({ red: 'video', texto: vid.texto, contenido: { editado: true } }).escenas, vid.contenido.escenas)
 })
 
 test('se puede volver a la versión del editor después de escribir', () => {
@@ -64,11 +62,9 @@ test('abrir una pieza', () => {
   assert.equal(abrirMesa(pieza, [li, seguirTexto(deIA, 'z', 'T')]).base, 'El resumen.')
 })
 
-test('avisos de largo y lo que va al calendario', () => {
+test('avisos de largo', () => {
   assert.match(avisoDeLargo(seguirTexto(deIA, 'a\n\nb\n\nc\n\nd', 'T')), /4 posts/)
   assert.equal(avisoDeLargo(deIA), '')
-  assert.deepEqual(contenidoParaCalendario(seguirTexto(deIA, 'uno', 'T')), { formato: 'x', posts: ['uno'] })
-  assert.deepEqual(contenidoParaCalendario(escribirPropia(deIA, 'uno')), { formato: 'x' })
 })
 
 test('con qué pieza se abre la hoja', () => {

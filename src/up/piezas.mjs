@@ -1,5 +1,4 @@
-// Pantalla Piezas: lo que se calcula sin tocar la base (mezcla contra el plan, cómo se muestra cada variante y cómo
-// pasan las aprobadas al calendario).
+// Pantalla Piezas: lo que se calcula sin tocar la base (mezcla contra el plan y cómo se muestra cada variante).
 
 export const PLAN = { deportes: 35, ia: 25, automatizacion: 25, proyectos: 15 }
 export const NOMBRE_PILAR = { deportes: 'Deportes', ia: 'IA', automatizacion: 'Automatización', proyectos: 'Proyectos' }
@@ -87,24 +86,6 @@ export function vistaDe(v) {
 }
 
 export const ordenarVariantes = vs => [...vs].sort((a, b) => ORDEN_VARIANTE.indexOf(a.red) - ORDEN_VARIANTE.indexOf(b.red) || a.nombre.localeCompare(b.nombre))
-
-// Las variantes aprobadas que van al calendario: X, LinkedIn e Instagram en un día; si también se aprobó el video, va
-// como reel en otra publicación del mismo día (Instagram tiene una sola pieza por publicación). Web y otras no tienen
-// calendario: quedan aprobadas para copiar.
-export function planDeEnvio(variantes, { pieza, material, fecha }) {
-  const ap = variantes.filter(v => v.estado === 'aprobada')
-  const de = red => ap.find(v => v.red === red && !v.nombre)
-  const dia = (vs, formato) => ({
-    calendario: { fecha, tema_semana: material, tema_dia: pieza, redes: vs.map(v => (v.red === 'video' ? 'instagram' : v.red)), formato_instagram: formato },
-    variantes: vs,
-  })
-  const dias = []
-  const principal = [de('linkedin'), de('x'), de('instagram') ?? de('video')].filter(Boolean)
-  if (principal.length) dias.push(dia(principal, principal.some(v => v.red === 'instagram') ? 'carrusel' : principal.some(v => v.red === 'video') ? 'reel' : 'ninguno'))
-  if (de('instagram') && de('video')) dias.push(dia([de('video')], 'reel'))
-  const enviadas = new Set(dias.flatMap(d => d.variantes.map(v => v.id)))
-  return { dias, fuera: ap.filter(v => !enviadas.has(v.id)) }
-}
 
 export function tipoDeArchivo(nombre) {
   const ext = String(nombre).toLowerCase().split('.').pop()

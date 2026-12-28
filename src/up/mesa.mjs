@@ -3,6 +3,7 @@
 // 'editor' (la preparó la IA), 'texto' (sigue lo que se escribe en el medio) o 'propia' (escrita solo para esa red).
 // contenido.editor guarda la versión de la IA, para poder volver a ella.
 import { vistaDe } from './piezas.mjs'
+import { largoX, MAX_X } from '../../supabase/functions/_shared/largoX.mjs'
 
 export const REDES_MESA = ['x', 'video', 'linkedin', 'instagram', 'web']
 export const NOMBRE_MESA = { x: 'X', video: 'Reel', linkedin: 'LinkedIn', instagram: 'Instagram', web: 'Web' }
@@ -27,13 +28,13 @@ function partir(texto, max) {
 }
 
 // Los párrafos tal cual si entran; los largos se parten por oraciones hasta llenar el máximo.
-export function enTramos(texto, max) {
+export function enTramos(texto, max, medir = t => t.length) {
   const tramos = []
   for (const p of parrafos(texto)) {
-    if (p.length <= max) { tramos.push(p); continue }
+    if (medir(p) <= max) { tramos.push(p); continue }
     let actual = ''
     for (const s of oraciones(p).flatMap(o => partir(o, max))) {
-      if (actual && actual.length + 1 + s.length > max) { tramos.push(actual); actual = s }
+      if (actual && medir(`${actual} ${s}`) > max) { tramos.push(actual); actual = s }
       else actual = actual ? `${actual} ${s}` : s
     }
     if (actual) tramos.push(actual)
@@ -47,7 +48,7 @@ export function desdeBase(red, base, titulo) {
   const formato = FORMATO[red]
   if (!t) return { texto: '', contenido: { formato } }
   if (red === 'x') {
-    const posts = enTramos(t, 280)
+    const posts = enTramos(t, MAX_X, largoX)
     return { texto: posts.length === 1 ? posts[0] : posts.map((p, i) => `${i + 1}/ ${p}`).join('\n\n'), contenido: { formato, posts } }
   }
   if (red === 'instagram') {
@@ -84,7 +85,7 @@ export function volverAlEditor(v) {
 }
 export const tieneEditor = v => Boolean(versionDelEditor(v))
 
-// Al escribir en el medio cambian todas menos las aprobadas, las que ya están en el calendario y las escritas aparte.
+// Al escribir en el medio cambian todas menos las aprobadas, las que ya se mandaron y las escritas aparte.
 export const cambiaConElTexto = v => v.estado === 'borrador' && modoDe(v) !== 'propia'
 
 // Cómo se abre una pieza: el texto del medio y una fila por red (las que faltan arrancan siguiendo el texto).
@@ -100,7 +101,7 @@ export function abrirMesa(pieza, variantes) {
 // Lo que se pasa de largo, para avisar mientras escribe.
 export function avisoDeLargo(v) {
   const d = vistaDe(v)
-  if (v.red === 'x' && d.posts.some(p => p.length > 280)) return 'Hay un post que pasa los 280 caracteres.'
+  if (v.red === 'x' && d.posts.some(p => largoX(p) > MAX_X)) return 'Hay un post que pasa los 280 caracteres.'
   if (v.red === 'x' && d.posts.length > 3) return `Son ${d.posts.length} posts; tu formato es de 3.`
   if (v.red === 'instagram' && d.placas.length > 7) return `Son ${d.placas.length} placas; tu máximo es 7.`
   if (v.red === 'instagram' && d.caption.length > 2200) return 'El caption pasa los 2.200 caracteres.'
@@ -109,13 +110,7 @@ export function avisoDeLargo(v) {
   return ''
 }
 
-// Al calendario va solo lo que esa pantalla conoce. Si se escribió a mano manda el texto.
-export function contenidoParaCalendario(v) {
-  const { modo: _modo, editor: _editor, ...c } = v.contenido ?? {}
-  return c.editado ? { formato: c.formato ?? FORMATO[v.red] } : c
-}
-
-// La pieza con la que se abre una hoja: la primera armada que no se mandó al calendario; si no, la primera armada.
+// La pieza con la que se abre una hoja: la primera armada que no se mandó; si no, la primera armada.
 export function piezaInicial(piezas) {
   const armadas = piezas.filter(p => p.up_variantes.length)
   return armadas.find(p => !p.up_variantes.some(v => v.estado === 'enviada')) ?? armadas[0] ?? piezas[0] ?? null

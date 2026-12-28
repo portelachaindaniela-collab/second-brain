@@ -32,8 +32,7 @@ const GRUPOS = []
 export default function App() {
   const [session, setSession] = useState(undefined)
   // App elegida en el inicio: null muestra las dos (BS67 y UP).
-  // Al volver de conectar una red (up-linkedin redirige con ?up_redes=...) se entra directo a UP.
-  const [app, setApp] = useState(() => (new URLSearchParams(window.location.search).has('up_redes') ? 'up' : null))
+  const [app, setApp] = useState(null)
   const [pantalla, setPantalla] = useState('hoy')
   const [proyectoId, setProyectoId] = useState(null)
   const [hojaProyecto, setHojaProyecto] = useState('resumen')

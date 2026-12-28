@@ -24,10 +24,6 @@
   --b-texto2: var(--gray-500); --b-acento: var(--accent); --b-acento-texto: var(--accent-text); --b-acento-suave: var(--accent-100);
   --b-letra: inherit;
 }
-.bs67-app-up {
-  --b-panel: var(--up-papel); --b-suave: var(--up-papel-claro); --b-borde: var(--up-filete); --b-texto: var(--up-tinta); --b-texto2: var(--up-tinta-3); --b-acento: var(--up-tinta);
-  --b-acento-texto: var(--up-papel); --b-acento-suave: var(--up-acento-suave); --b-error: var(--up-error); --b-radio: var(--radius-sm); --b-letra: 'Libre Franklin', Helvetica, Arial, sans-serif;
-}
 .bs67-app-pdg {
   --b-panel: var(--blanco); --b-suave: var(--p-card); --b-borde: var(--p-borde); --b-texto: var(--p-texto); --b-texto2: var(--p-texto2); --b-acento: var(--p-v);
   --b-acento-texto: var(--blanco); --b-acento-suave: var(--p-v-claro); --b-error: var(--p-error); --b-letra: 'Manrope', system-ui, sans-serif;
