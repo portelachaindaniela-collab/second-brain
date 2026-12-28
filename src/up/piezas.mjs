@@ -125,3 +125,17 @@ export function estadoMaterial(m, ahora = Date.now()) {
   if (m.estado === 'leyendo' && ahora - new Date(m.updated_at).getTime() > MINUTOS_LECTURA * 60000) return 'cortado'
   return m.estado
 }
+
+// Lo que dice cada hoja de trabajo debajo del nombre: «27 dic, 18:38» y cómo está su material.
+export function fechaHoja(t, timeZone) {
+  const d = new Date(t)
+  const mes = d.toLocaleDateString('es-AR', { month: 'short', timeZone }).replace('.', '')
+  return `${d.toLocaleDateString('es-AR', { day: 'numeric', timeZone })} ${mes}, ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone })}`
+}
+export function detalleHoja(m, ahora) {
+  const estado = estadoMaterial(m, ahora)
+  if (estado === 'leyendo') return 'leyendo…'
+  if (estado === 'cortado') return 'la lectura se cortó'
+  if (estado === 'error') return 'no se pudo leer'
+  return m.propuestas === 1 ? '1 pieza' : `${m.propuestas} piezas`
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mezcla, desvios, partesDe, vistaDe, cortar, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
+import { mezcla, desvios, partesDe, vistaDe, cortar, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial, fechaHoja, detalleHoja } from './piezas.mjs'
 
 const P = pilares => pilares.map(pilar => ({ pilar }))
 
@@ -77,4 +77,15 @@ test('vista rearmada desde el texto cuando se editó a mano', () => {
 test('cortar donde LinkedIn e Instagram ponen «ver más»', () => {
   assert.deepEqual(cortar('corto', 10), { visible: 'corto', resto: '' })
   assert.deepEqual(cortar('una frase bastante larga', 12), { visible: 'una frase', resto: 'bastante larga' })
+})
+
+test('lo que dice cada hoja de trabajo', () => {
+  assert.equal(fechaHoja('2026-12-27T21:38:56Z', 'America/Argentina/Buenos_Aires'), '27 dic, 18:38')
+  assert.equal(fechaHoja('2026-12-28T03:05:00Z', 'America/Argentina/Buenos_Aires'), '28 dic, 00:05')
+  const ahora = new Date('2026-12-28T12:00:00Z').getTime()
+  assert.equal(detalleHoja({ estado: 'listo', propuestas: 8 }), '8 piezas')
+  assert.equal(detalleHoja({ estado: 'listo', propuestas: 1 }), '1 pieza')
+  assert.equal(detalleHoja({ estado: 'error', propuestas: 0 }), 'no se pudo leer')
+  assert.equal(detalleHoja({ estado: 'leyendo', updated_at: '2026-12-28T11:59:00Z' }, ahora), 'leyendo…')
+  assert.equal(detalleHoja({ estado: 'leyendo', updated_at: '2026-12-28T11:50:00Z' }, ahora), 'la lectura se cortó')
 })

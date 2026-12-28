@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase.js'
-import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, vistaDe, cortar, CORTE_LINKEDIN, CORTE_CAPTION, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
+import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, vistaDe, cortar, CORTE_LINKEDIN, CORTE_CAPTION, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial, fechaHoja, detalleHoja } from './piezas.mjs'
 
 // Piezas: de un material (PDF, texto o link) el editor propone piezas; de cada pieza salen sus variantes por red.
 // Las variantes aprobadas pasan al calendario y siguen el flujo de siempre en Esta semana.
 const BUCKET = 'up-materiales'
-const NOMBRE_PROYECTO = Object.fromEntries(PROYECTOS)
 const dos = n => String(n).padStart(2, '0')
-const cuando = t => new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
 
 async function editor(body) {
   const { data, error } = await supabase.functions.invoke('up-editor', { body })
@@ -18,7 +16,7 @@ async function editor(body) {
   return data?.error || null
 }
 
-function Materiales({ materiales, abrir, alCambiar }) {
+function MaterialNuevo({ abrir, alCambiar }) {
   const [archivo, setArchivo] = useState(null)
   const [link, setLink] = useState('')
   const [titulo, setTitulo] = useState('')
@@ -64,60 +62,39 @@ function Materiales({ materiales, abrir, alCambiar }) {
 
   return (
     <section className="up-pz">
-      <div className="up-pz-ante">Piezas · materiales</div>
+      <div className="up-pz-ante">Material nuevo</div>
       <h2 className="up-pz-tit">De un material, todas sus piezas</h2>
-      <p className="up-pz-bajada">Subí un ebook, un PDF, un documento o el link de un proyecto. El editor lo lee, propone las piezas y arma cada una para todas las redes, con los datos chequeados.</p>
-      <div className="up-pz-dos">
-        <div>
-          <div className="up-pz-filete">Material nuevo</div>
-          <label
-            className={'up-pz-soltar' + (arrastrando ? ' on' : '')}
-            onDragOver={e => { e.preventDefault(); setArrastrando(true) }}
-            onDragLeave={() => setArrastrando(false)}
-            onDrop={e => { e.preventDefault(); setArrastrando(false); elegirArchivo(e.dataTransfer.files?.[0]) }}
-          >
-            <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" hidden onChange={e => elegirArchivo(e.target.files?.[0])} />
-            <div className="up-pz-soltar-1">{archivo ? archivo.name : 'Arrastrá un PDF o un documento'}</div>
-            <div className="up-pz-soltar-2">{archivo ? 'Tocá para cambiarlo' : 'o pegá un link (un repositorio, una página, un Google Doc)'}</div>
-          </label>
-          <label className="up-pz-lab" htmlFor="pz-link">Link</label>
-          <input id="pz-link" className="up-pz-input" type="text" placeholder="https://…" value={link} disabled={Boolean(archivo)} onChange={e => setLink(e.target.value)} />
-          <label className="up-pz-lab" htmlFor="pz-tit">Nombre del material</label>
-          <input id="pz-tit" className="up-pz-input" type="text" placeholder="Ebook Point Data Global · 2.ª edición" value={titulo} onChange={e => setTitulo(e.target.value)} />
-          <label className="up-pz-lab" htmlFor="pz-proy">¿De qué proyecto es? (para chequear los datos)</label>
-          <select id="pz-proy" className="up-pz-input" value={proyecto} onChange={e => setProyecto(e.target.value)}>
-            {PROYECTOS.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
-          </select>
-          {aviso && <div className="up-error">{aviso}</div>}
-          <div className="up-pz-acc">
-            <button className="up-btn up-btn-p" disabled={ocupado || (!archivo && !link.trim())} onClick={leer}>{ocupado ? 'Leyendo…' : 'Leer material'}</button>
-          </div>
+      <p className="up-pz-bajada">Al tocar «Leer material» se arma su hoja abajo, al lado de las otras, y se abre sola cuando el editor termina.</p>
+      <div className="up-pz-form">
+        <label
+          className={'up-pz-soltar' + (arrastrando ? ' on' : '')}
+          onDragOver={e => { e.preventDefault(); setArrastrando(true) }}
+          onDragLeave={() => setArrastrando(false)}
+          onDrop={e => { e.preventDefault(); setArrastrando(false); elegirArchivo(e.dataTransfer.files?.[0]) }}
+        >
+          <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" hidden onChange={e => elegirArchivo(e.target.files?.[0])} />
+          <div className="up-pz-soltar-1">{archivo ? archivo.name : 'Arrastrá un PDF o un documento'}</div>
+          <div className="up-pz-soltar-2">{archivo ? 'Tocá para cambiarlo' : 'o pegá un link (un repositorio, una página, un Google Doc)'}</div>
+        </label>
+        <label className="up-pz-lab" htmlFor="pz-link">Link</label>
+        <input id="pz-link" className="up-pz-input" type="text" placeholder="https://…" value={link} disabled={Boolean(archivo)} onChange={e => setLink(e.target.value)} />
+        <label className="up-pz-lab" htmlFor="pz-tit">Nombre del material (es el nombre de la hoja)</label>
+        <input id="pz-tit" className="up-pz-input" type="text" placeholder="Ebook Point Data Global · 2.ª edición" value={titulo} onChange={e => setTitulo(e.target.value)} />
+        <label className="up-pz-lab" htmlFor="pz-proy">¿De qué proyecto es? (para chequear los datos)</label>
+        <select id="pz-proy" className="up-pz-input" value={proyecto} onChange={e => setProyecto(e.target.value)}>
+          {PROYECTOS.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+        </select>
+        {aviso && <div className="up-error">{aviso}</div>}
+        <div className="up-pz-acc">
+          <button className="up-btn up-btn-p" disabled={ocupado || (!archivo && !link.trim())} onClick={leer}>{ocupado ? 'Leyendo…' : 'Leer material'}</button>
         </div>
-        <div>
-          <div className="up-pz-filete">Materiales leídos<span>{materiales.length}</span></div>
-          {!materiales.length && <div className="up-vacio">Todavía no leíste ningún material.</div>}
-          {materiales.map(m => (
-            <div key={m.id} className="up-pz-mat">
-              <button className="up-pz-fila" onClick={() => abrir(m.id)}>{m.titulo}</button>
-              <div className="up-pz-meta">{{ pdf: 'PDF', texto: 'Texto', link: 'Link' }[m.tipo]} · proyecto {m.proyecto ? NOMBRE_PROYECTO[m.proyecto] : 'ninguno'} · leído el {cuando(m.created_at)}</div>
-              <div className="up-pz-mat-pie">
-                {estadoMaterial(m) === 'leyendo' && <span className="up-pz-estado">EL EDITOR LO ESTÁ LEYENDO…</span>}
-                {estadoMaterial(m) === 'cortado' && <span className="up-pz-estado e-error">LA LECTURA SE CORTÓ</span>}
-                {m.estado === 'error' && <span className="up-pz-estado e-error">NO SE PUDO LEER: {m.error}</span>}
-                {m.estado === 'listo' && <span className="up-pz-estado">{m.propuestas} PIEZAS PROPUESTAS · {m.elegidas} PARA ARMAR</span>}
-                <span className="up-sp" />
-                <button className="up-btn" onClick={() => abrir(m.id)}>Ver piezas</button>
-              </div>
-            </div>
-          ))}
-          <p className="up-pz-nota">El editor anota de qué parte sale cada pieza. Si un dato se puede chequear en la base del proyecto, lo chequea y usa el número actualizado; si no, lo marca como «sale del material».</p>
-        </div>
+        <p className="up-pz-nota">El editor anota de qué parte sale cada pieza. Si un dato se puede chequear en la base del proyecto, lo chequea y usa el número actualizado; si no, lo marca como «sale del material».</p>
       </div>
     </section>
   )
 }
 
-function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
+function ListaPiezas({ material, piezas, abrirPieza, alCambiar }) {
   const [ocupado, setOcupado] = useState('')
   const [aviso, setAviso] = useState('')
   const elegidas = piezas.filter(p => p.elegida)
@@ -160,8 +137,7 @@ function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
 
   return (
     <section className="up-pz">
-      <button className="up-pz-volver" onClick={volver}>← Materiales</button>
-      <div className="up-pz-ante">{material.titulo}</div>
+      <div className="up-pz-ante">{material.titulo} · subido el {fechaHoja(material.created_at)}</div>
       {estado === 'leyendo' && <div className="up-aviso-nota">El editor está leyendo el material. Con un PDF largo tarda uno o dos minutos; esta pantalla se actualiza sola.</div>}
       {(estado === 'cortado' || estado === 'error') && (
         <div className="up-aviso-nota up-aviso-error">
@@ -357,7 +333,7 @@ function Pieza({ material, pieza, variantes, volver, irASemana, alCambiar }) {
   const alCalendario = aprobadas.filter(v => !['web', 'otra'].includes(v.red)).length
   return (
     <section className="up-pz">
-      <button className="up-pz-volver" onClick={volver}>← Piezas de {material.titulo}</button>
+      <button className="up-pz-volver" onClick={volver}>← Piezas de esta hoja</button>
       <div className="up-pz-ante">Pieza {dos(pieza.orden)} · {NOMBRE_PILAR[pieza.pilar]}{pieza.fuente && ` · ${pieza.fuente}`}</div>
       <div className="up-pz-pieza-cab">
         <div>
@@ -394,8 +370,30 @@ function Pieza({ material, pieza, variantes, volver, irASemana, alCambiar }) {
   )
 }
 
+// Las hojas de trabajo: una por material, como las de un Excel. La más nueva queda última, al lado de «Material nuevo».
+function Hojas({ materiales, activa, abrir }) {
+  const tira = useRef(null)
+  useEffect(() => {
+    tira.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activa, materiales.length])
+  useEffect(() => { tira.current?.closest('.up')?.scrollTo(0, 0) }, [activa]) // cada hoja se abre desde arriba
+  return (
+    <nav className="up-hojas" aria-label="Hojas de trabajo">
+      <div className="up-hojas-tira" ref={tira}>
+        {materiales.map(m => (
+          <button key={m.id} className={'up-hoja' + (m.id === activa ? ' on' : '')} aria-current={m.id === activa ? 'page' : undefined} title={m.titulo} onClick={() => abrir(m.id)}>
+            <b>{m.titulo}</b>
+            <small className={['error', 'cortado'].includes(estadoMaterial(m)) ? 'e-error' : ''}>{fechaHoja(m.created_at)} · {detalleHoja(m)}</small>
+          </button>
+        ))}
+      </div>
+      <button className={'up-hojas-mas' + (activa === 'nuevo' ? ' on' : '')} aria-current={activa === 'nuevo' ? 'page' : undefined} onClick={() => abrir('nuevo')}>+ Material nuevo</button>
+    </nav>
+  )
+}
+
 export default function Piezas({ irASemana }) {
-  const [vista, setVista] = useState({ material: null, pieza: null })
+  const [vista, setVista] = useState({ material: null, pieza: null }) // material: el id de la hoja abierta, o 'nuevo'
   const [materiales, setMateriales] = useState(null)
   const [piezas, setPiezas] = useState([])
   const [variantes, setVariantes] = useState([])
@@ -403,12 +401,14 @@ export default function Piezas({ irASemana }) {
 
   const cargar = useCallback(async () => {
     const [m, p] = await Promise.all([
-      supabase.from('up_materiales').select('*').order('created_at', { ascending: false }),
+      supabase.from('up_materiales').select('*').order('created_at'),
       supabase.from('up_piezas_madre').select('*, up_variantes(id, red, nombre, texto, contenido, alertas, estado, updated_at)').order('orden'),
     ])
     if (m.error || p.error) { setError((m.error || p.error).message); return }
     const todas = (p.data || []).map(x => ({ ...x, variantes: x.up_variantes.length }))
-    setMateriales((m.data || []).map(x => ({ ...x, propuestas: todas.filter(y => y.material_id === x.id).length, elegidas: todas.filter(y => y.material_id === x.id && y.elegida).length })))
+    setMateriales((m.data || []).map(x => ({ ...x, propuestas: todas.filter(y => y.material_id === x.id).length })))
+    // Al entrar se abre la última hoja; si todavía no hay ninguna, el formulario.
+    setVista(v => (v.material ? v : { material: m.data?.at(-1)?.id ?? 'nuevo', pieza: null }))
     setPiezas(todas)
     setVariantes(todas.flatMap(x => x.up_variantes.map(v => ({ ...v, pieza_madre_id: x.id }))))
     setError('')
@@ -428,11 +428,14 @@ export default function Piezas({ irASemana }) {
   if (!materiales) return <div className="up-vacio">Cargando…</div>
   const material = materiales.find(m => m.id === vista.material)
   const pieza = piezas.find(p => p.id === vista.pieza)
-  if (material && pieza) {
-    return <Pieza material={material} pieza={pieza} variantes={variantes.filter(v => v.pieza_madre_id === pieza.id)} volver={() => setVista({ material: material.id, pieza: null })} irASemana={irASemana} alCambiar={cargar} />
-  }
-  if (material) {
-    return <ListaPiezas material={material} piezas={piezas.filter(p => p.material_id === material.id)} volver={() => setVista({ material: null, pieza: null })} abrirPieza={id => setVista({ material: material.id, pieza: id })} alCambiar={cargar} />
-  }
-  return <Materiales materiales={materiales} abrir={id => setVista({ material: id, pieza: null })} alCambiar={cargar} />
+  // Si mientras el editor trabajaba ella se fue a otra hoja, no se la saca de ahí.
+  const abrirDesde = (hoja, destino) => setVista(v => (v.material === hoja ? destino : v))
+  return (
+    <>
+      {!material && <MaterialNuevo abrir={id => abrirDesde('nuevo', { material: id, pieza: null })} alCambiar={cargar} />}
+      {material && !pieza && <ListaPiezas key={material.id} material={material} piezas={piezas.filter(p => p.material_id === material.id)} abrirPieza={id => abrirDesde(material.id, { material: material.id, pieza: id })} alCambiar={cargar} />}
+      {material && pieza && <Pieza key={pieza.id} material={material} pieza={pieza} variantes={variantes.filter(v => v.pieza_madre_id === pieza.id)} volver={() => setVista({ material: material.id, pieza: null })} irASemana={irASemana} alCambiar={cargar} />}
+      <Hojas materiales={materiales} activa={material ? material.id : 'nuevo'} abrir={id => setVista({ material: id, pieza: null })} />
+    </>
+  )
 }
