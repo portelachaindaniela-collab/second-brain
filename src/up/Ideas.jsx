@@ -84,7 +84,7 @@ export default function Ideas() {
 
   const cargar = useCallback(async () => {
     const [planes, salidas, piezas] = await Promise.all([
-      supabase.from('up_planes').select('proyecto, piezas, pasos, reglas, sigue'),
+      supabase.from('up_ideas').select('proyecto, piezas, pasos, reglas, sigue'),
       supabase.from('up_salidas').select('red, proyecto, publicada_at').not('proyecto', 'is', null),
       supabase.from('up_piezas_madre').select('up_materiales(proyecto), up_variantes(estado)').eq('elegida', true),
     ])
@@ -97,7 +97,7 @@ export default function Ideas() {
   if (!datos) return error ? <div className="up-error">No se pudieron cargar las ideas: {error}</div> : <div className="up-vacio">Cargando…</div>
   const planDe = id => datos.planes.find(p => p.proyecto === id) ?? {}
   const guardarEn = proyecto => async cambio => {
-    const { error: e } = await supabase.from('up_planes').upsert({ proyecto, ...cambio }, { onConflict: 'owner_id,proyecto' })
+    const { error: e } = await supabase.from('up_ideas').upsert({ proyecto, ...cambio }, { onConflict: 'owner_id,proyecto' })
     if (e) return e.message
     await cargar()
   }
