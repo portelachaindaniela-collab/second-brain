@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { hoyIso, fechaLarga } from './fechas.js'
 import { copiar, copiarYa } from './copiar.js'
+import { linksDe } from './archivos.js'
 import { nombreRed, repartir, cuenta, tapaDe, sinDia, textoBajar, leerLink, posteosDe, abrirX, paraPegar } from './hoy.mjs'
 
 // Hoy: qué sale y con qué. De cada red se copia el texto, se bajan las imágenes o el video y se marca lo publicado.
 // UP no publica nada solo: abre la red con lo que se puede dejar listo y dice qué hacer ahí.
-const BUCKET = 'up-adjuntos'
 const LARGO = 420
 const ABRIR = { linkedin: 'https://www.linkedin.com/feed/?shareActive=true', instagram: 'https://www.instagram.com/' }
 const PASO = {
@@ -15,7 +15,6 @@ const PASO = {
   video: 'Bajá el video, subilo a la red y pegá el texto.',
   web: 'La nota la sube Claude al blog: pedísela en el proyecto. Cuando esté, guardá el link acá.',
 }
-const UNA_HORA = 3600
 const fechaChica = iso => { const f = fechaLarga(iso); return f.charAt(0).toLowerCase() + f.slice(1) }
 
 async function bajar(archivos, urls) {
@@ -144,11 +143,9 @@ export default function Hoy({ abrirPieza }) {
       supabase.from('up_piezas_madre').select('id, material_id, titulo, portada, elegida, up_variantes(red, nombre, texto, estado)').eq('elegida', true).order('created_at').order('orden'),
     ])
     if (s.error || p.error) { setError((s.error || p.error).message); return }
-    // Los archivos son privados: cada uno se ve con un link que dura una hora.
-    const rutas = [...new Set([...s.data.flatMap(x => [x.portada, ...x.archivos.map(a => a.ruta)]), ...p.data.map(x => x.portada)].filter(Boolean))]
-    const firmas = rutas.length ? await supabase.storage.from(BUCKET).createSignedUrls(rutas, UNA_HORA) : { data: [] }
-    if (firmas.error) { setError(firmas.error.message); return }
-    setDatos({ ...repartir(s.data, hoy), piezas: sinDia(p.data), urls: Object.fromEntries(firmas.data.filter(f => f.signedUrl).map(f => [f.path, f.signedUrl])) })
+    const { urls, error: e } = await linksDe([...s.data.flatMap(x => [x.portada, ...x.archivos.map(a => a.ruta)]), ...p.data.map(x => x.portada)])
+    if (e) { setError(e.message); return }
+    setDatos({ ...repartir(s.data, hoy), piezas: sinDia(p.data), urls })
     setError('')
   }, [])
 

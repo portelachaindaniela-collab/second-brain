@@ -99,6 +99,17 @@
 .up-hoy-viene i { border: 1px solid var(--up-filete); background: var(--up-acento-suave); font: 800 48px/1 var(--up-titulo); color: var(--up-tinta-3); }
 .up-hoy-viene small { display: block; margin-top: 3px; font: 500 14px/1.3 var(--up-sans); color: #8a4f0e; }
 .up-hoy-viene [aria-expanded="true"] img, .up-hoy-viene [aria-expanded="true"] i { outline: 3px solid var(--up-tinta); outline-offset: 3px; }
+.up-pub { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--up-filete); }
+.up-pub > img, .up-pub > i { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; border-radius: 3px; object-fit: cover; }
+.up-pub > i { border: 1px solid var(--up-filete); background: var(--up-acento-suave); font: 800 48px/1 var(--up-titulo); color: var(--up-tinta-3); }
+.up-pub h3 { margin: 0 0 8px; font: 700 26px/1.2 var(--up-titulo); overflow-wrap: anywhere; }
+.up-pub ul { margin: 0; padding: 0; list-style: none; }
+.up-pub li { display: grid; grid-template-columns: 110px 190px minmax(0, 1fr); gap: 0 16px; align-items: center; min-height: 44px; font: 500 15px/1.3 var(--up-sans); }
+.up-pub li > span { color: var(--up-tinta-3); }
+.up-pub li > a { justify-self: start; padding: 12px 0; font-weight: 600; color: var(--up-link); }
+.up-pub li > button { justify-self: start; }
+.up-pub li > form { margin: 0; padding: 6px 0; }
+.up-pub li > p { grid-column: 3; margin: 0 0 8px; }
 .up-hoy :focus-visible, .up-secc :focus-visible { outline: 3px solid var(--up-link); outline-offset: 2px; }
 @media (max-width: 860px) {
   .up-hoy-redes { grid-template-columns: minmax(0, 1fr); }
@@ -106,6 +117,10 @@
   .up-hoy h2 { font-size: 33px; }
   .up-hoy .up-hoy-sub { font-size: 27px; }
   .up-hoy-placas img, .up-hoy-placas video { height: 260px; }
+  .up-pub { grid-template-columns: 84px minmax(0, 1fr); gap: 16px; }
+  .up-pub h3 { font-size: 21px; }
+  .up-pub li { grid-template-columns: auto minmax(0, 1fr); padding: 6px 0; }
+  .up-pub li > a, .up-pub li > button, .up-pub li > form, .up-pub li > p { grid-column: 1 / -1; }
 }
 
 /* Piezas: de un material, sus piezas y las variantes de cada una. */

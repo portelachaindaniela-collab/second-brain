@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agrupar, repartir, cuenta, tapaDe, sinDia, textoBajar, leerLink, filasDeSalida, nombreRed, posteosDe, abrirX, paraPegar } from './hoy.mjs'
+import { agrupar, repartir, cuenta, tapaDe, sinDia, textoBajar, leerLink, filasDeSalida, nombreRed, posteosDe, abrirX, paraPegar, publicadas } from './hoy.mjs'
 
 const s = (fecha, titulo, red, mas = {}) => ({ fecha, titulo, red, nombre: '', archivos: [], portada: null, publicada_at: null, ...mas })
 
@@ -61,4 +61,14 @@ test('de Instagram y del video se pega solo el caption', () => {
   assert.equal(paraPegar({ red: 'instagram', texto: 'Placa 1. T\nalgo\n\nCaption:\nHola\n\nChau' }), 'Hola\n\nChau')
   assert.equal(paraPegar({ red: 'video', texto: 'Ya es el caption' }), 'Ya es el caption')
   assert.equal(paraPegar({ red: 'linkedin', texto: 'a\n\nCaption:\nb' }), 'a\n\nCaption:\nb')
+})
+
+test('publicadas: solo lo que salió, lo último primero y con sus redes en orden', () => {
+  const s = (titulo, fecha, red, publicada_at) => ({ titulo, fecha, red, publicada_at })
+  const r = publicadas([
+    s('Vieja', '2026-10-13', 'x', '2026-10-13T22:20:00Z'),
+    s('Nueva', '2026-12-28', 'web', '2026-12-28T19:03:00Z'), s('Nueva', '2026-12-28', 'x', '2026-12-28T19:37:00Z'), s('Nueva', '2026-12-28', 'instagram', null),
+    s('Sin salir', '2026-12-29', 'x', null),
+  ])
+  assert.deepEqual(r.map(g => [g.titulo, g.salidas.map(x => x.red)]), [['Nueva', ['x', 'web']], ['Vieja', ['x']]])
 })

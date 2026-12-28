@@ -26,6 +26,10 @@ export function repartir(salidas, hoy) {
   }
 }
 
+// Lo que ya salió, con lo último primero. De cada pieza van solo las redes publicadas.
+const ultima = g => g.salidas.map(s => s.publicada_at).sort().at(-1)
+export const publicadas = salidas => agrupar(salidas.filter(s => s.publicada_at)).sort((a, b) => ultima(b).localeCompare(ultima(a)))
+
 export const cuenta = salidas => `${salidas.filter(s => s.publicada_at).length} de ${salidas.length} publicadas`
 
 export const tapaDe = grupo => grupo.salidas.find(s => s.portada)?.portada
