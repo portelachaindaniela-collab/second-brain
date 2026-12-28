@@ -74,7 +74,7 @@ export function leerLink(texto) {
 }
 
 // Lo aprobado en la mesa de Piezas, listo para «Hoy».
-export function filasDeSalida(variantes, { titulo, fecha, portada = null }) {
+export function filasDeSalida(variantes, { titulo, fecha, portada = null, proyecto = null }) {
   return variantes.filter(v => v.estado === 'aprobada' && v.red !== 'otra')
-    .map(v => ({ fecha, titulo, red: v.red, texto: v.texto, portada, variante_id: v.id }))
+    .map(v => ({ fecha, titulo, red: v.red, texto: v.texto, portada, proyecto, variante_id: v.id }))
 }

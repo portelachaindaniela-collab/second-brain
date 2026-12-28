@@ -45,8 +45,8 @@ test('el link es opcional y tiene que ser una dirección web', () => {
 
 test('de la mesa a «Hoy» va lo aprobado, blog incluido', () => {
   const v = (id, red, estado = 'aprobada') => ({ id, red, estado, texto: `t${id}` })
-  assert.deepEqual(filasDeSalida([v(1, 'x'), v(2, 'web'), v(3, 'linkedin', 'borrador'), v(4, 'otra')], { titulo: 'T', fecha: '2026-12-29' }),
-    [{ fecha: '2026-12-29', titulo: 'T', red: 'x', texto: 't1', portada: null, variante_id: 1 }, { fecha: '2026-12-29', titulo: 'T', red: 'web', texto: 't2', portada: null, variante_id: 2 }])
+  assert.deepEqual(filasDeSalida([v(1, 'x'), v(2, 'web'), v(3, 'linkedin', 'borrador'), v(4, 'otra')], { titulo: 'T', fecha: '2026-12-29', proyecto: 'pdg' }),
+    [{ fecha: '2026-12-29', titulo: 'T', red: 'x', texto: 't1', portada: null, proyecto: 'pdg', variante_id: 1 }, { fecha: '2026-12-29', titulo: 'T', red: 'web', texto: 't2', portada: null, proyecto: 'pdg', variante_id: 2 }])
   assert.equal(nombreRed({ red: 'otra', nombre: 'Newsletter' }), 'Newsletter')
 })
 
