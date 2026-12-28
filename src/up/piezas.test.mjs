@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mezcla, desvios, partesDe, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
+import { mezcla, desvios, partesDe, vistaDe, cortar, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
 
 const P = pilares => pilares.map(pilar => ({ pilar }))
 
@@ -53,4 +53,28 @@ test('una lectura de más de 5 minutos se cortó', () => {
   assert.equal(estadoMaterial({ estado: 'leyendo', updated_at: '2026-12-27T21:24:00Z' }, ahora), 'cortado')
   assert.equal(estadoMaterial({ estado: 'leyendo', updated_at: '2026-12-27T21:38:00Z' }, ahora), 'leyendo')
   assert.equal(estadoMaterial({ estado: 'listo', updated_at: '2026-12-27T20:00:00Z' }, ahora), 'listo')
+})
+
+test('vista de cada red desde el contenido de la IA', () => {
+  assert.deepEqual(vistaDe({ red: 'x', texto: '1/ a\n\n2/ b', contenido: { posts: ['a', 'b'] } }).posts, ['a', 'b'])
+  const ig = vistaDe({ red: 'instagram', contenido: { placas: [{ titulo: 'T', texto: 'x' }], caption: 'cap' } })
+  assert.deepEqual([ig.placas[0].titulo, ig.caption], ['T', 'cap'])
+})
+
+test('vista rearmada desde el texto cuando se editó a mano', () => {
+  const ed = { editado: true, posts: ['viejo'] }
+  assert.deepEqual(vistaDe({ red: 'x', texto: '1/ nuevo\n\n2/ otro', contenido: ed }).posts, ['nuevo', 'otro'])
+  const ig = vistaDe({ red: 'instagram', texto: 'Placa 1. El reto\nSeguir el fútbol.\n\nPlaca 2. Resultado\nTablas.\n\nCaption:\nTexto del caption', contenido: ed })
+  assert.deepEqual(ig.placas, [{ titulo: 'El reto', texto: 'Seguir el fútbol.' }, { titulo: 'Resultado', texto: 'Tablas.' }])
+  assert.equal(ig.caption, 'Texto del caption')
+  const vid = vistaDe({ red: 'video', texto: 'Escena 1. Gancho\n(Fondo: captura)\n\nEscena 2. Cierre\n\nCaption:\nCap', contenido: ed })
+  assert.deepEqual(vid.escenas, [{ texto: 'Gancho', fondo: 'captura' }, { texto: 'Cierre', fondo: '' }])
+  assert.equal(vid.caption, 'Cap')
+  const web = vistaDe({ red: 'web', texto: 'Título\n\nBajada\n\nP1\n\nP2' })
+  assert.deepEqual([web.titulo, web.bajada, web.parrafos], ['Título', 'Bajada', ['P1', 'P2']])
+})
+
+test('cortar donde LinkedIn e Instagram ponen «ver más»', () => {
+  assert.deepEqual(cortar('corto', 10), { visible: 'corto', resto: '' })
+  assert.deepEqual(cortar('una frase bastante larga', 12), { visible: 'una frase', resto: 'bastante larga' })
 })

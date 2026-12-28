@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
-import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, partesDe, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
+import { PLAN, NOMBRE_PILAR, NOMBRE_VARIANTE, PROYECTOS, mezcla, desvios, vistaDe, cortar, CORTE_LINKEDIN, CORTE_CAPTION, ordenarVariantes, planDeEnvio, tipoDeArchivo, mananaIso, estadoMaterial } from './piezas.mjs'
 
 // Piezas: de un material (PDF, texto o link) el editor propone piezas; de cada pieza salen sus variantes por red.
 // Las variantes aprobadas pasan al calendario y siguen el flujo de siempre en Esta semana.
@@ -201,6 +201,80 @@ function ListaPiezas({ material, piezas, volver, abrirPieza, alCambiar }) {
   )
 }
 
+// Cada variante se ve como en su red: el hilo de X, el carrusel de Instagram, el post de LinkedIn con su «ver más»,
+// las escenas del reel en vertical y el artículo web.
+const Avatar = () => <span className="up-rd-av">DP</span>
+
+function VerMas({ texto, corte, clase }) {
+  const [abierto, setAbierto] = useState(false)
+  const { visible, resto } = cortar(texto, corte)
+  return (
+    <div className={clase}>
+      {abierto || !resto ? texto : visible}
+      {resto && <button className="up-rd-mas" onClick={() => setAbierto(!abierto)}>{abierto ? ' ver menos' : '… ver más'}</button>}
+    </div>
+  )
+}
+
+function VistaRed({ v }) {
+  const d = vistaDe(v)
+  const [placa, setPlaca] = useState(0)
+  if (d.red === 'x') return (
+    <div className="up-rd-x">
+      {d.posts.map((p, i) => (
+        <div key={i} className="up-rd-tw">
+          <div className="up-rd-col"><Avatar />{i < d.posts.length - 1 && <span className="up-rd-hilo" />}</div>
+          <div className="up-rd-tw-cuerpo">
+            <div><b>Daniela Portela Chain</b> <span className="up-rd-gris">@danielachain · {i + 1}/{d.posts.length}</span></div>
+            <p>{p}</p>
+            <div className={'up-rd-cuenta' + (p.length > 280 ? ' mal' : '')}>{p.length}/280</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+  if (d.red === 'instagram') return (
+    <div className="up-rd-ig">
+      <div className="up-rd-ig-cab"><Avatar /><b>danielachain</b></div>
+      <div className="up-rd-car" onScroll={e => setPlaca(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+        {d.placas.map((p, i) => (
+          <div key={i} className="up-rd-placa"><small>{i + 1}/{d.placas.length}</small><h4>{p.titulo}</h4><p>{p.texto}</p></div>
+        ))}
+      </div>
+      <div className="up-rd-puntos">{d.placas.map((_, i) => <i key={i} className={i === placa ? 'on' : ''} />)}</div>
+      {d.caption && <VerMas clase="up-rd-ig-cap" texto={d.caption} corte={CORTE_CAPTION} />}
+    </div>
+  )
+  if (d.red === 'video') return (
+    <>
+      <div className="up-rd-reel">
+        {d.escenas.map((e, i) => (
+          <div key={i} className="up-rd-cuadro">
+            <span className="up-rd-n">Escena {i + 1}</span>
+            <b>{e.texto}</b>
+            {e.fondo && <span className="up-rd-fondo">Fondo: {e.fondo}</span>}
+          </div>
+        ))}
+      </div>
+      {d.caption && <div className="up-rd-reel-cap"><b>Caption:</b> {d.caption}</div>}
+    </>
+  )
+  if (d.red === 'linkedin') return (
+    <div className="up-rd-li">
+      <div className="up-rd-li-cab"><Avatar /><div><b>Daniela Portela Chain</b><small>IA y automatización · Ahora</small></div></div>
+      <VerMas clase="up-rd-li-texto" texto={d.texto} corte={CORTE_LINKEDIN} />
+      <div className="up-rd-li-pie"><span>Recomendar</span><span>Comentar</span><span>Compartir</span></div>
+    </div>
+  )
+  if (d.red === 'web') return (
+    <div className="up-rd-web">
+      <div className="up-rd-web-barra"><i /><i /><i /><span>danielaportelachain · notas</span></div>
+      <div className="up-rd-web-art"><h4>{d.titulo}</h4>{d.bajada && <p className="up-rd-bajada">{d.bajada}</p>}{d.parrafos.map((p, i) => <p key={i}>{p}</p>)}</div>
+    </div>
+  )
+  return <div className="up-rd-otra">{d.texto}</div>
+}
+
 function Variante({ v, alCambiar }) {
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(v.texto)
@@ -218,9 +292,7 @@ function Variante({ v, alCambiar }) {
       {v.contenido?.formato && v.red === 'otra' && <div className="up-pz-var-formato">{v.contenido.formato}</div>}
       {editando
         ? <textarea className="up-pz-var-texto" value={texto} onChange={e => setTexto(e.target.value)} />
-        : partesDe(v).map((t, i) => (
-          <div key={i} className="up-pz-parte"><span>{t.marca}</span><span>{t.texto}</span></div>
-        ))}
+        : <VistaRed v={v} />}
       {v.alertas?.length > 0 && <div className="up-pz-alerta">{v.alertas.join(' ')}</div>}
       <div className="up-pz-var-acc">
         {(v.red === 'web' || v.red === 'otra') && <button className="up-btn" onClick={async () => { await navigator.clipboard.writeText(v.texto); setCopiado(true) }}>{copiado ? 'Copiado' : 'Copiar'}</button>}
