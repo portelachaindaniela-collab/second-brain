@@ -66,7 +66,7 @@ export default function UpApp({ email, volver }) {
           {pantalla === 'calendario' && <Calendario abrirEdicion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('publicacion') }} />}
           {pantalla === 'ficha' && <Ficha />}
           {pantalla === 'publicacion' && <PantallaPublicacion foco={foco} abrirFicha={() => { setFoco(null); setPantalla('ficha') }} />}
-          {pantalla === 'piezas' && <Piezas irASemana={() => { contar(); setPantalla('semana') }} />}
+          {pantalla === 'piezas' && <Piezas abrirPublicacion={(fecha, red, calendarioId) => { setFoco({ fecha, red, calendarioId }); setPantalla('publicacion') }} />}
           {pantalla === 'redes' && <Redes />}
           {pantalla === 'agentes' && <Agentes />}
         </main>
