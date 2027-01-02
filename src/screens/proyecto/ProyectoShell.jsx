@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../../supabase.js'
+import { useState } from 'react'
 import { CabeceraPantalla, Bloques, Bloque, Pie } from '../../estructura.jsx'
 import Resumen from './Resumen.jsx'
 import Docs from './Docs.jsx'
@@ -12,7 +11,6 @@ const HOJAS = [
   { key: 'archivosydocs', label: 'Archivos y docs' },
   { key: 'mailcal', label: 'Mail y calendario' },
 ]
-const QUIETA_MS = 3 * 86_400_000
 
 function textoFiltros({ busqueda, sinLeer }) {
   const partes = [sinLeer ? 'solo sin leer' : 'todos los mails del proyecto']
@@ -20,45 +18,15 @@ function textoFiltros({ busqueda, sinLeer }) {
   return partes.join(' · ')
 }
 
-// La cabecera es común a las tres hojas del proyecto; el menú de la izquierda es navegación y queda donde está.
+// La cabecera, con las tres hojas del proyecto, es común a todas.
 export default function ProyectoShell({ proyecto, abrirMail, hoja, setHoja }) {
-  const [cifras, setCifras] = useState(null)
   const [filtros, setFiltros] = useState({ busqueda: '', sinLeer: false })
-
-  useEffect(() => {
-    let vivo = true
-    const ahora = Date.now()
-    const contar = consulta => consulta.then(r => r.count ?? 0)
-    const deProyecto = tabla => supabase.from(tabla).select('id', { count: 'exact', head: true }).eq('project_id', proyecto.id)
-    Promise.all([
-      contar(deProyecto('tasks').eq('done', false)),
-      contar(deProyecto('tasks').eq('done', false).lt('touched_at', new Date(ahora - QUIETA_MS).toISOString())),
-      contar(deProyecto('calendar_events').gte('starts_at', new Date(ahora).toISOString())),
-      contar(deProyecto('assets')),
-      contar(deProyecto('docs')),
-    ]).then(([abiertas, quietas, eventos, archivos, docs]) => {
-      if (vivo) setCifras({ abiertas, quietas, eventos, archivosYDocs: archivos + docs })
-    })
-    return () => { vivo = false }
-  }, [proyecto.id, hoja])
 
   return (
     <div>
-      <CabeceraPantalla sobretitulo="Proyecto" titulo={proyecto.name} subtitulo={proyecto.summary || 'Sin descripción'} cargando={!cifras}
-        cifras={[
-          { valor: cifras?.abiertas, etiqueta: 'tareas abiertas' },
-          { valor: cifras?.quietas, etiqueta: 'quietas +3 días', nivel: cifras?.quietas ? 'aviso' : undefined },
-          { valor: cifras?.eventos, etiqueta: 'próximos eventos' },
-          { valor: cifras?.archivosYDocs, etiqueta: 'archivos y docs' },
-        ]} />
-      <div className="proyecto-layout">
-        <nav className="proyecto-nav">
-          {HOJAS.map(h => (
-            <button key={h.key} className={`proyecto-nav-item${hoja === h.key ? ' active' : ''}`} onClick={() => setHoja(h.key)}>
-              {h.label}
-            </button>
-          ))}
-        </nav>
+      <CabeceraPantalla titulo={proyecto.name} subtitulo={proyecto.summary || 'Sin descripción'} accion={<nav className="proyecto-hojas" aria-label="Partes del proyecto">
+        {HOJAS.map(h => <button key={h.key} className={hoja === h.key ? 'active' : ''} aria-current={hoja === h.key ? 'page' : undefined} onClick={() => setHoja(h.key)}>{h.label}</button>)}
+      </nav>} />
         <div className="proyecto-main">
           {hoja === 'resumen' && <Resumen proyecto={proyecto} irA={setHoja} />}
           {hoja === 'archivosydocs' && (
@@ -82,7 +50,6 @@ export default function ProyectoShell({ proyecto, abrirMail, hoja, setHoja }) {
             </Pie>
           </>}
         </div>
-      </div>
     </div>
   )
 }

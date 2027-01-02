@@ -1,0 +1,90 @@
+/* Mail y Calendario, y los proyectos, en el mar. Las islas y el bote están en HoyMapa.css. */
+.ficha { flex-shrink: 0; display: grid; place-content: center; text-align: center; width: 48px; height: 48px; border-radius: 12px; background: #ffd23f; color: #04222a; font-size: 12px; font-weight: 700; line-height: 1.1; }
+.ficha b { display: block; font-size: 18px; font-weight: 900; line-height: 1; }
+.ficha-1 { background: #7ccbff; } .ficha-2 { background: #ff9cc4; } .ficha-3 { background: #2bc48a; } .ficha-4 { background: #bfa6ff; }
+
+/* ---------- Calendario ---------- */
+.agenda-mar { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "mes lado" "sigue lado"; grid-template-rows: auto 1fr; gap: var(--esp-16); margin-bottom: var(--esp-24); }
+.agenda-calendario { grid-area: mes; min-width: 0; }
+.agenda-lado { grid-area: lado; min-width: 0; display: flex; flex-direction: column; gap: var(--esp-16); }
+.agenda-proximos { grid-area: sigue; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--esp-12); align-content: start; }
+.agenda-frase { margin: 0 0 var(--esp-16); font-size: 17px; color: var(--gray-700); overflow-wrap: anywhere; }
+.agenda-mar .calendar-toolbar { margin: 0 0 var(--esp-8); }
+.agenda-mar .calendar-toolbar .calendar-periodo { order: -1; margin-right: auto; min-width: 0; text-align: left; font-size: var(--letra-display); font-weight: 900; line-height: 1; letter-spacing: -.02em; color: var(--accent); }
+.agenda-mar .calendar-toolbar .vista-toggle { margin-left: 0 !important; }
+.agenda-mar .calendar-weekday { padding: var(--esp-4) var(--esp-8); text-align: left; text-transform: lowercase; letter-spacing: 0; font-weight: 600; }
+.agenda-mar .calendar-day { position: relative; min-height: 112px; overflow: hidden; border-color: var(--gray-300); border-radius: 14px; background: rgba(8, 48, 57, .55); }
+.agenda-mar .calendar-day:hover { border-color: var(--gray-500); }
+.agenda-mar .calendar-day.selected { border-color: var(--gray-900); box-shadow: inset 0 0 0 1px var(--gray-900); }
+.agenda-mar .calendar-day.hoy { background: var(--accent-100); border-color: var(--accent); padding: 7px; }
+.agenda-mar .calendar-numero em { display: none; }
+.agenda-mar .calendar-numero { margin-bottom: auto; min-height: 42px; font-size: 18px; font-weight: 800; }
+.calendar-isla { position: absolute; top: 2px; right: 0; width: min(66px, 62%); }
+.calendar-day.pasado .calendar-isla { opacity: .45; }
+.agenda-mar .calendar-day small.calendar-titulo { position: relative; flex-shrink: 0; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; border-radius: 4px; background: color-mix(in srgb, var(--tipo) 20%, #06262e); }
+.agenda-mar .calendar-detalle-titulo { text-transform: none; }
+.agenda-mar .calendar-detalle-titulo::first-letter { text-transform: uppercase; }
+.agenda-lado .calendar-detalle-evento { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.agenda-lado .pantalla-bloque:first-child:not(:last-child) .bloque-scroll { max-height: 260px; }
+.agenda-lado .mail-filtros > input { min-width: 100%; }
+.agenda-mar .bloque-scroll { border-top: 0; }
+.lo-proximo { display: flex; flex-direction: column; gap: 2px; padding: var(--esp-12) var(--esp-16); border: 1px solid var(--gray-300); border-radius: var(--radius); background: var(--surface); }
+.lo-proximo:first-child { border-color: var(--accent); }
+.lo-proximo small { font-size: var(--letra-13); color: var(--gray-500); }
+.lo-proximo strong { font-size: 18px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.lo-proximo span { font-size: var(--letra-13); color: var(--gray-700); overflow-wrap: anywhere; }
+
+.app-shell .mail-row { justify-content: flex-start; margin-bottom: var(--esp-8); padding: var(--esp-12); border: 1px solid var(--gray-200); border-radius: 14px; background: var(--surface-inset); }
+.app-shell .mail-row.sin-leer { background: #15565f; border-color: #2f7f87; }
+.app-shell .mail-row:not(:disabled):hover { border-color: var(--accent); }
+.mail-row .ficha { width: 38px; height: 38px; }
+.mail-row .list-main { flex: 1; min-width: 0; }
+.mail-row .list-main strong { display: block; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.mail-row .mail-subject { margin-top: 2px; white-space: normal; line-height: 1.3; color: var(--gray-700); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mail-punto { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #ff8a73; }
+
+/* ---------- Proyecto ---------- */
+.proyecto-hojas { display: flex; gap: var(--esp-8); flex-wrap: wrap; }
+.proyecto-hojas button { min-height: 44px; padding: 0 var(--esp-16); border: 0; border-radius: 14px; background: var(--surface); font-weight: 700; cursor: pointer; }
+.proyecto-hojas button:hover { background: var(--ink-700); }
+.proyecto-hojas button.active { background: var(--accent); color: var(--accent-text); }
+.proyecto-escena { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: var(--esp-16); align-items: start; }
+.proyecto-lado { display: flex; flex-direction: column; gap: var(--esp-16); min-width: 0; }
+.proyecto-mapa .mapa-cartel { width: max-content; min-width: 0; max-width: 34%; cursor: default; white-space: normal; }
+.proyecto-mapa .mapa-cartel:hover { border-color: #3b7f86; background: rgba(4, 34, 42, .92); }
+.proyecto-mapa .mapa-cartel b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.proyecto-mapa .a-derecha { transform: translateY(-50%); }
+.proyecto-mapa .a-izquierda { transform: translate(-100%, -50%); }
+.carpa { fill: #ff8a73; stroke: #04222a; stroke-width: 3; stroke-linejoin: round; }
+.carpa.hecha { fill: #f4d58d; }
+.proyecto-avance { margin: 0 var(--esp-16) var(--esp-16); padding: var(--esp-12) var(--esp-16); border: 1px solid var(--gray-300); border-radius: 16px; background: var(--surface); }
+.proyecto-avance p { display: flex; justify-content: space-between; gap: var(--esp-12); font-size: var(--letra-16); }
+.proyecto-avance p b { color: var(--accent); white-space: nowrap; }
+.proyecto-avance progress { display: block; width: 100%; height: 12px; margin-top: var(--esp-8); border: 0; border-radius: 99px; overflow: hidden; background: var(--gray-200); appearance: none; }
+.proyecto-avance progress::-webkit-progress-bar { background: var(--gray-200); }
+.proyecto-avance progress::-webkit-progress-value { background: var(--accent); }
+.proyecto-avance progress::-moz-progress-bar { background: var(--accent); }
+.proyecto-tareas { margin-bottom: var(--esp-12); max-height: 340px; overflow-y: auto; }
+.proyecto-tarea { display: flex; align-items: center; gap: var(--esp-12); min-height: 48px; margin: 0; padding: var(--esp-4) 0; border-top: 1px solid var(--gray-200); font-size: var(--letra-14); color: var(--gray-900); cursor: pointer; }
+.proyecto-tarea input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.proyecto-tarea span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.proyecto-tarea small { color: var(--accent); white-space: nowrap; }
+.proyecto-tarea.hecha span { font-weight: 400; color: var(--gray-500); text-decoration: line-through; }
+.proyecto-fila { display: flex; align-items: center; gap: var(--esp-12); width: 100%; padding: var(--esp-8) 0; border: 0; border-top: 1px solid var(--gray-200); background: none; text-align: left; cursor: pointer; }
+.proyecto-fila > span:nth-child(2) { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.proyecto-fila:hover > span:nth-child(2) { color: var(--accent); }
+.proyecto-fila small { color: var(--gray-500); white-space: nowrap; }
+
+@media (max-width: 1180px) {
+  .agenda-mar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mes" "sigue" "lado"; grid-template-rows: none; }
+  .proyecto-escena { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .agenda-mar .calendar-toolbar .calendar-periodo { flex-basis: 100%; }
+  .agenda-mar .calendar-day { min-height: 58px; padding: var(--esp-4); border-radius: 10px; }
+  .agenda-mar .calendar-day.hoy { padding: 3px; }
+  .agenda-mar .calendar-numero { min-height: 0; font-size: var(--letra-14); }
+  .calendar-isla { display: none; }
+  .agenda-mar .calendar-day small.calendar-titulo { border-radius: 50%; background: var(--tipo); }
+  .proyecto-mapa .mapa-cartel { max-width: 30%; padding: 4px 8px; }
+}

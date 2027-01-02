@@ -6,7 +6,8 @@ import { unirRepetidos } from '../eventosUnicos.mjs'
 import { importarEventosComunidad, textoImportacion } from '../comunidadImportar.js'
 import { inicioSemana, moverSemana, tituloSemana, diasDeSemana } from '../semana.mjs'
 import { calendarioDe, leyendaCalendarios, prepararCalendarios } from '../calendarioMes.mjs'
-import { Bloques, Bloque, CabeceraPantalla } from '../estructura.jsx'
+import { Bloque, CabeceraPantalla } from '../estructura.jsx'
+import { Isla } from './Mar.jsx'
 
 const DIA_CORTO = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']
 
@@ -27,10 +28,10 @@ function pintar(calendario, clase) {
 const mismoMes = (a, b) => a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()
 
 // La vista mensual va primero: se ve todo el mes de una, con hora y nombre de cada evento en su día.
-// La semanal queda para ver el espacio libre. Debajo del calendario: el detalle del día elegido y, si la
-// pantalla lo pasa en `debajo`, otro bloque al lado (la bandeja en Mail y Calendario).
+// La semanal queda para ver el espacio libre. Al costado: el detalle del día elegido y lo que pase la pantalla en
+// `debajo` (la bandeja en Mail y Calendario). Abajo, `proximos`.
 // enBloque: va dentro de Mail y Calendario, sin cabecera propia (la importación de Comunidad vive en su pie).
-export default function Agenda({ proyectos, revision, enBloque = false, debajo }) {
+export default function Agenda({ proyectos, revision, enBloque = false, frase, debajo, proximos }) {
   const [vista, setVista] = useState('mes')
   const [semana, setSemana] = useState(() => inicioSemana())
   const [mes, setMes] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
@@ -101,7 +102,7 @@ export default function Agenda({ proyectos, revision, enBloque = false, debajo }
 
   const barra = <div className="calendar-toolbar">
     <button className="btn btn-sm" onClick={() => mover(-1)} aria-label={vista === 'semana' ? 'Semana anterior' : 'Mes anterior'}>←</button>
-    <strong className="calendar-periodo">{vista === 'semana' ? tituloSemana(semana) : mes.toLocaleDateString('es-AR', { month:'long' }).replace(/^./, l => l.toUpperCase()) + ' ' + mes.getFullYear()}</strong>
+    <h1 className="calendar-periodo">{vista === 'semana' ? tituloSemana(semana) : mes.toLocaleDateString('es-AR', { month:'long' }).replace(/^./, l => l.toUpperCase()) + ' ' + mes.getFullYear()}</h1>
     <button className="btn btn-sm" onClick={() => mover(1)} aria-label={vista === 'semana' ? 'Semana siguiente' : 'Mes siguiente'}>→</button>
     <button className="btn btn-sm" onClick={irAHoy}>Hoy</button>
     {vista === 'semana' && !cargando && <span className="semana-resumen">{enLaSemana} {enLaSemana === 1 ? 'evento' : 'eventos'} · {libres} {libres === 1 ? 'día libre' : 'días libres'}</span>}
@@ -137,6 +138,7 @@ export default function Agenda({ proyectos, revision, enBloque = false, debajo }
         return <button key={dia} className={`calendar-day${seleccion === dia ? ' selected' : ''}${esHoy ? ' hoy' : ''}${pasado ? ' pasado' : ''}${finde ? ' finde' : ''}`}
           onClick={() => setSeleccion(dia)} aria-label={`${dia}${esHoy ? ', hoy' : ''}, ${items.length} eventos`} aria-pressed={seleccion === dia}>
           <span className="calendar-numero">{dia}{esHoy && <em> · hoy</em>}</span>
+          {items.length > 0 && <svg className="calendar-isla" viewBox="0 0 100 80" aria-hidden="true"><Isla x={50} y={44} r={31} forma={dia} color={calendarioDe(items[0], calendarios).color ?? '#f4d58d'} /></svg>}
           {items.slice(0, 3).map(e => <small key={e.id} {...pintar(calendarioDe(e, calendarios), 'calendar-titulo')}>{!e.all_day && <b>{hora24(e.starts_at)}</b>}{e.title || '(sin título)'}</small>)}
           {items.length > 3 && <small className="calendar-mas">+{items.length - 3} más</small>}
         </button>
@@ -157,15 +159,16 @@ export default function Agenda({ proyectos, revision, enBloque = false, debajo }
   return <div>
     {!enBloque && <CabeceraPantalla titulo="Calendario" accion={<><button className="btn btn-primary" onClick={() => setEditando({})}>+ Nuevo evento</button><button className="btn" disabled={importando} onClick={importarComunidad}>{importando ? 'Importando…' : 'Importar de Comunidad'}</button></>} />}
     {resultadoImport && <p role={resultadoImport.error ? 'alert' : undefined} className={resultadoImport.error ? 'feedback-error' : 'feedback-ok'}>{textoImportacion(resultadoImport)}</p>}
-    <Bloques>
-      <Bloque titulo="Calendario" ancho="completo">
+    <div className="agenda-mar">
+      <section className="agenda-calendario">
         {barra}
+        {frase && <p className="agenda-frase">{frase}</p>}
         {error && <p role="alert" className="feedback-error">{error}</p>}
         {vista === 'semana' ? vistaSemana : vistaMes}
-      </Bloque>
-      {vista === 'mes' && detalle}
-      {debajo?.(vista === 'mes' ? undefined : 'completo')}
-    </Bloques>
+      </section>
+      <aside className="agenda-lado">{vista === 'mes' && detalle}{debajo}</aside>
+      <div className="agenda-proximos">{proximos}</div>
+    </div>
     {editando && <EditorEvento evento={editando} cerrar={() => setEditando(null)}
       guardado={e => { const fecha = fechaEvento(e); setSemana(inicioSemana(fecha)); setMes(new Date(fecha.getFullYear(), fecha.getMonth(), 1)); setSeleccion(fecha.getDate()); setVersion(v => v + 1) }}
       eliminado={id => { setEventos(prev => prev.filter(item => item.id !== id)); setVersion(v => v + 1) }} />}

@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase.js'
+import { useAngosto } from './Mar.jsx'
 import { leerContenido } from '../escritos.mjs'
 import { componer, componerTapa, DATOS_VACIOS, FORMATOS, lomoCalculado } from '../imprenta.mjs'
 import { prepararImprenta, pdfInterior, pdfTapa, familiaDe, PANTALLA } from '../imprentaPdf.js'
@@ -33,16 +34,6 @@ function DatosDelLibro({ datos, cambiar, guardar, estado, lomo }) {
   </div>
 }
 
-function useAngosto() {
-  const [angosto, setAngosto] = useState(() => window.matchMedia('(max-width: 700px)').matches)
-  useEffect(() => {
-    const consulta = window.matchMedia('(max-width: 700px)'), cambio = e => setAngosto(e.matches)
-    consulta.addEventListener('change', cambio)
-    return () => consulta.removeEventListener('change', cambio)
-  }, [])
-  return angosto
-}
-
 // El libro terminado: se hojea en pantalla y se baja en dos PDF, el interior y la tapa, como los pide una imprenta.
 export default function LibroImprenta({ ownerId, capitulos, sueltos, bajar }) {
   const [imprenta, setImprenta] = useState(null)
@@ -51,7 +42,7 @@ export default function LibroImprenta({ ownerId, capitulos, sueltos, bajar }) {
   const [estado, setEstado] = useState('')
   const [bajando, setBajando] = useState('')
   const [lugar, setLugar] = useState(0) // 0 es la tapa; después, el número de hoja
-  const angosto = useAngosto()
+  const angosto = useAngosto('(max-width: 700px)')
   const actual = useRef(null), guardado = useRef('')
 
   useEffect(() => {

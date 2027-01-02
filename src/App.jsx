@@ -254,7 +254,7 @@ export default function App() {
       </aside>
 
       <div className="main-col">
-        <main className={`content${pantalla === 'pantalla' ? ' content-herramienta' : pantalla === 'hoy' ? ' content-ancho' : ''}`}>
+        <main className={`content${pantalla === 'pantalla' ? ' content-herramienta' : ['hoy', 'mailcal', 'eventos', 'proyecto'].includes(pantalla) ? ' content-ancho' : ''}`}>
           {errorGeneral && <p role="alert" className="feedback-error">{errorGeneral} <button className="btn btn-sm" onClick={() => setErrorGeneral('')}>Cerrar</button></p>}
           {pantallasVisitadas.has('hoy') && <div hidden={pantalla !== 'hoy'}><Hoy revision={revisionGoogle} ownerId={session.user.id} abrirBandeja={() => { setMailCalTab('mail'); setPantalla('mailcal') }} abrirCalendario={() => { setMailCalTab('calendario'); setPantalla('mailcal') }} proyectos={proyectos} abrirProyecto={abrirProyecto} abrirMail={abrirMail} irA={setPantalla} /></div>}
           {pantallasVisitadas.has('mailcal') && <div hidden={pantalla !== 'mailcal'}><MailCalendario tab={mailCalTab} setTab={setMailCalTab} revision={revisionGoogle} proyectos={proyectos} google={google} conectarGoogle={conectarGoogle} abrirMail={abrirMail}
