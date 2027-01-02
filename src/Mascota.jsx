@@ -1,31 +1,34 @@
+import { useId } from 'react'
+
 export default function Mascota() {
+  const id = useId()
   return (
         <div className="maria-mascot-art" aria-hidden="true">
           <svg viewBox="0 0 120 150">
             <defs>
-              <linearGradient id="mascot-shell" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id={`${id}-mascot-shell`} x1="0" y1="0" x2="1" y2="1">
                 <stop stopColor="#ffffff" /><stop offset="0.45" stopColor="#e0eaf2" /><stop offset="1" stopColor="#718ea8" />
               </linearGradient>
-              <radialGradient id="mascot-visor" cx="35%" cy="20%" r="85%">
+              <radialGradient id={`${id}-mascot-visor`} cx="35%" cy="20%" r="85%">
                 <stop stopColor="#102333" /><stop offset="0.5" stopColor="#030912" /><stop offset="1" stopColor="#000208" />
               </radialGradient>
-              <filter id="mascot-eye-glow" x="-100%" y="-100%" width="300%" height="300%">
+              <filter id={`${id}-mascot-eye-glow`} x="-100%" y="-100%" width="300%" height="300%">
                 <feGaussianBlur stdDeviation="1.5" result="glow" />
                 <feMerge><feMergeNode in="glow" /><feMergeNode in="SourceGraphic" /></feMerge>
               </filter>
-              <radialGradient id="mascot-jet">
+              <radialGradient id={`${id}-mascot-jet`}>
                 <stop stopColor="#bce9ff" stopOpacity="0.7" /><stop offset="1" stopColor="#64bbec" stopOpacity="0" />
               </radialGradient>
             </defs>
             <g className="maria-mascot-float">
-              <ellipse className="maria-mascot-jet" cx="60" cy="119" rx="14" ry="22" fill="url(#mascot-jet)" />
-              <path d="M37 84 Q28 85 26 103 Q32 108 37 98" fill="url(#mascot-shell)" />
+              <ellipse className="maria-mascot-jet" cx="60" cy="119" rx="14" ry="22" fill={`url(#${id}-mascot-jet)`} />
+              <path d="M37 84 Q28 85 26 103 Q32 108 37 98" fill={`url(#${id}-mascot-shell)`} />
               <g className="maria-mascot-hand">
-                <path d="M84 86 Q95 78 95 64 Q100 60 104 65 Q107 85 91 99Z" fill="url(#mascot-shell)" />
+                <path d="M84 86 Q95 78 95 64 Q100 60 104 65 Q107 85 91 99Z" fill={`url(#${id}-mascot-shell)`} />
               </g>
-              <path d="M40 79 Q60 72 81 79 L85 100 Q82 115 60 116 Q38 114 36 100Z" fill="url(#mascot-shell)" />
+              <path d="M40 79 Q60 72 81 79 L85 100 Q82 115 60 116 Q38 114 36 100Z" fill={`url(#${id}-mascot-shell)`} />
               <path d="M46 80 Q60 76 75 81 L68 99 Q60 106 53 98Z" fill="#008ded" />
-              <path d="M42 111 Q35 118 39 128 L50 129 54 114 M67 114 70 129 82 127 Q84 116 78 110" fill="url(#mascot-shell)" />
+              <path d="M42 111 Q35 118 39 128 L50 129 54 114 M67 114 70 129 82 127 Q84 116 78 110" fill={`url(#${id}-mascot-shell)`} />
               <path d="M38 125 Q43 122 51 126 L51 132 37 132Z M70 126 Q78 122 83 127 L84 132 70 132Z" fill="#008ded" />
               <path d="M51 108 H70 L67 113 H54Z" fill="#536b7a" />
               <circle className="maria-mascot-light" cx="60" cy="94" r="3" fill="#25cfff" />
@@ -33,10 +36,10 @@ export default function Mascota() {
 
               <rect x="23" y="46" width="9" height="22" rx="4" fill="#009cf0" />
               <rect x="88" y="46" width="9" height="22" rx="4" fill="#009cf0" />
-              <rect x="23" y="29" width="74" height="53" rx="23" fill="url(#mascot-shell)" stroke="#a2edff" strokeWidth="0.8" />
-              <rect x="29" y="35" width="62" height="40" rx="18" fill="url(#mascot-visor)" stroke="#0c9bd1" strokeWidth="1" />
+              <rect x="23" y="29" width="74" height="53" rx="23" fill={`url(#${id}-mascot-shell)`} stroke="#a2edff" strokeWidth="0.8" />
+              <rect x="29" y="35" width="62" height="40" rx="18" fill={`url(#${id}-mascot-visor)`} stroke="#0c9bd1" strokeWidth="1" />
               <path d="M42 44 Q58 40 74 44" fill="none" stroke="#dceef9" strokeOpacity="0.15" strokeWidth="2" />
-              <g className="maria-mascot-eyes" fill="#35d9ff" filter="url(#mascot-eye-glow)">
+              <g className="maria-mascot-eyes" fill="#35d9ff" filter={`url(#${id}-mascot-eye-glow)`}>
                 <path d="M43 57 Q43 45 53 49 L54 57Z" />
                 <path d="M66 57 67 49 Q77 45 77 57Z" />
               </g>

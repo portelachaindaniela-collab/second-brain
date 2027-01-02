@@ -1,23 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bloquesDelDia, porDia, topRemitentes, tareasPorProyecto, sitiosRevisados, corridasPorHora, inicioDelDia } from './hoyGraficos.mjs'
+import { porDia, topRemitentes, tareasPorProyecto, sitiosRevisados, corridasPorHora, inicioDelDia } from './hoyGraficos.mjs'
 
 const local = (h, m = 0, dia = 4) => new Date(2026, 9, dia, h, m).getTime()
 const ahora = local(15)
-
-test('bloquesDelDia: horas del día, carriles para los que se pisan, todo el día aparte', () => {
-  const ev = [
-    { id: 1, starts_at: new Date(local(10)).toISOString(), ends_at: new Date(local(11, 30)).toISOString() },
-    { id: 2, starts_at: new Date(local(11)).toISOString(), ends_at: new Date(local(12)).toISOString() },
-    { id: 3, starts_at: new Date(local(13)).toISOString(), ends_at: null },
-    { id: 4, all_day: true, starts_at: new Date(local(0)).toISOString() },
-    { id: 5, starts_at: new Date(local(5)).toISOString(), ends_at: new Date(local(6)).toISOString() },
-  ]
-  const r = bloquesDelDia(ev, ahora)
-  assert.deepEqual(r.todoElDia.map(e => e.id), [4])
-  assert.deepEqual(r.bloques.map(b => [b.evento.id, b.desde, b.hasta, b.carril]), [[5, 7, 7, 0], [1, 10, 11.5, 0], [2, 11, 12, 1], [3, 13, 14, 0]])
-  assert.equal(r.carriles, 2)
-})
 
 test('porDia: cuenta por día desde un inicio de día', () => {
   const desde = inicioDelDia(ahora)

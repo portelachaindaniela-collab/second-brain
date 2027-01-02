@@ -4,7 +4,7 @@ export default function Pantalla({ pantalla, volver }) {
   if (esElectron) {
     return (
       <>
-        <button className="btn btn-sm" style={{ marginBottom: 12, flexShrink: 0 }} onClick={volver}>← Volver</button>
+        <div className="herramienta-cabecera"><button className="btn btn-sm" onClick={volver}>← Volver</button><strong>{pantalla.nombre}</strong></div>
         <webview
           src={pantalla.url}
           partition="persist:sb"

@@ -1,17 +1,4 @@
 /* Gráficos de Hoy. Usa las filas, barras y tríos del panorama (Panorama.css); acá lo propio de esta pantalla. */
-.hoy-dia { display: block; width: 100%; height: auto; font-family: var(--font-mono); }
-.hoy-eje { stroke: var(--gray-200); }
-.hoy-eje-texto { font-size: var(--letra-11); fill: var(--gray-500); }
-.hoy-evento { cursor: pointer; }
-.hoy-evento rect { opacity: .85; }
-.hoy-evento:hover rect, .hoy-evento:focus-visible rect { opacity: 1; }
-.hoy-evento:focus { outline: none; }
-.hoy-evento-texto { font-family: var(--font); font-size: var(--letra-12); font-weight: 600; fill: var(--ink-900); pointer-events: none; }
-.hoy-ahora line { stroke: var(--accent); stroke-width: 1.5; }
-.hoy-ahora circle { fill: var(--accent); }
-.hoy-todo-el-dia { display: flex; flex-wrap: wrap; gap: var(--esp-8); margin-bottom: var(--esp-8); }
-.hoy-todo-el-dia button { padding: var(--esp-4) var(--esp-8); border: 0; border-left: 3px solid var(--c); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--gray-900); font: inherit; font-size: var(--letra-12); cursor: pointer; }
-
 .hoy-columnas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--esp-8); align-items: end; height: 130px; }
 .hoy-col { display: flex; flex-direction: column; align-items: center; gap: var(--esp-4); height: 100%; min-width: 0; }
 .hoy-col-num { font-family: var(--font-mono); font-size: var(--letra-11); color: var(--gray-900); min-height: 14px; }
@@ -24,21 +11,5 @@
 .hoy-subtitulo { margin: var(--esp-12) 0 var(--esp-4); }
 .hoy-trio { margin-bottom: var(--esp-12); }
 .hoy-trio b { font-size: var(--letra-20); }
-.hoy-fila-boton { display: block; width: 100%; margin-top: var(--esp-4); padding: var(--esp-8) var(--esp-8); border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: none; color: var(--gray-900); font: inherit; font-size: var(--letra-13); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.hoy-fila-boton:hover:not(:disabled) { border-color: var(--gray-300); background: var(--surface-raised); }
-.hoy-fila-boton:disabled { cursor: default; }
-
-.hoy-horas { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: var(--esp-2); height: 70px; align-items: end; }
-.hoy-horas > div { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; background: var(--gray-200); border-radius: var(--radius-sm); overflow: hidden; }
-.hoy-horas-ok { background: var(--green-600); }
-.hoy-horas-error { background: var(--red-600); }
-
-.hoy-eje-pie { display: flex; justify-content: space-between; margin-top: var(--esp-4); font-family: var(--font-mono); font-size: var(--letra-11); color: var(--gray-500); }
 .pantalla-bloques + .pantalla-bloques { margin-top: var(--esp-16); }
 .pantalla-bloques.bloques-principal { align-items: stretch; }
-
-.hoy-proximo { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--esp-12); align-items: center; width: 100%; padding: var(--esp-8) 0; border: 0; border-top: 1px solid var(--gray-200); background: none; color: var(--gray-900); font: inherit; font-size: var(--letra-13); text-align: left; cursor: pointer; }
-.hoy-proximo:first-child { border-top: 0; padding-top: 0; }
-.hoy-proximo-dia { padding-left: var(--esp-8); border-left: 3px solid var(--c); font-family: var(--font-mono); font-size: var(--letra-11); color: var(--gray-700); }
-.hoy-proximo-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hoy-proximo-hora { font-family: var(--font-mono); font-size: var(--letra-11); color: var(--gray-500); }
