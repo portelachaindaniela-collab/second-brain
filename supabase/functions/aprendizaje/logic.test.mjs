@@ -40,6 +40,13 @@ test('se lee un post de FxTwitter y del servicio oficial', () => {
   assert.equal(postDeOembed(null), null)
 })
 
+test('si el post es un artículo de X, trae también el artículo y respeta el tope', () => {
+  const tweet = (blocks) => ({ tweet: { text: 'Escribí esto', author: { screen_name: 'uno' }, article: { title: 'Título', content: { blocks } } } })
+  assert.equal(postDeFx(tweet([{ text: 'Uno.' }, { text: ' ' }, { text: 'Dos.' }])).texto, 'Escribí esto\nTítulo\nUno.\nDos.')
+  assert.equal(postDeFx(tweet([{ text: 'x'.repeat(30000) }])).texto.length, 20000)
+  assert.equal(postDeFx({ tweet: { text: 'Hola', author: { screen_name: 'uno' }, article: null } }).texto, 'Hola')
+})
+
 test('la semana va de lunes a domingo en hora de Argentina', () => {
   assert.equal(lunesDe(Date.parse('2027-01-03T13:00:00Z')), '2026-12-28') // domingo 10:00
   assert.equal(lunesDe(Date.parse('2027-01-04T02:59:00Z')), '2026-12-28') // domingo 23:59

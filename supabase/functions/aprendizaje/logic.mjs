@@ -7,6 +7,7 @@ export const MAX_POSTS = 100
 export const MAX_IDEAS = 5
 export const CANTIDAD_PREGUNTAS = 3
 const MAX_LETRAS_IDEA = 240
+const MAX_LETRAS_POST = 20000 // el tope de aprendizaje_posts.texto
 // Lo que entra en un pedido a Groq gratis (ver LIMITE_TOKENS_GROQ en _shared/ia.mjs), descontando instrucciones y respuesta.
 const LETRAS_PARA_POSTS = 12000
 
@@ -41,10 +42,13 @@ const sinEntidades = t => t.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (todo, e) =
   return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : todo
 })
 
-// FxTwitter (un post suelto): trae el texto completo, aunque sea largo.
+// FxTwitter (un post suelto): trae el texto completo, aunque sea largo. Si el post es un artículo de X, también el artículo.
 export function postDeFx(json) {
   const p = json?.tweet
-  const texto = String(p?.text ?? '').trim()
+  const bloques = Array.isArray(p?.article?.content?.blocks) ? p.article.content.blocks : []
+  const articulo = bloques.map(b => String(b?.text ?? '').trim()).filter(Boolean)
+  const texto = [String(p?.text ?? '').trim(), ...(articulo.length ? [String(p.article.title ?? '').trim(), ...articulo] : [])]
+    .filter(Boolean).join('\n').slice(0, MAX_LETRAS_POST)
   const handle = limpiarHandle(p?.author?.screen_name)
   return texto && handle ? { handle, texto, cortado: false } : null
 }
@@ -84,7 +88,8 @@ Respondé solo con un JSON así:
 {"ideas":[{"post":1,"texto":"…"}],"preguntas":["…","…","…"]}
 
 - ideas: las ${MAX_IDEAS} más importantes, de la más a la menos importante. Si los posts no alcanzan para ${MAX_IDEAS} ideas distintas, poné menos; no inventes ni repitas.
-- texto: qué dice la idea y por qué sirve, en 30 palabras como máximo, en castellano rioplatense (vos), claro y concreto. Usá solo lo que dice el post. No nombres la cuenta ni el número de post.
+- texto: qué dice la idea y por qué sirve, en 30 palabras como máximo, en castellano rioplatense (vos), claro y concreto. Si das una instrucción, usá el voseo («aprendé», «probá»). No nombres la cuenta ni el número de post.
+- Usá solo lo que dice el post, nunca lo que sepas del tema. Si un post solo anuncia algo (un artículo, un video, un curso) sin contarlo, no expliques el tema: decí qué anuncia y para quién sirve.
 - post: el número del post de donde sale la idea.
 - preguntas: ${CANTIDAD_PREGUNTAS} preguntas cortas para repasar esas ideas, que se puedan contestar con lo que dice el resumen.`
 
