@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
@@ -8,16 +8,17 @@ import { CabeceraPantalla } from '../estructura.jsx'
 import { armarTandas } from '../correccion.mjs'
 import { armarLibro, alFinal, correr, mismoTitulo, textoDe } from '../libro.mjs'
 import { Correcciones, correccionesDe, parrafosDe, proponer, aplicar, descartar, mostrar } from './correcciones.js'
-import { Indice, Propuesta, Lectura } from './EscritorLibro.jsx'
+import { Indice, Propuesta } from './EscritorLibro.jsx'
 import './Escritor.css'
+
+// Trae las letras y el armador de PDF: se carga recién al abrir el libro.
+const LibroImprenta = lazy(() => import('./LibroImprenta.jsx'))
 
 const guardarRemoto = serializarGuardados(async registro => {
   const { pendiente: _pendiente, ...datos } = registro
   const { error } = await supabase.from('docs').upsert(datos, { onConflict: 'id' })
   if (error) throw error
 })
-
-const EXTENSIONES = [StarterKit.configure({ link: false }), TextAlign.configure({ types: ['heading','paragraph'] })]
 
 async function pedirIA(body) {
   const { data, error } = await supabase.functions.invoke('escritor-ia', { body })
@@ -27,9 +28,10 @@ async function pedirIA(body) {
   throw Object.assign(new Error(respuesta?.error || 'No me pude conectar. Revisá internet y probá de nuevo.'), respuesta)
 }
 
+const TIPOS = { txt: 'text/plain;charset=utf-8', html: 'text/html;charset=utf-8', pdf: 'application/pdf' }
 function bajar(nombre, contenido, tipo) {
   const limpio = nombre.replace(/[<>:"/\\|?*]/g,'_').split('').map(c => c.charCodeAt(0) < 32 ? '_' : c).join('')
-  const url = URL.createObjectURL(new Blob([contenido], { type: tipo === 'txt' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8' }))
+  const url = URL.createObjectURL(new Blob([contenido], { type: TIPOS[tipo] }))
   const a = document.createElement('a'); a.href = url; a.download = `${limpio}.${tipo}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
@@ -97,7 +99,7 @@ function Documento({ inicial, cambiar, borrar, capitulos, capituloId, ubicar }) 
   const [confirmando, setConfirmando] = useState(false)
   const montado = useRef(true)
   const editor = useEditor({
-    extensions: [...EXTENSIONES, Correcciones],
+    extensions: [StarterKit.configure({ link: false }), TextAlign.configure({ types: ['heading','paragraph'] }), Correcciones],
     content: leerContenido(inicial.body) || VACIO,
     editorProps: { attributes: { role:'textbox', 'aria-label':'Contenido del documento', 'aria-multiline':'true', spellcheck:'true', lang:'es' } },
     onUpdate: ({ editor: instancia }) => modificar({ body: cuerpoEscrito(instancia.getJSON()) })
@@ -328,13 +330,13 @@ export default function Escritor({ ownerId }) {
   const conTextos = libro.capitulos.some(c => c.docs.length)
   const titulosPropuestos = propuesta ? [...new Set([...libro.capitulos.map(c => c.titulo), ...propuesta.map(f => f.titulo)])].filter(Boolean) : []
   return <div className="escritor"><CabeceraPantalla titulo="Escribir" subtitulo="Tus textos se juntan por tema y van formando los capítulos de tu libro."
-    accion={<>{conTextos && <button className="btn" onClick={() => setLeyendo(!leyendo)}>{leyendo ? 'Seguir escribiendo' : 'Leer el libro'}</button>}<button className="btn btn-primary" disabled={cargando} onClick={() => nuevo()}>+ Nuevo texto</button></>} />
+    accion={<>{conTextos && <button className="btn" onClick={() => setLeyendo(!leyendo)}>{leyendo ? 'Seguir escribiendo' : 'Ver el libro armado'}</button>}<button className="btn btn-primary" disabled={cargando} onClick={() => nuevo()}>+ Nuevo texto</button></>} />
     {error && <p className="feedback-error" role="alert">{error}</p>}
     <div className="escritor-layout">
       <Indice libro={libro} listo={libroListo && !cargando} seleccion={leyendo || propuesta ? null : seleccion} abrir={abrir} busqueda={busqueda} setBusqueda={setBusqueda} editando={editando} setEditando={setEditando} acciones={acciones} ordenar={ordenarPorTema} ordenando={ordenando} />
       {cargando ? <p className="empty-state">Abriendo tus textos…</p>
         : propuesta ? <Propuesta filas={propuesta} titulos={titulosPropuestos} ocupado={ocupado} aceptar={aceptarPropuesta} cancelar={() => setPropuesta(null)} cambiar={(id, titulo) => setPropuesta(prev => prev.map(f => f.id === id ? { ...f, titulo } : f))} />
-        : leyendo && conTextos ? <Lectura capitulos={libro.capitulos} extensiones={EXTENSIONES} descargar={(nombre, html) => bajar(nombre, html, 'html')} />
+        : leyendo && conTextos ? <Suspense fallback={<p className="empty-state">Armando las hojas del libro…</p>}><LibroImprenta ownerId={ownerId} capitulos={libro.capitulos} sueltos={libro.sueltos.length} bajar={bajar} /></Suspense>
         : actual ? <Documento key={actual.id} inicial={actual} cambiar={cambiar} borrar={borrar} capitulos={libroListo ? libro.capitulos : null} capituloId={libro.capitulos.find(c => c.docs.some(d => d.id === actual.id))?.id} ubicar={ubicar} />
         : <div className="card card-pad escritor-vacio"><h2>La página está en blanco.</h2><p>Una idea, un relato, algo que quieras guardar. Empezá por donde quieras.</p><button className="btn" onClick={() => nuevo()}>Escribir mi primer texto</button></div>}
     </div></div>

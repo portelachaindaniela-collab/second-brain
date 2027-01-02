@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { armarLibro, correr, textoDe, htmlDelLibro, mismoTitulo } from './libro.mjs'
+import { armarLibro, correr, textoDe, mismoTitulo } from './libro.mjs'
 
 const docs = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }, { id: 'd', title: 'D' }]
 const caps = [{ id: '2', titulo: 'Dos', orden: 2, created_at: 'x' }, { id: '1', titulo: 'Uno', orden: 1, created_at: 'x' }]
@@ -19,8 +19,4 @@ test('textoDe separa párrafos', () => {
   assert.equal(textoDe({ type: 'doc', content: [p('Hola ', 'vos'), { type: 'paragraph' }, p('Chau')] }), 'Hola vos\n\nChau')
   assert.equal(textoDe(null), '')
 })
-test('htmlDelLibro escapa los títulos', () => {
-  const h = htmlDelLibro('Mi <libro>', [{ titulo: 'A & B', docs: [{ title: '<script>' }] }], () => '<p>ok</p>')
-  assert.ok(h.includes('Mi &lt;libro&gt;') && h.includes('A &amp; B') && !h.includes('<script>') && h.includes('<p>ok</p>'))
-  assert.ok(mismoTitulo(' Viajes', 'viajes '))
-})
+test('mismoTitulo no mira mayúsculas ni espacios', () => assert.ok(mismoTitulo(' Viajes', 'viajes ')))
