@@ -90,3 +90,12 @@ test('prepararCalendarios: el principal con nombre de mail es "Tu calendario" y 
   assert.ok(colores.every(c => contraste(c) >= 4.5))
   assert.equal(prepararCalendarios([]).size, 0)
 })
+
+import { proximosEventos } from './calendarioMes.mjs'
+
+test('proximosEventos: el próximo primero y después los que siguen', () => {
+  const e = (id, h) => ({ id, starts_at: `2027-01-02T${h}:00:00`, ends_at: `2027-01-02T${h}:30:00` })
+  const lista = ['08', '11', '15', '18', '20'].map((h, i) => e(i, h))
+  assert.deepEqual(proximosEventos(lista, new Date('2027-01-02T10:00:00')).map(x => x.id), [1, 2, 3])
+  assert.deepEqual(proximosEventos(lista, new Date('2027-01-02T23:00:00')), [])
+})

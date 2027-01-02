@@ -100,6 +100,13 @@ export function proximoEvento(eventos, ahora = new Date()) {
   return eventos.find(e => e.all_day && e.starts_at.slice(0, 10) >= hoy) || null
 }
 
+// Lo próximo y lo que le sigue, hasta `cuantos`.
+export function proximosEventos(eventos, ahora = new Date(), cuantos = 3) {
+  const primero = proximoEvento(eventos, ahora)
+  if (!primero) return []
+  return [primero, ...eventos.slice(eventos.indexOf(primero) + 1)].slice(0, cuantos)
+}
+
 // "ahora", "en 40 min", "en 1 h 40 min", "mañana", "jue 23".
 export function cuandoFalta(evento, ahora = new Date()) {
   const inicio = evento.all_day ? new Date(evento.starts_at.slice(0, 10) + 'T00:00:00') : new Date(evento.starts_at)

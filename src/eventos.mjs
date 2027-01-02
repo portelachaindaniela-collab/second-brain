@@ -8,7 +8,7 @@ export const ESTADOS_EVENTO = [
   { id: 'no_fui', label: 'no fui' },
 ]
 
-export const VEREDICTO_TEXTO = { viable: 'viable', recortado: 'viable recortado', no_viable: 'no viable' }
+export const VEREDICTO_TEXTO = { viable: 'Andá', recortado: 'Andá un rato', no_viable: 'Pasá' }
 
 // Argentina no tiene horario de verano: el input datetime-local se interpreta siempre como -03:00,
 // sin importar la zona de la computadora.
@@ -94,4 +94,20 @@ export function textoDescripcion(texto) {
     .replace(/^\s*[-*]\s+/gm, '• ')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+}
+
+// Los temas de las reglas personales (sus títulos «## …») con la primera línea de cada uno. Sin títulos, las primeras líneas.
+export function temasReglas(contenido) {
+  const limpio = t => textoDescripcion(t).replace(/^[•\s]+/, '').replace(/\*\*/g, '').trim()
+  const temas = (contenido ?? '').split(/^##\s+/m).slice(1).map(bloque => {
+    const [titulo, ...resto] = bloque.split('\n')
+    return { titulo: limpio(titulo), texto: limpio(resto.find(l => l.trim() && !/^[-#\s]+$/.test(l)) ?? '') }
+  }).filter(t => t.titulo)
+  if (temas.length) return temas
+  return (contenido ?? '').split('\n').filter(l => !l.startsWith('#')).map(limpio).filter(Boolean).map(texto => ({ titulo: texto, texto: '' }))
+}
+
+// Los planes que todavía no pasaron y siguen en pie, en orden: son las islas del mapa.
+export function planesALaVista(eventos, ahora = Date.now(), cuantos = 3) {
+  return eventos.filter(e => ['anotado', 'evaluado'].includes(e.estado) && !esPasado(e, ahora)).slice(0, cuantos)
 }

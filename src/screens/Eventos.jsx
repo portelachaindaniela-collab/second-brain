@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
-import { ESTADOS_EVENTO, VEREDICTO_TEXTO, aInputLocal, desdeInputLocal, fechaEvento, fechaTarjeta, textoCalculo, esPasado, reglasMasNuevas, eventoParaCalendario, textoDescripcion } from '../eventos.mjs'
+import { ESTADOS_EVENTO, VEREDICTO_TEXTO, aInputLocal, desdeInputLocal, fechaEvento, fechaTarjeta, textoCalculo, esPasado, reglasMasNuevas, eventoParaCalendario, textoDescripcion, temasReglas, planesALaVista } from '../eventos.mjs'
 import { horaAR } from '../trabajadores.mjs'
-import { CabeceraPantalla, Bloques, Bloque, Pie } from '../estructura.jsx'
+import { Bloque, Pie } from '../estructura.jsx'
+import { Bote, FichaFecha, Isla, Luz, Olas, useAngosto } from './Mar.jsx'
 import './Trabajadores.css'
 import './Eventos.css'
 
 const VACIO = { nombre: '', inicio: '', fin: '', lugar: '', direccion: '', url: '', tiene_entrada: false, precio: '', agenda: '' }
 const FILTROS = [{ id: 'proximos', label: 'próximos' }, { id: 'pasados', label: 'pasados' }, { id: 'todos', label: 'todos' }]
+const ENTRE = { proximos: 'entre los próximos', pasados: 'entre los pasados', todos: 'todavía' }
 const etiquetaEstado = id => ESTADOS_EVENTO.find(e => e.id === id)?.label || id
 
 function useReloj() {
@@ -23,6 +25,12 @@ async function mensajeDeError(error, data) {
   if (data?.error) return data.error
   if (error?.context) { try { return (await error.context.json()).error || error.message } catch { /* queda el mensaje genérico */ } }
   return error?.message || 'error desconocido'
+}
+
+async function evaluarEvento(id) {
+  const { data, error } = await supabase.functions.invoke('evaluar-evento', { body: { evento_id: id } })
+  if (error || !data?.evento) throw new Error(await mensajeDeError(error, data))
+  return data.evento
 }
 
 function FormEvento({ evento, cerrar, guardado, borrado }) {
@@ -80,7 +88,7 @@ function FormEvento({ evento, cerrar, guardado, borrado }) {
         </div>
         <div className="field"><label>url</label><input value={f.url} onChange={campo('url')} placeholder="https://" /></div>
         <div className="eventos-dos">
-          <label className="eventos-check"><input type="checkbox" checked={f.tiene_entrada} onChange={campo('tiene_entrada')} /> tiene entrada</label>
+          <label className="eventos-check"><input type="checkbox" checked={f.tiene_entrada} onChange={campo('tiene_entrada')} /> Tiene entrada</label>
           {f.tiene_entrada && <div className="field"><label>cuánto sale</label><input value={f.precio} onChange={campo('precio')} placeholder="$8000" /></div>}
         </div>
         <div className="field"><label>agenda (pegala como venga)</label>
@@ -90,10 +98,10 @@ function FormEvento({ evento, cerrar, guardado, borrado }) {
       </div>
       <div className="modal-foot">
         {evento && (confirmarBorrar
-          ? <span className="eventos-borrar"><span className="txt-error">{evento.origen && evento.origen !== 'manual' ? `lo trajo el buscador (${evento.origen}): si lo borrás vuelve mañana, mejor [descartar]. ¿borrar igual?` : '¿borrar?'}</span> <button className="consola-boton" disabled={ocupado} onClick={borrar}>[sí, borrar]</button> <button className="consola-boton" disabled={ocupado} onClick={() => setConfirmarBorrar(false)}>[no]</button></span>
-          : <button className="consola-boton eventos-borrar" disabled={ocupado} onClick={() => setConfirmarBorrar(true)}>[borrar]</button>)}
-        <button className="consola-boton" disabled={ocupado} onClick={cerrar}>[cancelar]</button>
-        <button className="consola-boton consola-boton-fuerte" disabled={ocupado} onClick={guardar}>{ocupado ? '[guardando…]' : '[guardar]'}</button>
+          ? <span className="eventos-borrar"><span className="txt-error">{evento.origen && evento.origen !== 'manual' ? `lo trajo el buscador (${evento.origen}): si lo borrás vuelve mañana, mejor «Descartar». ¿Borrar igual?` : '¿borrar?'}</span> <button className="btn btn-sm" disabled={ocupado} onClick={borrar}>Sí, borrar</button> <button className="btn btn-sm" disabled={ocupado} onClick={() => setConfirmarBorrar(false)}>No</button></span>
+          : <button className="btn btn-sm eventos-borrar" disabled={ocupado} onClick={() => setConfirmarBorrar(true)}>Borrar</button>)}
+        <button className="btn btn-sm" disabled={ocupado} onClick={cerrar}>Cancelar</button>
+        <button className="btn btn-sm btn-primary" disabled={ocupado} onClick={guardar}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
       </div>
     </div>
   </div>
@@ -128,8 +136,8 @@ function EditarReglas({ reglas, cerrar, guardado }) {
         {mensaje && <p className="feedback-error" role="alert">{mensaje}</p>}
       </div>
       <div className="modal-foot">
-        <button className="consola-boton" disabled={ocupado} onClick={cerrar}>{cambiado ? '[descartar cambios]' : '[cerrar]'}</button>
-        <button className="consola-boton consola-boton-fuerte" disabled={ocupado || !cambiado} onClick={guardar}>{ocupado ? '[guardando…]' : '[guardar]'}</button>
+        <button className="btn btn-sm" disabled={ocupado} onClick={cerrar}>{cambiado ? 'Descartar cambios' : 'Cerrar'}</button>
+        <button className="btn btn-sm btn-primary" disabled={ocupado || !cambiado} onClick={guardar}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
       </div>
     </div>
   </div>
@@ -150,8 +158,8 @@ function DeQueTrata({ evento }) {
     {resumen && <p className="evento-resumen">{resumen}</p>}
     {quienes.length > 0 && <p className="evento-quienes"><span className="tenue">{quienes.length === 1 ? 'habla' : 'hablan'}</span> {quienes.map(q => q.rol ? `${q.nombre} (${q.rol})` : q.nombre).join(' · ')}</p>}
     {mostrarDescripcion && <p className="evento-descripcion">{larga && !completa ? descripcion.slice(0, CORTE_DESCRIPCION).trimEnd() + '…' : descripcion}</p>}
-    {(resumen ? descripcion : larga) && <button type="button" className="consola-boton" onClick={() => setCompleta(x => !x)}>
-      {completa ? (resumen ? '[ocultar la descripción]' : '[ver menos]') : (resumen ? '[ver la descripción completa]' : '[ver todo]')}
+    {(resumen ? descripcion : larga) && <button type="button" className="btn btn-sm" onClick={() => setCompleta(x => !x)}>
+      {completa ? (resumen ? 'Ocultar la descripción' : 'Ver menos') : (resumen ? 'Ver la descripción completa' : 'Ver todo')}
     </button>}
   </section>
 }
@@ -160,7 +168,7 @@ function Veredicto({ v, evento, reglas }) {
   const plan = v.plan
   return <div className="eventos-veredicto">
     <div className="consola-linea eventos-envuelve">
-      <span className={`consola-etiqueta eventos-tag eventos-tag-${v.veredicto}`}>{VEREDICTO_TEXTO[v.veredicto]}</span>
+      <span className={`evento-pastilla pastilla-${v.veredicto}`}>{VEREDICTO_TEXTO[v.veredicto]}</span>
       <strong>{v.motivo}</strong>
     </div>
     {v.razonamiento && <p className="eventos-razon">{v.razonamiento}</p>}
@@ -189,22 +197,55 @@ function Veredicto({ v, evento, reglas }) {
   </div>
 }
 
-// Tarjeta chica: lo justo para decidir si abrirla. Todo el detalle y las acciones van en DetalleEvento.
-function TarjetaEvento({ evento, reglas, abrir }) {
+// Una fila por plan: lo justo para decidir si abrirlo. Todo el detalle y las acciones van en DetalleEvento.
+function FilaEvento({ evento, reglas, abrir, actualizado, color }) {
+  const [evaluando, setEvaluando] = useState(false)
+  const [aviso, setAviso] = useState('')
   const v = evento.veredicto
   const entrada = evento.tiene_entrada ? (evento.precio || 'con entrada') : 'libre'
-  return <button type="button" className="evento-tarjeta" onClick={abrir} aria-label={`Ver ${evento.nombre}`}>
-    <span className="evento-tarjeta-fecha">{fechaTarjeta(evento.inicio_at, evento.fin_at)}</span>
-    <span className="evento-tarjeta-nombre">{evento.nombre}</span>
-    {v
-      ? <span className="evento-tarjeta-veredicto"><strong className={`eventos-tag eventos-tag-${v.veredicto}`}>{VEREDICTO_TEXTO[v.veredicto]}</strong> {v.motivo}</span>
-      : <span className="evento-tarjeta-veredicto tenue">sin evaluar</span>}
-    <span className="evento-tarjeta-meta">
-      {['fui', 'no_fui', 'descartado'].includes(evento.estado) && <><span className={`eventos-estado eventos-estado-${evento.estado}`}>{etiquetaEstado(evento.estado)}</span>{' '}</>}
-      {[evento.lugar, entrada].filter(Boolean).join(' · ')}
-      {v && reglasMasNuevas(evento, reglas?.updated_at) && <span className="txt-corriendo"> · re-evaluar</span>}
-    </span>
-  </button>
+  const decidido = ['fui', 'no_fui', 'descartado'].includes(evento.estado)
+
+  async function evaluar() {
+    setEvaluando(true); setAviso('')
+    try { actualizado(await evaluarEvento(evento.id)) } catch (e) { setAviso(e.message); setEvaluando(false) }
+  }
+
+  return <div className="evento-fila">
+    <button type="button" className="evento-abrir" onClick={abrir} aria-label={`Ver ${evento.nombre}`}>
+      <FichaFecha iso={evento.inicio_at} color={color} />
+      <span><strong>{evento.nombre}</strong><small>{[fechaTarjeta(evento.inicio_at, evento.fin_at), evento.lugar, entrada].filter(Boolean).join(' · ')}</small>
+        {v && !decidido && <small className="evento-motivo">{v.motivo}{reglasMasNuevas(evento, reglas?.updated_at) && ' · cambiaste las reglas: volvé a evaluarlo'}</small>}
+        {aviso && <small className="txt-error" role="alert">{aviso}</small>}</span>
+    </button>
+    {decidido ? <span className="evento-decidido">{etiquetaEstado(evento.estado)}</span>
+      : v ? <span className={`evento-pastilla pastilla-${v.veredicto}`}>{VEREDICTO_TEXTO[v.veredicto]}</span>
+        : <button className="btn btn-sm btn-primary" disabled={evaluando || !reglas} onClick={evaluar}>{evaluando ? 'Evaluando…' : 'Evaluar'}</button>}
+  </div>
+}
+
+// Los próximos planes como islas; el bote sale hacia la primera. [x, y, radio, forma]
+const PUERTOS = { ancho: [[395, 130, 62, 3], [640, 185, 56, 8], [880, 125, 66, 15]], angosto: [[268, 92, 46, 3], [110, 250, 44, 8], [275, 395, 46, 15]] }
+const BANDERAS = ['coral', 'sol', 'blanca']
+function MapaPlanes({ planes, frase, abrir, agregar }) {
+  const angosto = useAngosto()
+  const [ancho, alto] = angosto ? [390, 530] : [1000, 330]
+  const islas = PUERTOS[angosto ? 'angosto' : 'ancho'], bote = angosto ? [85, 135] : [120, 205]
+  const puntos = [bote, ...islas.slice(0, planes.length)]
+  const ruta = puntos.slice(1).map(([x, y], i) => { const [a, b] = puntos[i], m = (a + x) / 2; return `C${m} ${b} ${m} ${y} ${x} ${y}` }).join('')
+  const en = (x, y) => ({ left: `${x / ancho * 100}%`, top: `${y / alto * 100}%` })
+  return <section className="hoy-mapa eventos-mapa">
+    <header><div><h1>Eventos</h1><p>{frase}</p></div><button className="btn btn-primary" onClick={agregar}>+ Agregar evento</button></header>
+    <div className="mapa-lienzo" style={{ aspectRatio: `${ancho} / ${alto}` }}>
+      <svg viewBox={`0 0 ${ancho} ${alto}`} aria-hidden="true">
+        <Luz id="eventos-luz" /><Olas ancho={ancho} alto={alto} cuantas={55} />
+        {ruta && <path className="mapa-ruta" d={`M${bote[0]} ${bote[1]}${ruta}`} />}
+        {islas.map(([x, y, r, forma], i) => <Isla key={forma} x={x} y={y} r={r} forma={forma} bandera={planes[i] && BANDERAS[i]} luz={planes[i] && 'eventos-luz'} />)}
+        <circle cx={bote[0]} cy={bote[1] - 25} r="110" fill="url(#eventos-luz)" />
+      </svg>
+      <Bote style={{ ...en(bote[0], bote[1] + 14), width: `${(angosto ? 84 : 86) / ancho * 100}%` }} />
+      {planes.map((e, i) => { const [x, y, r] = islas[i]; return <button key={e.id} className="mapa-cartel evento-cartel" style={en(x, y + r * 0.72 + 4)} title={e.nombre} onClick={() => abrir(e.id)}><b>{e.nombre}</b><span>{fechaTarjeta(e.inicio_at)}</span></button> })}
+    </div>
+  </section>
 }
 
 function DetalleEvento({ evento, reglas, editar, actualizado, cerrar }) {
@@ -213,10 +254,8 @@ function DetalleEvento({ evento, reglas, editar, actualizado, cerrar }) {
 
   async function evaluar() {
     setOcupado('evaluar'); setAviso('')
-    const { data, error } = await supabase.functions.invoke('evaluar-evento', { body: { evento_id: evento.id } })
-    setOcupado('')
-    if (error || !data?.evento) { setAviso(await mensajeDeError(error, data)); return }
-    actualizado(data.evento)
+    try { actualizado(await evaluarEvento(evento.id)) } catch (e) { setAviso(e.message) }
+    finally { setOcupado('') }
   }
 
   async function marcar(estado) {
@@ -269,12 +308,12 @@ function DetalleEvento({ evento, reglas, editar, actualizado, cerrar }) {
         {aviso && <p className="txt-error" role="status">{aviso}</p>}
       </div>
       <div className="modal-foot evento-detalle-acciones">
-        <button className="consola-boton consola-boton-fuerte" disabled={!!ocupado} onClick={evaluar}>{ocupado === 'evaluar' ? '[evaluando…]' : evento.veredicto ? '[re-evaluar]' : '[evaluar]'}</button>
-        {!evento.calendario_evento_id && <button className="consola-boton" disabled={!!ocupado} onClick={agregarACalendario}>{ocupado === 'calendario' ? '[agregando…]' : '[agregar a calendario]'}</button>}
-        <button className="consola-boton" disabled={!!ocupado} onClick={editar}>[editar]</button>
-        {evento.estado !== 'fui' && <button className="consola-boton" disabled={!!ocupado} onClick={() => marcar('fui')}>[fui]</button>}
-        {evento.estado !== 'no_fui' && <button className="consola-boton" disabled={!!ocupado} onClick={() => marcar('no_fui')}>[no fui]</button>}
-        {evento.estado !== 'descartado' && <button className="consola-boton" disabled={!!ocupado} onClick={() => marcar('descartado')}>[descartar]</button>}
+        <button className="btn btn-sm btn-primary" disabled={!!ocupado} onClick={evaluar}>{ocupado === 'evaluar' ? 'Evaluando…' : evento.veredicto ? 'Re-evaluar' : 'Evaluar'}</button>
+        {!evento.calendario_evento_id && <button className="btn btn-sm" disabled={!!ocupado} onClick={agregarACalendario}>{ocupado === 'calendario' ? 'Agregando…' : 'Agregar a calendario'}</button>}
+        <button className="btn btn-sm" disabled={!!ocupado} onClick={editar}>Editar</button>
+        {evento.estado !== 'fui' && <button className="btn btn-sm" disabled={!!ocupado} onClick={() => marcar('fui')}>Fui</button>}
+        {evento.estado !== 'no_fui' && <button className="btn btn-sm" disabled={!!ocupado} onClick={() => marcar('no_fui')}>No fui</button>}
+        {evento.estado !== 'descartado' && <button className="btn btn-sm" disabled={!!ocupado} onClick={() => marcar('descartado')}>Descartar</button>}
       </div>
     </div>
   </div>
@@ -311,50 +350,48 @@ export default function Eventos() {
 
   const visibles = eventos.filter(e => filtro === 'todos' || (filtro === 'pasados') === esPasado(e, ahora))
   if (filtro === 'pasados') visibles.reverse()
-  const cuenta = id => eventos.filter(e => e.estado === id).length
-  const proximos7 = eventos.filter(e => e.estado !== 'descartado' && Date.parse(e.inicio_at) >= ahora && Date.parse(e.inicio_at) < ahora + 7 * 86_400_000).length
   const grupo = estados => visibles.filter(e => estados.includes(e.estado))
   const porEvaluar = grupo(['anotado']), evaluados = grupo(['evaluado']), decididos = grupo(['fui', 'no_fui', 'descartado'])
   const filas = (lista, vacio) => (cargando ? null : lista.length === 0
     ? <p className="tenue">{vacio}</p>
-    : <div className="evento-tarjetas">{lista.map(e => <TarjetaEvento key={e.id} evento={e} reglas={reglas} abrir={() => setViendoId(e.id)} />)}</div>)
+    : <div className="evento-filas">{lista.map((e, i) => <FilaEvento key={e.id} evento={e} reglas={reglas} color={i} actualizado={actualizado} abrir={() => setViendoId(e.id)} />)}</div>)
   // Se busca por id para que la ventana muestre siempre la versión actualizada (después de evaluar o marcar).
   const viendo = viendoId ? eventos.find(e => e.id === viendoId) : null
   const enFiltro = FILTROS.find(f => f.id === filtro)?.label
+  const planes = planesALaVista(eventos, ahora), temas = temasReglas(reglas?.contenido)
+  const faltan = planesALaVista(eventos, ahora, Infinity).filter(e => e.estado === 'anotado').length
+  const frase = cargando ? '' : faltan ? `${faltan === 1 ? 'Un puerto' : `${faltan} puertos`} a la vista para decidir.` : planes.length ? 'Ya evaluaste todo lo que viene.' : 'Mar en calma: no hay planes por delante.'
 
   return <div className="consola">
-    <CabeceraPantalla sobretitulo="Planes" titulo="Eventos" cargando={cargando}
-      subtitulo="Cada plan evaluado con tus reglas personales antes de comprometerte."
-      cifras={[
-        { valor: cuenta('anotado'), etiqueta: 'anotados', nivel: cuenta('anotado') ? 'aviso' : undefined },
-        { valor: cuenta('evaluado'), etiqueta: 'evaluados' },
-        { valor: proximos7, etiqueta: 'próximos 7 días' },
-      ]} />
+    <MapaPlanes planes={planes} frase={frase} abrir={setViendoId} agregar={() => setEditando('nuevo')} />
 
-    {!cargando && !reglas && <p className="txt-corriendo">no hay reglas cargadas: sin reglas no se puede evaluar. <button className="consola-boton" onClick={() => setViendoReglas(true)}>[cargar reglas]</button></p>}
+    {!cargando && !reglas && <p className="txt-corriendo">No hay reglas cargadas: sin reglas no se puede evaluar. <button className="btn btn-sm" onClick={() => setViendoReglas(true)}>Cargar reglas</button></p>}
     {error && <p className="txt-error">{error}</p>}
-    {cargando && <p className="tenue">cargando…</p>}
+    {cargando && <p className="tenue">Cargando…</p>}
 
-    <Bloques>
-      <Bloque titulo="Por evaluar" accion={<button className="consola-boton consola-boton-fuerte" onClick={() => setEditando('nuevo')}>[+ evento]</button>}>
-        {filas(porEvaluar, `nada por evaluar en ${enFiltro}.`)}
+    <div className="eventos-columnas">
+      <Bloque titulo="Por evaluar" accion={<span className="bloque-nota">{porEvaluar.length || ''}</span>}>
+        {filas(porEvaluar, `Nada por evaluar ${ENTRE[filtro]}.`)}
+        {porEvaluar.length > 0 && <p className="eventos-ayuda">Evaluar lo compara con tus reglas y te dice si vale la pena el viaje.</p>}
       </Bloque>
       <Bloque titulo="Evaluados">
-        {filas(evaluados, `ningún evaluado en ${enFiltro}.`)}
+        {filas(evaluados, `Ninguno evaluado ${ENTRE[filtro]}.`)}
+        <h2 className="eventos-segundo">Decididos</h2>
+        {filas(decididos, `Nada decidido ${ENTRE[filtro]}. Acá van los que marques como fui, no fui o descartado.`)}
       </Bloque>
-      <Bloque titulo="Decididos" ancho="completo">
-        {filas(decididos, `nada decidido en ${enFiltro}: los que marques como fui, no fui o descartado van acá.`)}
+      <Bloque titulo="Tus reglas">
+        {temas.length > 0 && <ol className="eventos-temas">{temas.slice(0, 5).map((t, i) => <li key={t.titulo}><span className={`ficha ficha-${i}`}><b>{i + 1}</b></span><span><strong>{t.titulo}</strong>{t.texto && <small>{t.texto}</small>}</span></li>)}</ol>}
+        {temas.length > 5 && <p className="tenue">{temas.length === 6 ? 'Y un tema más.' : `Y ${temas.length - 5} temas más.`}</p>}
+        <button className="btn eventos-cambiar" onClick={() => setViendoReglas(true)}>{reglas ? 'Cambiar mis reglas' : 'Cargar mis reglas'}</button>
       </Bloque>
-    </Bloques>
+    </div>
 
     <Pie titulo="Mostrando" resumen={`eventos ${enFiltro}`} boton="Cambiar">
       <div className="consola-acciones">
-        {FILTROS.map(f => <button key={f.id} className={`consola-boton${filtro === f.id ? ' consola-boton-fuerte' : ''}`} onClick={() => setFiltro(f.id)}>{filtro === f.id ? `[${f.label}]` : f.label}</button>)}
-        <button className="consola-boton" onClick={cargar}>[recargar]</button>
+        {FILTROS.map(f => <button key={f.id} className={`btn btn-sm${filtro === f.id ? ' btn-primary' : ''}`} onClick={() => setFiltro(f.id)}>{f.label}</button>)}
+        <button className="btn btn-sm" onClick={cargar}>Recargar</button>
       </div>
     </Pie>
-    <Pie titulo="Reglas personales" boton={reglas ? 'Editar' : 'Cargar'} onBoton={() => setViendoReglas(true)}
-      resumen={reglas ? `el criterio de cada evaluación · editadas ${new Date(reglas.updated_at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}` : 'sin cargar: no se puede evaluar'} />
 
     {viendo && <DetalleEvento evento={viendo} reglas={reglas} actualizado={actualizado} cerrar={() => setViendoId(null)}
       editar={() => { setViendoId(null); setEditando(viendo) }} />}

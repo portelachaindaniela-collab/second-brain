@@ -63,3 +63,16 @@ test('la descripción se muestra sin marcas de Markdown', async () => {
   assert.equal(textoDescripcion('**Goal** is to connect\n\n\n## Agenda\n- Charla de [Ana](https://x.com)\n* Networking'), 'Goal is to connect\n\nAgenda\n• Charla de Ana\n• Networking')
   assert.equal(textoDescripcion(null), '')
 })
+
+import { temasReglas, planesALaVista } from './eventos.mjs'
+
+test('temasReglas toma los títulos y su primera línea; sin títulos, las líneas', () => {
+  assert.deepEqual(temasReglas('# Reglas\nintro\n---\n## Viajes\n\n- Una **hora** no molesta.\n- Otra\n## Ritmo\nDe noche'), [{ titulo: 'Viajes', texto: 'Una hora no molesta.' }, { titulo: 'Ritmo', texto: 'De noche' }])
+  assert.deepEqual(temasReglas('- Cerca\n- Gratis').map(t => t.titulo), ['Cerca', 'Gratis'])
+  assert.deepEqual(temasReglas(null), [])
+})
+test('planesALaVista deja los que siguen en pie y no pasaron', () => {
+  const e = (id, estado, dia) => ({ id, estado, inicio_at: `2027-01-${dia}T10:00:00Z` })
+  const lista = [e(1, 'anotado', '01'), e(2, 'descartado', '05'), e(3, 'evaluado', '06'), e(4, 'anotado', '07')]
+  assert.deepEqual(planesALaVista(lista, Date.parse('2027-01-03T00:00:00Z')).map(x => x.id), [3, 4])
+})

@@ -1,7 +1,4 @@
 import { useState } from 'react'
-import { generateHTML } from '@tiptap/react'
-import { htmlDelLibro } from '../libro.mjs'
-import { leerContenido, VACIO } from '../escritos.mjs'
 
 const mostrarFecha = valor => new Date(valor).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
 const TITULO = 'Mi libro'
@@ -72,22 +69,4 @@ export function Propuesta({ filas, titulos, cambiar, aceptar, cancelar, ocupado 
     </label>)}
     <div className="action-row"><button className="btn btn-primary" disabled={ocupado || !filas.some(f => f.titulo)} onClick={aceptar}>{ocupado ? 'Armando…' : 'Aceptar'}</button><button className="btn" disabled={ocupado} onClick={cancelar}>Cancelar</button></div>
   </section>
-}
-
-// El libro de corrido: tapa, índice y capítulos. El contenido sale del editor (generateHTML escapa el texto).
-export function Lectura({ capitulos, extensiones, descargar }) {
-  const aHtml = d => generateHTML(leerContenido(d.body) ?? VACIO, extensiones)
-  const conTextos = capitulos.filter(c => c.docs.length)
-  const ir = id => document.getElementById(`leer-${id}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  return <article className="libro">
-    <header className="libro-tapa">
-      <h2>{TITULO}</h2>
-      <ol>{conTextos.map(c => <li key={c.id}><button onClick={() => ir(c.id)}>{c.titulo}</button></li>)}</ol>
-      <button className="btn" onClick={() => descargar(TITULO, htmlDelLibro(TITULO, conTextos, aHtml))}>Descargar el libro</button>
-    </header>
-    {conTextos.map((c, i) => <section key={c.id} id={`leer-${c.id}`} className={`libro-capitulo lomo-${i % 6}`}>
-      <p>Capítulo {i + 1}</p><h2>{c.titulo}</h2>
-      {c.docs.map(d => <div key={d.id} className="libro-escrito"><h3>{d.title || 'Sin título'}</h3><div className="tiptap" dangerouslySetInnerHTML={{ __html: aHtml(d) }} /></div>)}
-    </section>)}
-  </article>
 }

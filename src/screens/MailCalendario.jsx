@@ -5,31 +5,26 @@ import Bandeja from './Bandeja.jsx'
 import { supabase, hora } from '../supabase.js'
 import { unirRepetidos } from '../eventosUnicos.mjs'
 import { EVENTOS_COMUNIDAD } from '../comunidadEventos.mjs'
-import { CabeceraPantalla, Bloque, Pie } from '../estructura.jsx'
-import { proximoEvento, cuandoFalta } from '../calendarioMes.mjs'
-
-function mesActual() {
-  const hoy = new Date()
-  return [new Date(hoy.getFullYear(), hoy.getMonth(), 1), new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1)]
-}
+import { Bloque, Pie } from '../estructura.jsx'
+import { proximosEventos, cuandoFalta } from '../calendarioMes.mjs'
 
 const hora24 = iso => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
-// Lo que viene, siempre arriba de todo: para no tener que acordarse de mirar el calendario.
-function LoProximo({ evento, cargando }) {
-  if (cargando) return null
-  if (!evento) return <div className="lo-proximo vacio"><span className="lo-proximo-etiqueta">Lo próximo</span><strong>No tenés nada agendado por delante.</strong></div>
-  return <div className="lo-proximo">
-    <span className="lo-proximo-etiqueta">Lo próximo · {cuandoFalta(evento)}</span>
-    <strong>{!evento.all_day && <span className="lo-proximo-hora">{hora24(evento.starts_at)}</span>}{evento.title || '(sin título)'}</strong>
-    {evento.location && <span className="lo-proximo-lugar">{evento.location}</span>}
-  </div>
+const dondeCuando = e => [new Date(e.all_day ? e.starts_at.slice(0, 10) + 'T12:00' : e.starts_at).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric' }).replace(/^./, l => l.toUpperCase()), e.all_day ? 'todo el día' : `a las ${hora24(e.starts_at)}`].join(', ')
+
+// Lo que viene: para no tener que acordarse de mirar el calendario.
+function LoProximo({ eventos }) {
+  return eventos.map((e, i) => <div key={e.id} className="lo-proximo">
+    <small>{i === 0 ? `Lo próximo, ${cuandoFalta(e)}` : i === 1 ? 'Después' : 'Y después'}</small>
+    <strong>{e.title || '(sin título)'}</strong>
+    <span>{dondeCuando(e)}{e.location ? ` · ${e.location}` : ''}</span>
+  </div>)
 }
 
 export default function MailCalendario({ tab, revision, proyectos, google, conectarGoogle, abrirMail, sincronizar, sincronizando, errorSync }) {
   const [filtros, setFiltros] = useState({ busqueda: '', sinLeer: false })
   const [extra, setExtra] = useState(0)
-  const [cifras, setCifras] = useState({ sinLeer: null, mes: null, proximo: null })
+  const [cifras, setCifras] = useState({ sinLeer: null, proximos: [] })
   const [importando, setImportando] = useState(false)
   const [importacion, setImportacion] = useState(null)
   const bloqueCalendario = useRef(null)
@@ -37,14 +32,12 @@ export default function MailCalendario({ tab, revision, proyectos, google, conec
 
   useEffect(() => {
     let vivo = true
-    const [inicio, fin] = mesActual()
     const ayer = new Date(Date.now() - 86400000)
     Promise.all([
       supabase.from('emails').select('id', { count: 'exact', head: true }).eq('is_unread', true),
-      supabase.from('calendar_events').select('id,title,starts_at,ends_at,all_day').gte('starts_at', inicio.toISOString()).lt('starts_at', fin.toISOString()),
       supabase.from('calendar_events').select('id,title,starts_at,ends_at,all_day,location').gte('starts_at', ayer.toISOString()).order('starts_at').limit(30),
-    ]).then(([mails, eventos, siguientes]) => {
-      if (vivo) setCifras({ sinLeer: mails.count ?? 0, mes: unirRepetidos(eventos.data || []).length, proximo: proximoEvento(unirRepetidos(siguientes.data || [])) })
+    ]).then(([mails, siguientes]) => {
+      if (vivo) setCifras({ sinLeer: mails.count ?? 0, proximos: proximosEventos(unirRepetidos(siguientes.data || [])) })
     })
     return () => { vivo = false }
   }, [revision, extra])
@@ -70,6 +63,8 @@ export default function MailCalendario({ tab, revision, proyectos, google, conec
   }
 
   const sinLeer = cifras.sinLeer
+  const proximo = cifras.proximos[0]
+  const frase = sinLeer == null ? '' : proximo ? `Lo próximo, ${cuandoFalta(proximo)}: ${proximo.title || '(sin título)'}.` : 'Mar en calma: no tenés nada agendado por delante.'
   const pieGoogle = google?.conectado
     ? { resumen: `conectado como ${google.cuenta}${google.sincronizado_at ? ` · sincronizado ${hora(google.sincronizado_at)}` : ''}`, boton: sincronizando ? 'Sincronizando…' : 'Sincronizar ahora', onBoton: sincronizar }
     : google
@@ -78,19 +73,11 @@ export default function MailCalendario({ tab, revision, proyectos, google, conec
 
   return (
     <div>
-      <CabeceraPantalla sobretitulo="Google" titulo="Mail y Calendario" cargando={sinLeer == null}
-        cifras={[
-          { valor: sinLeer, etiqueta: 'mails sin leer', nivel: sinLeer ? 'aviso' : undefined },
-          { valor: cifras.mes, etiqueta: 'eventos del mes' },
-        ]} />
-
-      <LoProximo evento={cifras.proximo} cargando={sinLeer == null} />
-
       <div ref={bloqueCalendario}>
-        <Agenda enBloque revision={revision + extra} proyectos={proyectos} debajo={ancho => <div key="mail" ref={bloqueMail} className={ancho === 'completo' ? 'bloque-completo' : undefined}>
-          <Bloque titulo="Mail">
+        <Agenda enBloque revision={revision + extra} proyectos={proyectos} frase={frase} proximos={<LoProximo eventos={cifras.proximos} />} debajo={<div ref={bloqueMail}>
+          <Bloque titulo="Botellas al mar" accion={sinLeer != null && <span className="bloque-nota">{sinLeer ? `${sinLeer} sin leer` : 'todo leído'}</span>}>
             <div className="action-row mail-filtros">
-              <input aria-label="Buscar por asunto" placeholder="Buscar por asunto" value={filtros.busqueda} onChange={e => setFiltros(f => ({ ...f, busqueda: e.target.value }))} />
+              <input aria-label="Buscar mails por asunto" placeholder="Buscar mails por asunto" value={filtros.busqueda} onChange={e => setFiltros(f => ({ ...f, busqueda: e.target.value }))} />
               <label className="check-label"><input type="checkbox" checked={filtros.sinLeer} onChange={e => setFiltros(f => ({ ...f, sinLeer: e.target.checked }))} />Solo sin leer</label>
             </div>
             <Bandeja enBloque filtros={filtros} revision={revision} abrirMail={abrirMail} />
