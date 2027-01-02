@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase.js'
 import { ETAPAS, SEGMENTOS, NOMBRE_ETAPA, NOMBRE_SEGMENTO, hoyISO } from './comercial.mjs'
-import { Trabajo, Lanzador } from './Trabajos.jsx'
+import { Trabajo } from './Trabajos.jsx'
 import { NovedadesCuenta } from './Femina.jsx'
 
 const VACIA = { nombre: '', segmento: 'club', pais: '', web: '', contacto: '', notas: '', etapa: 'prospecto', proxima_accion: '', proxima_fecha: '' }
@@ -27,7 +27,7 @@ function FormCuenta({ inicial, guardar, cancelar, borrar }) {
       <label className="ancho">Contacto<input className="pdg-campo" {...campo('contacto')} placeholder="Quién, cargo, cómo llegar" /></label>
       <label className="ancho">Próxima acción<input className="pdg-campo" {...campo('proxima_accion')} placeholder="Ej.: mandar mail de primer contacto" /></label>
       <label>Para cuándo<input type="date" className="pdg-campo" {...campo('proxima_fecha')} /></label>
-      <label className="ancho">Notas (los agentes las leen)<textarea className="pdg-campo" rows={4} {...campo('notas')} placeholder="Qué sabés de ellos, qué te dijeron, qué les interesa" /></label>
+      <label className="ancho">Notas<textarea className="pdg-campo" rows={4} {...campo('notas')} placeholder="Qué sabés de ellos, qué te dijeron, qué les interesa" /></label>
       <div className="pdg-acciones ancho">
         {borrar && <button type="button" className="pdg-btn pdg-btn-borrar" onClick={borrar}>Borrar cuenta</button>}
         <span className="pdg-sp" />
@@ -42,7 +42,6 @@ function FichaCuenta({ cuenta, agentes, hallazgos, volver, alCambiar }) {
   const [c, setC] = useState(cuenta)
   const [editando, setEditando] = useState(false)
   const [trabajos, setTrabajos] = useState(null)
-  const [nuevo, setNuevo] = useState(null)
   const [aviso, setAviso] = useState('')
   const nombres = Object.fromEntries(agentes.map(a => [a.clave, a.nombre]))
 
@@ -62,7 +61,7 @@ function FichaCuenta({ cuenta, agentes, hallazgos, volver, alCambiar }) {
     await guardar({ etapa })
   }
   async function borrar() {
-    if (!window.confirm(`¿Borrar ${c.nombre} y todo lo que escribieron los agentes para esta cuenta?`)) return
+    if (!window.confirm(`¿Borrar ${c.nombre} y lo que escribieron los agentes para esta cuenta?`)) return
     const { error } = await supabase.from('pdg_cuentas').delete().eq('id', c.id)
     if (error) { setAviso('No se pudo borrar: ' + error.message); return }
     alCambiar(); volver()
@@ -104,15 +103,10 @@ function FichaCuenta({ cuenta, agentes, hallazgos, volver, alCambiar }) {
       <NovedadesCuenta hallazgos={hallazgos} cuentaId={c.id} recargar={alCambiar} />
 
       <section className="pdg-seccion">
-        <h3 className="pdg-h3">Agentes</h3>
-        <Lanzador agentes={agentes} cuentaId={c.id} alTerminar={t => { setNuevo(t.id); cargar() }} />
-      </section>
-
-      <section className="pdg-seccion">
-        <h3 className="pdg-h3">Lo que escribieron {trabajos && <span>{trabajos.length}</span>}</h3>
+        <h3 className="pdg-h3">Lo que escribieron los agentes {trabajos && <span>{trabajos.length}</span>}</h3>
         {!trabajos ? <p className="pdg-vacio">Cargando…</p>
-          : trabajos.length === 0 ? <p className="pdg-vacio">Todavía nada. Empezá por Prospectar.</p>
-            : trabajos.map(t => <Trabajo key={t.id} trabajo={t} nombreAgente={nombres[t.agente]} alCambiar={cargar} abierto={t.id === nuevo} />)}
+          : trabajos.length === 0 ? <p className="pdg-vacio">Nada de esta cuenta.</p>
+            : trabajos.map(t => <Trabajo key={t.id} trabajo={t} nombreAgente={nombres[t.agente]} alCambiar={cargar} />)}
       </section>
     </div>
   )

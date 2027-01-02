@@ -1,26 +1,10 @@
 // Cálculos del departamento comercial de PDG (sin React, con tests).
-export { NOMBRE_SEGMENTO, NOMBRE_ETAPA } from '../../supabase/functions/pdg-agente/logic.mjs'
-import { EQUIPO_MARKETING } from '../../supabase/functions/pdg-agente/equipo.mjs'
-export { AREAS, EQUIPO_MARKETING } from '../../supabase/functions/pdg-agente/equipo.mjs'
+export { NOMBRE_SEGMENTO } from '../../supabase/functions/pdg-femina/logic.mjs'
+export const NOMBRE_ETAPA = { prospecto: 'Prospecto', contactada: 'Contactada', demo: 'Demo', propuesta: 'Propuesta', negociacion: 'Negociación', ganada: 'Ganada', perdida: 'Perdida' }
 
 export const ETAPAS = ['prospecto', 'contactada', 'demo', 'propuesta', 'negociacion', 'ganada', 'perdida']
 export const ETAPAS_ABIERTAS = ['prospecto', 'contactada', 'demo', 'propuesta', 'negociacion']
 export const SEGMENTOS = ['club', 'liga', 'agencia', 'medio', 'marca', 'otro']
-
-export const AGENTES_INFO = {
-  prospector: { corto: 'Prospectar', ayuda: 'Revisa su web, encuentra qué parte del sistema le sirve y escribe el primer contacto.', pedido: 'Ej.: enfocate en su equipo de Reserva' },
-  demo: { corto: 'Preparar demo', ayuda: 'Arma el recorrido de 15 minutos para mostrarle el sistema funcionando.', pedido: 'Ej.: la reunión es con el área de prensa' },
-  objeciones: { corto: 'Objeciones', ayuda: 'Responde a lo que frena la venta. Sin objeción, arma las 5 más probables.', pedido: 'Ej.: "ya tenemos datos de Opta"' },
-  propuesta: { corto: 'Propuesta', ayuda: 'Redacta la propuesta comercial y técnica con fases y entregables.', pedido: 'Ej.: quieren portal + informe post partido, sin app' },
-  femina: { corto: 'Femina', ayuda: 'Trabaja sola todos los días: vigila las webs de tus cuentas, junta noticias de su sector y busca prospectos nuevos. Lo que encuentra está en el Tablero.', pedido: '' },
-  marketing: { corto: 'Marketing', ayuda: 'Escribe ideas y piezas que muestran lo que hace el sistema.', pedido: 'Ej.: campaña para agencias de representación' },
-  ...Object.fromEntries(EQUIPO_MARKETING.map(a => [a.clave, { corto: a.corto, ayuda: a.ayuda, pedido: a.pedido, area: a.area }])),
-}
-
-// Área de cada agente: los seis originales son Ventas; el resto, la del equipo de marketing.
-export const areaDe = clave => AGENTES_INFO[clave]?.area || 'ventas'
-// Los que necesitan una cuenta sí o sí; el resto corre con o sin cuenta.
-export const PIDEN_CUENTA = ['prospector', 'demo', 'propuesta']
 
 export function hoyISO(d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
@@ -50,7 +34,7 @@ export function porSegmento(cuentas) {
   return SEGMENTOS.map(s => ({ segmento: s, total: cuentas.filter(c => c.segmento === s && ETAPAS_ABIERTAS.includes(c.etapa)).length })).filter(x => x.total > 0)
 }
 
-// Manual y agentes por defecto a partir de los .md de sales-system-pdg (se cargan la primera vez).
+// Manual y criterio de Femina a partir de los .md de sales-system-pdg (se cargan la primera vez).
 export function leerAgenteMd(clave, md, orden) {
   const titulo = md.match(/^#\s+(.+)$/m)?.[1] ?? clave
   const nombre = titulo.replace(/^Agente\s+\d+\s*:\s*/i, '').trim()

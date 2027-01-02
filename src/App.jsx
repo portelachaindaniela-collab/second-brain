@@ -8,7 +8,6 @@ import Mail from './screens/Mail.jsx'
 import Metricas from './screens/Metricas.jsx'
 import Cursos from './screens/Cursos.jsx'
 import Trabajadores from './screens/Trabajadores.jsx'
-import Oficina from './screens/Oficina.jsx'
 import Eventos from './screens/Eventos.jsx'
 import Postulaciones from './screens/Postulaciones.jsx'
 import Login from './Login.jsx'
@@ -47,20 +46,6 @@ export default function App() {
   const [proyectos, setProyectos] = useState([])
   const [cargandoProyectos, setCargandoProyectos] = useState(true)
   const [pantallasWeb, setPantallasWeb] = useState([])
-  // Correo de Second Brain: cuántos sin leer (lo que te mandan María y los agentes).
-  const [correoSinLeer, setCorreoSinLeer] = useState(0)
-  const contarCorreo = useCallback(async () => {
-    const { count } = await supabase.from('sb_correo').select('id', { count: 'exact', head: true }).eq('para', 'daniela').eq('leido', false)
-    setCorreoSinLeer(count || 0)
-  }, [])
-  const usuaria = session?.user?.id
-  useEffect(() => {
-    if (!usuaria) return
-    contarCorreo()
-    const canal = supabase.channel('sb_correo_menu').on('postgres_changes', { event: '*', schema: 'public', table: 'sb_correo' }, contarCorreo).subscribe()
-    const t = setInterval(contarCorreo, 120000)
-    return () => { supabase.removeChannel(canal); clearInterval(t) }
-  }, [contarCorreo, usuaria])
   const [google, setGoogle] = useState(null)
   const [sincronizando, setSincronizando] = useState(false)
   const [errorSync, setErrorSync] = useState('')
@@ -236,7 +221,6 @@ export default function App() {
           <li><button className={`nav-item${pantalla === 'mailcal' ? ' active' : ''}`} onClick={() => setPantalla('mailcal')}>Mail y Calendario</button></li>
           <li><button className="nav-item" onClick={() => setPantalla('escribir')}>Escribir</button></li>
           <li><button className={`nav-item${pantalla === 'trabajadores' ? ' active' : ''}`} onClick={() => setPantalla('trabajadores')}>Trabajadores</button></li>
-          <li><button className={`nav-item${pantalla === 'oficina' ? ' active' : ''}`} onClick={() => setPantalla('oficina')}>Oficina{correoSinLeer > 0 && <span className="nav-contador" aria-label={`${correoSinLeer} correos sin leer`}>{correoSinLeer}</span>}</button></li>
           <li><button className={`nav-item${pantalla === 'eventos' ? ' active' : ''}`} onClick={() => setPantalla('eventos')}>Eventos</button></li>
           <li><button className={`nav-item${pantalla === 'postulaciones' ? ' active' : ''}`} onClick={() => setPantalla('postulaciones')}>Postulaciones</button></li>
           <li><button className={`nav-item${pantalla === 'metricas' ? ' active' : ''}`} onClick={() => setPantalla('metricas')}>Métricas</button></li>
@@ -277,7 +261,6 @@ export default function App() {
             {pantalla === 'flujo' && 'Flujo'}
             {pantalla === 'mailcal' && 'Mail y Calendario'}
             {pantalla === 'trabajadores' && 'Trabajadores'}
-            {pantalla === 'oficina' && 'Oficina'}
             {pantalla === 'eventos' && 'Eventos'}
             {pantalla === 'postulaciones' && 'Postulaciones'}
             {pantalla === 'metricas' && 'Métricas'}
@@ -296,7 +279,6 @@ export default function App() {
             sincronizar={() => sincronizarGoogle('app_manual')} sincronizando={sincronizando} errorSync={errorSync} /></div>}
           {pantallasVisitadas.has('flujo') && <div hidden={pantalla !== 'flujo'}><Flujo key={revisionBot} proyectos={proyectos} pantallasWeb={pantallasWeb} abrirPantalla={abrirPantalla} abrirHtml={() => htmlInput.current?.click()} /></div>}
           {pantallasVisitadas.has('trabajadores') && <div hidden={pantalla !== 'trabajadores'}><Trabajadores /></div>}
-          {pantallasVisitadas.has('oficina') && <div hidden={pantalla !== 'oficina'}><Oficina key={session.user.id} alLeerCorreo={contarCorreo} /></div>}
           {pantallasVisitadas.has('eventos') && <div hidden={pantalla !== 'eventos'}><Eventos /></div>}
           {pantallasVisitadas.has('postulaciones') && <div hidden={pantalla !== 'postulaciones'}><Postulaciones /></div>}
           {pantallasVisitadas.has('metricas') && <div hidden={pantalla !== 'metricas'}><Metricas key={session.user.id} ownerId={session.user.id} /></div>}

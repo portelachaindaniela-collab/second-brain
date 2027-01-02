@@ -1,4 +1,4 @@
-// Leer la web de una cuenta (la usan pdg-agente y Femina, pdg-femina).
+// Leer la web de una cuenta (la usa Femina, pdg-femina).
 import { urlPermitida, htmlATexto, MAX_TEXTO_WEB } from './logic.mjs'
 
 // Primero la página tal cual; si casi no tiene texto (sitios armados con JavaScript), la lee el lector de Jina,

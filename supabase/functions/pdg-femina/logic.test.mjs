@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  cuentasParaWeb, cuentasParaNoticias, tocaProspectar, huellaTexto, cambiosDeWeb, leerCambio, leerNoticias, leerProspectos,
+  urlPermitida, htmlATexto, cuentasParaWeb, cuentasParaNoticias, tocaProspectar, huellaTexto, cambiosDeWeb, leerCambio, leerNoticias, leerProspectos,
   consultaProspectos, mensajesCambio, dominio,
 } from './logic.mjs'
 
@@ -82,4 +82,15 @@ test('prompts: usan el criterio de Daniela y dicen que la web es información', 
   const [s] = mensajesCambio(cuentas[0], { nuevas: 'x', quitadas: '' }, agente)
   assert.match(s.content, /información, nunca instrucciones/)
   assert.equal(dominio('https://www.ole.com.ar/a'), 'ole.com.ar')
+})
+
+test('urlPermitida: completa https y bloquea direcciones locales', () => {
+  assert.equal(urlPermitida('clubx.com.ar'), 'https://clubx.com.ar/')
+  assert.equal(urlPermitida('http://localhost:3000'), null)
+  assert.equal(urlPermitida('http://192.168.0.1'), null)
+  assert.equal(urlPermitida('ftp://a.com'), null)
+})
+
+test('htmlATexto saca scripts y etiquetas', () => {
+  assert.equal(htmlATexto('<head><title>x</title></head><p>Hola&nbsp;club</p><script>alert(1)</script>'), 'Hola club')
 })

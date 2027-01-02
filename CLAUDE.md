@@ -15,7 +15,7 @@ Deno, pg_cron).
   cron (que validan `x-trabajador-secreto`).
 
 ## Dónde está cada cosa
-- `src/screens/`: pantallas. `src/oficina*.mjs` y `src/oficina2d/`: la Oficina de agentes (sin dibujo: lista de agentes, chats y reuniones).
+- `src/screens/`: pantallas.
 - `src/pdg/`: el departamento comercial (PDG). `src/up/`: la app de redes UP.
 - `supabase/functions/<nombre>/`: Edge Functions (`index.ts` + `logic.mjs` puro con tests). Código compartido en
   `supabase/functions/_shared/` (la IA con respaldo está en `_shared/ia.mjs`).
@@ -27,7 +27,3 @@ node --test src/*.test.mjs supabase/functions/*/*.test.mjs
 npx oxlint
 npx vite build
 ```
-
-## Desde GitHub Actions (Sistemas)
-No hay acceso a Supabase: si el cambio necesita una migración o desplegar una Edge Function, dejala en el repo y explicá en
-el PR qué hay que aplicar. No mergees: Daniela revisa el PR.
