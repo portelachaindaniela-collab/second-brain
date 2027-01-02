@@ -7,5 +7,5 @@ Con esto se puede reconstruir el esquema (tablas, RLS, funciones y tareas progra
 - El email de la dueña se reemplazó por `<EMAIL_DUEÑA>` (el repo es público). Para volver a correr
   esas migraciones hay que poner el email real.
 - Las tres cargas de medios (`20261002023347`, `20261002025705`, `20261002030950`) son datos, no esquema;
-  su contenido equivalente está en `supabase/noticias-*.sql`.
+  eran de Mi nicho, que se sacó el 2/1/2027 (su contenido quedó en el historial de git).
 - Cada migración nueva se agrega acá con el mismo formato, además de aplicarse en Supabase.

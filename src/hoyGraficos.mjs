@@ -74,12 +74,6 @@ export function sitiosRevisados(reportes) {
   }))
 }
 
-export function contarTemas(noticias) {
-  const cuenta = {}
-  for (const n of noticias) for (const t of n.temas ?? []) cuenta[t] = (cuenta[t] ?? 0) + 1
-  return Object.entries(cuenta).sort((a, b) => b[1] - a[1])
-}
-
 // Corridas de los trabajadores por hora en las últimas 24 h: [{ inicio, ok, error }], de la más vieja a la actual.
 export function corridasPorHora(corridas, ahora = Date.now()) {
   const actual = Math.floor(ahora / 3_600_000) * 3_600_000

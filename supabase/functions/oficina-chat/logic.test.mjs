@@ -365,10 +365,9 @@ test('sistema: el agente hace el trabajo que le piden en el momento (y si es un 
   assert.match(s, /Entregá guion plano por plano/)
 })
 
-test('textoNumeros: resume Google y lo publicado', async () => {
+test('textoNumeros: resume lo publicado', async () => {
   const { textoNumeros } = await import('./logic.mjs')
-  const t = textoNumeros({ sitios: [{ site_url: 's', nombre: 'PDG' }], dias: [{ site_url: 's', clics: 3, impresiones: 100, posicion: 10 }, { site_url: 's', clics: 1, impresiones: 50, posicion: 12 }], detalle: [{ site_url: 's', tipo: 'busqueda', clave: 'pdg', clics: 2, impresiones: 9 }], publicadas: [{ red: 'linkedin', texto: 'Hola' }] })
-  assert.match(t, /PDG\), últimos 2 días: 4 clics, 150 impresiones, posición promedio 11\.0\. Búsquedas que más traen: «pdg» \(2 clics\)/)
+  const t = textoNumeros({ publicadas: [{ red: 'linkedin', texto: 'Hola' }] })
   assert.match(t, /1 en linkedin\. Lo último: «Hola» \(linkedin\)/)
   assert.equal(textoNumeros({}), '')
 })

@@ -22,8 +22,7 @@ export const GUIA = `Second Brain tiene tres apps y vos estás en dos: Second Br
 - Docs: notas y documentos, sueltos o de un proyecto. Escribir: el editor.
 - Cursos: lo que está estudiando, con plataforma, dónde quedó (progreso) y estado (en curso, pausado, terminado).
 - Eventos: charlas y eventos a los que podría ir, con un veredicto de si le conviene.
-- Mi nicho: noticias por país y referentes, juntadas por Canillita.
-- Trabajadores: los procesos automáticos (sitios, tareas estancadas, Google, Canillita, eventos) y María, que los coordina y avisa si algo falla.
+- Trabajadores: los procesos automáticos (sitios, tareas estancadas, Google, eventos) y María, que los coordina y avisa si algo falla.
 - UP: su app de publicaciones de LinkedIn, X e Instagram (Hoy: qué sale y qué viene, con el texto y las imágenes para que Daniela publique a mano; Piezas: los materiales y sus textos por red). Adentro de UP no estás.
 - PDG comercial: el departamento de ventas y marketing de Point Data Global. Cuentas (empresas) con segmento, país, contacto, etapa (prospecto, contactada, demo, propuesta, negociacion, ganada, perdida), próxima acción y su fecha; trabajos que escriben los agentes de PDG para cada cuenta (mails, propuestas, investigación); y el Manual comercial con cómo vende PDG.
 Las charlas con vos quedan guardadas: con buscar_charlas podés recordar lo que hablaron antes, en cualquiera de las tres apps.`
@@ -59,7 +58,6 @@ export const HERRAMIENTAS = [
   fn('ver_cursos', 'Los cursos con plataforma, progreso y estado.'),
   fn('ver_archivos', 'Archivos subidos o vinculados.', { texto: { type: 'string' }, proyecto_id: id }),
   fn('ver_eventos_para_ir', 'Eventos y charlas anotados en la pantalla Eventos, con su veredicto.'),
-  fn('ver_noticias', 'Noticias recientes de Mi nicho (Canillita).', { texto: { type: 'string' }, solo_no_leidas: { type: 'boolean' } }),
   fn('estado_trabajadores', 'Lo último que hizo cada trabajador automático y si María vio algún problema.'),
   fn('ver_up', 'UP: qué sale hoy, qué quedó sin publicar y qué viene, con lo que ya marcó como publicado.'),
   fn('ver_cuentas_pdg', 'PDG comercial: las cuentas (empresas) con etapa, contacto, próxima acción y fecha.', { etapa: { type: 'string', enum: ETAPAS_PDG }, texto: { type: 'string' } }),

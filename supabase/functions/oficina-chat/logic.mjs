@@ -201,18 +201,10 @@ CORREO: <asunto>
 FIN CORREO
 Solo así le llega. Nunca digas que mandaste un mail o un correo si no escribiste ese bloque, y nunca nombres casillas ni direcciones de mail.`
 // ---------- Números ----------
-// Lo que Daniela tiene medido (Search Console, lo publicado, sus posts): para que los agentes de
-// marketing decidan con datos. d: { sitios, dias, detalle, publicadas, posts }.
+// Lo que Daniela tiene medido (lo publicado, sus posts): para que los agentes de
+// marketing decidan con datos. d: { publicadas, posts }.
 export function textoNumeros(d = {}) {
   const l = []
-  for (const s of d.sitios || []) {
-    const dias = (d.dias || []).filter(x => x.site_url === s.site_url)
-    if (!dias.length) continue
-    const clics = dias.reduce((n, x) => n + (x.clics || 0), 0), imp = dias.reduce((n, x) => n + (x.impresiones || 0), 0)
-    const pos = dias.reduce((n, x) => n + (x.posicion || 0), 0) / dias.length
-    const top = (d.detalle || []).filter(x => x.site_url === s.site_url && x.tipo === 'busqueda').sort((a, b) => b.clics - a.clics || b.impresiones - a.impresiones).slice(0, 5)
-    l.push(`- Google (${s.nombre || s.site_url}), últimos ${dias.length} días: ${clics} clics, ${imp} impresiones, posición promedio ${pos.toFixed(1)}.${top.length ? ` Búsquedas que más traen: ${top.map(x => `«${recortar(x.clave, 60)}» (${x.clics} clics)`).join(', ')}.` : ''}`)
-  }
   const pub = d.publicadas || []
   if (pub.length) {
     const porRed = Object.entries(pub.reduce((a, p) => ({ ...a, [p.red]: (a[p.red] || 0) + 1 }), {})).map(([r, n]) => `${n} en ${r}`).join(', ')
@@ -428,7 +420,7 @@ export function sistemaPropuestas(participantes, hoy, hilo) {
   return `Es el arranque del día en la Oficina de agentes del Second Brain de Daniela. Hoy es ${hoy}.
 Los equipos traen propuestas para que Daniela las apruebe, como empleados con iniciativa: cosas concretas que
 mejorarían su trabajo o el de la oficina, sacadas de sus datos y de lo que viene pasando (por ejemplo: un
-sitio o medio nuevo para que Canillita lea, cuentas o campañas para PDG, una automatización).
+fuente de eventos nueva, cuentas o campañas para PDG, una automatización).
 
 Lo que viene pasando en la oficina:
 ${textoHilo(hilo)}

@@ -44,15 +44,6 @@ export function proximas(trabajadores, ahora = Date.now(), minutos = 60) {
   return salida.sort((a, b) => a.cuando - b.cuando)
 }
 
-// Notas por tema que cargó Canillita en 24 h, sumando el resumen de cada corrida.
-export function temasDeCanillita(corridas, ahora = Date.now()) {
-  const total = {}
-  for (const c of de24h(corridas, ahora)) {
-    for (const [tema, n] of Object.entries(c.payload?.por_tema ?? {})) total[tema] = (total[tema] ?? 0) + (Number(n) || 0)
-  }
-  return Object.entries(total).sort((a, b) => b[1] - a[1])
-}
-
 export function duracionCorta(ms) {
   if (!Number.isFinite(ms)) return '—'
   if (ms < 1000) return `${Math.round(ms)} ms`

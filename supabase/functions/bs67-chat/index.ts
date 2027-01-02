@@ -114,12 +114,6 @@ async function leer(db: any, provs: any[], prov: any, nombre: string, a: any) {
       const { data } = await db.from("eventos").select("nombre,inicio_at,lugar,url,precio,estado,veredicto").gte("inicio_at", inicioDia(masDias(hoy, -7))).order("inicio_at").limit(40);
       return { eventos: (data || []).map((e: any) => ({ nombre: e.nombre, cuando: hora(e.inicio_at), lugar: e.lugar, precio: e.precio, estado: e.estado, link: e.url, veredicto: e.veredicto ? JSON.stringify(e.veredicto).slice(0, 400) : null })) };
     }
-    case "ver_noticias": {
-      let q = db.from("noticias").select("titulo,resumen,medio,pais,url,publicada_at,leida,temas").order("publicada_at", { ascending: false }).limit(a?.texto ? 300 : 20);
-      if (a?.solo_no_leidas) q = q.eq("leida", false);
-      const { data } = await q;
-      return { noticias: (data || []).filter((n: any) => contiene(`${n.titulo} ${n.resumen ?? ""} ${(n.temas || []).join(" ")}`, a?.texto)).slice(0, 20).map((n: any) => ({ titulo: n.titulo, medio: n.medio, pais: n.pais, cuando: hora(n.publicada_at), resumen: n.resumen?.slice(0, 300) ?? null, link: n.url })) };
-    }
     case "estado_trabajadores": {
       const [rep, cor] = await Promise.all([
         db.from("process_reports").select("agente,estado,resumen,iniciado_at").order("iniciado_at", { ascending: false }).limit(60),

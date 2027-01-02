@@ -14,9 +14,6 @@
 .escritor-barra button { border: 1px solid var(--gray-300); border-radius: var(--radius-sm); background: transparent; padding: var(--esp-4) var(--esp-8); cursor: pointer; font-size: var(--letra-12); min-width: 28px; }
 .escritor-barra button[aria-pressed=true] { color: var(--accent-text); background: var(--accent); }
 .escritor-barra select { width: auto; max-width: 145px; font-size: var(--letra-12); padding: var(--esp-4); }
-.escritor-ambiente { display: flex; gap: var(--esp-8); align-items: center; flex-wrap: wrap; padding: var(--esp-12) var(--esp-16); font-size: var(--letra-11); color: var(--gray-700); }
-.escritor-ambiente select { width: 105px; font-size: var(--letra-11); padding: var(--esp-4); }
-.escritor-ambiente input[type=range] { width: 80px; padding: 0; accent-color: var(--accent); }
 .escritor-papel { background: var(--escritor-papel); color: var(--escritor-tinta); padding: var(--esp-48) clamp(var(--esp-24),4vw,var(--esp-64)); min-height: 450px; }
 .escritor-papel .tiptap { outline: none; min-height: 370px; font-family: var(--escritor-fuente); font-size: var(--escritor-tamano); line-height: 1.8; overflow-wrap: anywhere; }
 .escritor-papel .tiptap p { margin: 0 0 .7em; }
@@ -33,5 +30,4 @@
 .escritor-enfoque .escritor-papel { max-width: 900px; margin: 0 auto; min-height: 70vh; }
 .escritor-vacio { padding: var(--esp-64) var(--esp-24); text-align: center; }
 .escritor-vacio p { margin: var(--esp-16) auto var(--esp-24); max-width: 380px; color: var(--gray-700); }
-.escritor-creditos { margin-top: var(--esp-16); }
 @media(max-width:800px) { .escritor-layout { grid-template-columns: 1fr; } .escritor-biblioteca { max-height: 170px; } .escritor-documento-cabecera { flex-wrap: wrap; } .escritor-documento-cabecera input { flex-basis: 100%; } .escritor-papel { padding: var(--esp-24) var(--esp-16); } .escritor-enfoque { inset: 4px; } }

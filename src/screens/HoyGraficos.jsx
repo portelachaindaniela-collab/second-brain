@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { hora } from '../supabase.js'
 import { bloquesDelDia, topRemitentes, tareasPorProyecto, diaCorto } from '../hoyGraficos.mjs'
-import { nombreTema } from '../noticias.mjs'
 import { Barra } from './Panorama.jsx'
 import './HoyGraficos.css'
 
@@ -111,16 +110,6 @@ export function Tareas({ tareas, total, proyectos, abrirProyecto, quietas }) {
     {tareas.slice(0, 4).map(t => <button key={t.id} className="hoy-fila-boton" onClick={() => t.project_id && abrirProyecto(t.project_id)} disabled={!t.project_id}>{t.title}</button>)}
     {total === 0 && <p className="pano-vacio">no hay tareas abiertas</p>}
   </>
-}
-
-export function NichoHoy({ temas }) {
-  if (!temas.length) return <p className="pano-vacio">Canillita no trajo notas en las últimas 24 h</p>
-  const max = temas[0][1]
-  return temas.slice(0, 8).map(([t, v]) => <div key={t} className="pano-fila pano-fila-baja">
-    <span className="pano-quien">{t === 'politica_ia' ? 'Política de IA' : nombreTema(t)}</span>
-    <Barra valor={v} maximo={max} color="var(--id-arena)" />
-    <span className="pano-num">{n(v)}</span>
-  </div>)
 }
 
 export function TrabajadoresHoy({ horas }) {

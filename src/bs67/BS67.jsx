@@ -8,7 +8,7 @@ import './bs67.css'
 // (bs67_charlas) y se retoman desde el menú; las acciones que cambian algo solo se hacen con Confirmar.
 const NOMBRE_HERRAMIENTA = {
   resumen_del_dia: 'tu día', ver_proyectos: 'proyectos', ver_tareas: 'tareas', ver_agenda: 'agenda', ver_mails: 'mails', buscar_docs: 'docs',
-  leer_doc: 'un doc', ver_cursos: 'cursos', ver_archivos: 'archivos', ver_eventos_para_ir: 'eventos', ver_noticias: 'Mi nicho',
+  leer_doc: 'un doc', ver_cursos: 'cursos', ver_archivos: 'archivos', ver_eventos_para_ir: 'eventos',
   estado_trabajadores: 'trabajadores', ver_up: 'UP', ver_cuentas_pdg: 'cuentas de PDG', ver_trabajos_pdg: 'trabajos de PDG', leer_manual_pdg: 'el Manual',
   buscar_charlas: 'charlas anteriores', buscar_web: 'internet', leer_link: 'un link', estado_hoy: 'hoy en UP', pendientes: 'pendientes',
   ver_calendario: 'el calendario', ver_planes: 'planes', ver_borrador: 'un borrador', buscar_ficha: 'la Ficha', estado_noruega: 'Noruega',

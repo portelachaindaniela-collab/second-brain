@@ -26,7 +26,6 @@ export const DESCRIPCION_FUENTE = {
   sitios: 'Webs que vigilás',
   tareas: 'Tareas quietas',
   eventbrite: 'Eventos y actividades',
-  medios: 'Webs, X y Bluesky',
   agenda_valentina: 'Su app, Dino y chat',
   cartelera: 'Teatros y estadios',
   origen: 'Guías revisadas con reglas',
@@ -37,7 +36,6 @@ export const NOMBRE_DESTINO = {
   calendar_events: 'Calendario',
   emails: 'Mail',
   process_reports: 'Avisos en Hoy',
-  noticias: 'Mi nicho',
   empleos: 'Empleos',
   [REGISTRO]: 'Registro',
 }
@@ -46,7 +44,6 @@ export const DESCRIPCION_DESTINO = {
   calendar_events: 'Eventos de los 7 días',
   emails: 'Mails sin leer',
   process_reports: 'Lo que consolida María',
-  noticias: 'Notas y posts',
   empleos: 'Ofertas publicadas',
   [REGISTRO]: 'Todas las corridas',
 }

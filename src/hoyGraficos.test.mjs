@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bloquesDelDia, porDia, topRemitentes, tareasPorProyecto, sitiosRevisados, contarTemas, corridasPorHora, inicioDelDia } from './hoyGraficos.mjs'
+import { bloquesDelDia, porDia, topRemitentes, tareasPorProyecto, sitiosRevisados, corridasPorHora, inicioDelDia } from './hoyGraficos.mjs'
 
 const local = (h, m = 0, dia = 4) => new Date(2026, 9, dia, h, m).getTime()
 const ahora = local(15)
@@ -27,11 +27,10 @@ test('porDia: cuenta por día desde un inicio de día', () => {
   assert.equal(r[0].etiqueta, 'dom')
 })
 
-test('topRemitentes, tareasPorProyecto, contarTemas', () => {
+test('topRemitentes, tareasPorProyecto', () => {
   assert.deepEqual(topRemitentes([{ from_name: 'LinkedIn' }, { from_name: 'LinkedIn' }, { from_addr: 'a@b.com' }], 2), [['LinkedIn', 2], ['a@b.com', 1]])
   const p = [{ id: 'p1', name: 'Morón', color: '#f00' }]
   assert.deepEqual(tareasPorProyecto([{ project_id: 'p1' }, { project_id: null }, { project_id: 'p1' }], p).map(x => [x.nombre, x.n]), [['Morón', 2], ['Sin proyecto', 1]])
-  assert.deepEqual(contarTemas([{ temas: ['ia', 'datos'] }, { temas: ['ia'] }]), [['ia', 2], ['datos', 1]])
 })
 
 test('sitiosRevisados: del último reporte de sitios, con la latencia', () => {

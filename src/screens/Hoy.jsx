@@ -5,9 +5,9 @@ import { unirRepetidos, diasDelEvento } from '../eventosUnicos.mjs'
 import { CabeceraPantalla, Bloques, Bloque, Pie } from '../estructura.jsx'
 import { mailsImportantes, resumenDiarioLinea } from '../hoyCifras.mjs'
 import { AGENTES_MARIA, avisosDeMaria, tareasEstancadasIds, haceCuantoConsolidado } from '../avisos.mjs'
-import { inicioDelDia, porDia, sitiosRevisados, contarTemas, corridasPorHora } from '../hoyGraficos.mjs'
+import { inicioDelDia, porDia, sitiosRevisados, corridasPorHora } from '../hoyGraficos.mjs'
 import { Linea } from './Panorama.jsx'
-import { TuDia, ProximosDias, Sitios, MailSinLeer, Tareas, NichoHoy, TrabajadoresHoy, ProximosEventos } from './HoyGraficos.jsx'
+import { TuDia, ProximosDias, Sitios, MailSinLeer, Tareas, TrabajadoresHoy, ProximosEventos } from './HoyGraficos.jsx'
 import './Panorama.css'
 
 const DIA_MS = 86_400_000
@@ -45,7 +45,6 @@ function Avisos({ avisos, enOrden, cargando }) {
 export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrirMail, abrirBandeja, abrirCalendario }) {
   const [eventos, setEventos] = useState([])
   const [semana, setSemana] = useState([])
-  const [noticias, setNoticias] = useState([])
   const [corridas, setCorridas] = useState([])
   const [tareas, setTareas] = useState([])
   const [tareasTotal, setTareasTotal] = useState(0)
@@ -63,14 +62,13 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
     async function cargar() {
       setCargando(true)
       const hace24 = new Date(Date.now() - DIA_MS).toISOString()
-      const [ev, ta, ma, ag, no, co] = await Promise.all([
+      const [ev, ta, ma, ag, co] = await Promise.all([
         supabase.from('calendar_events').select('id,title,starts_at,ends_at,project_id,all_day')
           .gte('starts_at', new Date(inicioDia().getTime() - 86400000).toISOString()).lte('starts_at', finDia(6).toISOString())
           .order('starts_at', { ascending: true }),
         supabase.from('tasks').select('id,title,project_id,status', { count: 'exact' }).eq('done', false).order('touched_at', { ascending: true }).limit(300),
         supabase.from('emails').select('id,gmail_id,subject,from_name,from_addr,received_at,is_unread').eq('is_unread', true).order('received_at', { ascending: false }).limit(200),
         supabase.from('process_reports').select('id,agente,estado,resumen,detalle,iniciado_at').in('agente', AGENTES_MARIA).order('iniciado_at', { ascending: false }).limit(20),
-        supabase.from('noticias').select('temas').gte('created_at', hace24).limit(1000),
         supabase.from('trabajos_corridas').select('trabajador,estado,iniciado_at').gte('iniciado_at', hace24).limit(2000),
       ])
       if (!vivo) return
@@ -80,7 +78,6 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
       const unidos = unirRepetidos(ev.data || [])
       setEventos(unidos.filter(e => { const [desde, hasta] = diasDelEvento(e); return desde <= hoy && hoy <= hasta }))
       setSemana(unidos.filter(e => diasDelEvento(e)[0] > hoy))
-      setNoticias(no.data || [])
       setCorridas(co.data || [])
       setTareas(ta.data || [])
       setTareasTotal(ta.count ?? (ta.data || []).length)
@@ -166,9 +163,6 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
         </Bloque>
         <Bloque titulo="Tareas">
           <Tareas tareas={tareas} total={tareasTotal} proyectos={proyectos} abrirProyecto={abrirProyecto} quietas={quietas} />
-        </Bloque>
-        <Bloque titulo="Mi nicho · 24 h" accion={<span className="bloque-nota">{noticias.length.toLocaleString('es-AR')} notas</span>}>
-          <NichoHoy temas={contarTemas(noticias)} />
         </Bloque>
         <Bloque titulo="Trabajadores · 24 h">
           <TrabajadoresHoy horas={horas} />

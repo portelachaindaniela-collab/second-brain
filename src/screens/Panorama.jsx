@@ -1,16 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../supabase.js'
+import { useMemo } from 'react'
 import { colorIdentidad } from '../tablero.mjs'
 import { horaAR } from '../trabajadores.mjs'
-import { nombreCorto, proximas, temasDeCanillita, duracionCorta, puntosDeLinea } from '../panorama.mjs'
-import { nombreTema } from '../noticias.mjs'
+import { nombreCorto, proximas, duracionCorta, puntosDeLinea } from '../panorama.mjs'
 import { Bloques, Bloque } from '../estructura.jsx'
 import { Actividad } from './TableroTrabajadores.jsx'
 import './Panorama.css'
 
 const n = v => Number(v ?? 0).toLocaleString('es-AR')
-const SIN_CORRIDAS = []
-const TEMA_CORTO = { politica_ia: 'Política de IA', futbol_femenino: 'Fútbol femenino' }
 
 // Línea chica para cifras y filas. relleno: el área bajo la línea, tenue.
 export function Linea({ valores, color, ancho = 120, alto = 18, relleno = false }) {
@@ -30,25 +26,6 @@ export function Barra({ valor, maximo, color, raiz = false }) {
 }
 
 // ---------- Paneles: uno por pregunta, cada uno un gráfico ----------
-function useFuentesCanillita(versionCanillita) {
-  const [datos, setDatos] = useState(null)
-  useEffect(() => {
-    let vivo = true
-    const desde = new Date(Date.now() - 24 * 3600_000).toISOString()
-    const contar = canal => supabase.from('noticias').select('id', { count: 'exact', head: true }).eq('canal', canal).gte('created_at', desde)
-    Promise.all([
-      contar('x'), contar('web'), contar('bluesky'),
-      supabase.from('noticias_medios').select('medio,ultimo_error').not('ultimo_error', 'is', null).order('medio'),
-      supabase.from('noticias_medios').select('id', { count: 'exact', head: true }),
-    ]).then(([x, web, bluesky, fallan, total]) => {
-      if (!vivo) return
-      setDatos({ canales: [['X', x.count ?? 0], ['Web', web.count ?? 0], ['Bluesky', bluesky.count ?? 0]], fallan: fallan.data ?? [], total: total.count ?? 0 })
-    })
-    return () => { vivo = false }
-  }, [versionCanillita])
-  return datos
-}
-
 function Duraciones({ trabajadores, resumenes }) {
   return trabajadores.map(t => {
     const r = resumenes[t.clave] ?? {}
@@ -67,36 +44,6 @@ function QueTrajo({ trabajadores, resumenes }) {
     <Barra valor={resumenes[t.clave]?.resultados ?? 0} maximo={maximo} color={colorIdentidad(t.color)} raiz />
     <span className="pano-num">{n(resumenes[t.clave]?.resultados)}</span>
   </div>)
-}
-
-function Temas({ temas }) {
-  if (!temas.length) return <p className="pano-vacio">sin notas en las últimas 24 h</p>
-  const maximo = temas[0][1]
-  return temas.map(([tema, v]) => <div key={tema} className="pano-fila pano-fila-baja">
-    <span className="pano-quien" title={nombreTema(tema)}>{TEMA_CORTO[tema] ?? nombreTema(tema)}</span>
-    <Barra valor={v} maximo={maximo} color="var(--id-arena)" />
-    <span className="pano-num">{n(v)}</span>
-  </div>)
-}
-
-function Canales({ datos }) {
-  if (!datos) return <p className="pano-vacio">contando…</p>
-  const total = datos.canales.reduce((s, [, v]) => s + v, 0)
-  const colores = { X: 'var(--gray-900)', Web: 'var(--id-arena)', Bluesky: 'var(--id-azul)' }
-  return <>
-    <div className="pano-apilada">{datos.canales.map(([c, v]) => v > 0 && <div key={c} style={{ flexGrow: v, background: colores[c] }} title={`${c}: ${v}`} />)}</div>
-    <div className="pano-trio">{datos.canales.map(([c, v]) => <div key={c}>
-      <small>{c}</small><b>{n(v)}</b><span style={{ color: colores[c] }}>{total ? Math.round((v / total) * 100) : 0}%</span>
-    </div>)}</div>
-  </>
-}
-
-function Fallas({ datos }) {
-  if (!datos) return <p className="pano-vacio">revisando…</p>
-  if (!datos.fallan.length) return <p className="pano-vacio">ninguna fuente falló en su última lectura</p>
-  return <ol className="pano-lista">{datos.fallan.slice(0, 8).map((f, i) => <li key={f.medio} title={f.ultimo_error}>
-    <span>{String(i + 1).padStart(2, '0')}</span>{f.medio}<em>{/^web/.test(f.ultimo_error) ? 'web' : /Bluesky/.test(f.ultimo_error) ? 'bluesky' : 'X'}</em>
-  </li>)}</ol>
 }
 
 function ProximaHora({ trabajadores, ahora }) {
@@ -143,13 +90,7 @@ const nota = texto => <span className="bloque-nota">{texto}</span>
 // La cabina: informes a la izquierda, el sistema (children) al centro y lo que falla a la derecha, sin scroll.
 // Debajo quedan los paneles que no preguntan por hoy sino por el ritmo.
 export function PanelesPanorama({ trabajadores, corridasPor, resumenes, ahora, salud, alertas, children }) {
-  const canillita = corridasPor.canillita ?? SIN_CORRIDAS
-  const versionCanillita = canillita.find(c => c.estado !== 'corriendo')?.id ?? 0
-  const datos = useFuentesCanillita(versionCanillita)
-  const hora = Math.floor(ahora / 3600_000)
-  const temas = useMemo(() => temasDeCanillita(canillita, hora * 3600_000), [canillita, hora])
-  const totalTemas = temas.reduce((s, [, v]) => s + v, 0)
-  const fallas = (datos?.fallan.length ?? 0) + alertas.length
+  const fallas = alertas.length
   return <>
     <div className="cabina">
       <div className="cabina-lado cabina-informes" aria-label="Informes">
@@ -157,8 +98,6 @@ export function PanelesPanorama({ trabajadores, corridasPor, resumenes, ahora, s
           <p className="cabina-rotulo">informes</p>
           <Bloques>
             <Bloque titulo="Qué trajo cada uno" accion={nota('resultados 24 h')}><QueTrajo trabajadores={trabajadores} resumenes={resumenes} /></Bloque>
-            <Bloque titulo="Canillita por canal" accion={nota('notas 24 h')}><Canales datos={datos} /></Bloque>
-            <Bloque titulo="Canillita por tema" accion={nota(`${n(totalTemas)} notas 24 h`)}><Temas temas={temas} /></Bloque>
           </Bloques>
         </div>
       </div>
@@ -167,7 +106,6 @@ export function PanelesPanorama({ trabajadores, corridasPor, resumenes, ahora, s
         <div className="cabina-rollo">
           <p className={`cabina-rotulo${fallas ? ' is-alerta' : ''}`}>errores{fallas > 0 && <b>{fallas}</b>}</p>
           <Bloques>
-            <Bloque titulo="Dónde falla" accion={nota(datos ? `${datos.fallan.length} de ${datos.total} fuentes` : '…')}><Fallas datos={datos} /></Bloque>
             <Bloque titulo="Salud" accion={nota('corridas ok, 24 h')}><SaludPorTrabajador trabajadores={trabajadores} resumenes={resumenes} salud={salud} alertas={alertas} /></Bloque>
             <Bloque titulo="La próxima hora" accion={nota('qué corre y cuándo')}><ProximaHora trabajadores={trabajadores} ahora={ahora} /></Bloque>
           </Bloques>

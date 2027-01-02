@@ -6,15 +6,11 @@ import ProyectoShell from './screens/proyecto/ProyectoShell.jsx'
 import Pantalla from './screens/Pantalla.jsx'
 import Mail from './screens/Mail.jsx'
 import Metricas from './screens/Metricas.jsx'
-import BusquedasGoogle from './screens/BusquedasGoogle.jsx'
 import Cursos from './screens/Cursos.jsx'
 import Trabajadores from './screens/Trabajadores.jsx'
 import Oficina from './screens/Oficina.jsx'
 import Eventos from './screens/Eventos.jsx'
-import MiNicho from './screens/MiNicho.jsx'
 import Postulaciones from './screens/Postulaciones.jsx'
-import MisCosas from './screens/MisCosas.jsx'
-import { puedeMandarDesdeAca, mandarAlAbrir, mandarMiUbicacion } from './miUbicacion.js'
 import Login from './Login.jsx'
 import BS67 from './bs67/BS67.jsx'
 import MailCalendario from './screens/MailCalendario.jsx'
@@ -27,7 +23,6 @@ import './pdg/pdg.css'
 import { TRABAJADOR_GOOGLE, estadoGoogle, debeSincronizarAlAbrir } from './googleEstado.mjs'
 
 const Escritor = lazy(() => import('./screens/Escritor.jsx'))
-const GRUPOS = []
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -66,7 +61,6 @@ export default function App() {
     const t = setInterval(contarCorreo, 120000)
     return () => { supabase.removeChannel(canal); clearInterval(t) }
   }, [contarCorreo, usuaria])
-  const [gruposAbiertos, setGruposAbiertos] = useState({ proyectos: true })
   const [google, setGoogle] = useState(null)
   const [sincronizando, setSincronizando] = useState(false)
   const [errorSync, setErrorSync] = useState('')
@@ -77,13 +71,6 @@ export default function App() {
   const [pantallasVisitadas, setPantallasVisitadas] = useState(() => new Set(['hoy']))
 
   useEffect(() => { setPantallasVisitadas(prev => prev.has(pantalla) ? prev : new Set(prev).add(pantalla)) }, [pantalla])
-  // En el celular, si está activado en Mis cosas, SB manda su ubicación cada vez que se abre. Si falla no molesta:
-  // la próxima vez que se abra lo vuelve a intentar.
-  const ownerUbicacion = session?.user?.id
-  useEffect(() => {
-    if (ownerUbicacion && puedeMandarDesdeAca() && mandarAlAbrir()) mandarMiUbicacion(ownerUbicacion, 'periodico').catch(() => {})
-  }, [ownerUbicacion])
-
   useEffect(() => {
     function leerEnVozAlta(texto) {
       if (!texto || !('speechSynthesis' in window)) return
@@ -252,11 +239,8 @@ export default function App() {
           <li><button className={`nav-item${pantalla === 'oficina' ? ' active' : ''}`} onClick={() => setPantalla('oficina')}>Oficina{correoSinLeer > 0 && <span className="nav-contador" aria-label={`${correoSinLeer} correos sin leer`}>{correoSinLeer}</span>}</button></li>
           <li><button className={`nav-item${pantalla === 'eventos' ? ' active' : ''}`} onClick={() => setPantalla('eventos')}>Eventos</button></li>
           <li><button className={`nav-item${pantalla === 'postulaciones' ? ' active' : ''}`} onClick={() => setPantalla('postulaciones')}>Postulaciones</button></li>
-          <li><button className={`nav-item${pantalla === 'nicho' ? ' active' : ''}`} onClick={() => setPantalla('nicho')}>Mi nicho</button></li>
           <li><button className={`nav-item${pantalla === 'metricas' ? ' active' : ''}`} onClick={() => setPantalla('metricas')}>Métricas</button></li>
-          <li><button className={`nav-item${pantalla === 'busquedas' ? ' active' : ''}`} onClick={() => setPantalla('busquedas')}>Búsquedas en Google</button></li>
           <li><button className={`nav-item${pantalla === 'cursos' ? ' active' : ''}`} onClick={() => setPantalla('cursos')}>Cursos</button></li>
-          <li><button className={`nav-item${pantalla === 'miscosas' ? ' active' : ''}`} onClick={() => setPantalla('miscosas')}>Mis cosas</button></li>
         </ul>
 
         <div className="nav-group-label">Proyectos</div>
@@ -270,30 +254,6 @@ export default function App() {
           ))}
           <li><button className="nav-item" disabled={cargandoProyectos} onClick={() => { setErrorProyecto(''); setNuevoProyectoAbierto(true) }}>+ Nuevo</button></li>
         </ul>
-
-        {GRUPOS.map(g => {
-          const items = pantallasWeb.filter(p => p.grupo === g.key)
-          if (items.length === 0) return null
-          return (
-            <div key={g.key}>
-              <button className="nav-group-label" style={{ background: 'none', border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left' }}
-                onClick={() => setGruposAbiertos(s => ({ ...s, [g.key]: !s[g.key] }))}>
-                {gruposAbiertos[g.key] ? '▾' : '▸'} {g.label}
-              </button>
-              {gruposAbiertos[g.key] && (
-                <ul className="nav-list">
-                  {items.map(p => (
-                    <li key={p.id}>
-                      <button className={`nav-item${pantalla === 'pantalla' && pantallaWebId === p.id ? ' active' : ''}`} onClick={() => abrirPantalla(p.id)}>
-                        {p.nombre}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )
-        })}
 
         <div className="sidebar-footer">
           {google?.conectado ? (
@@ -320,11 +280,8 @@ export default function App() {
             {pantalla === 'oficina' && 'Oficina'}
             {pantalla === 'eventos' && 'Eventos'}
             {pantalla === 'postulaciones' && 'Postulaciones'}
-            {pantalla === 'nicho' && 'Mi nicho'}
             {pantalla === 'metricas' && 'Métricas'}
-            {pantalla === 'busquedas' && 'Búsquedas en Google'}
             {pantalla === 'cursos' && 'Cursos'}
-            {pantalla === 'miscosas' && 'Mis cosas'}
             {pantalla === 'escribir' && 'Escribir'}
             {pantalla === 'proyecto' && (proyectoActual?.name || 'Proyecto')}
             {pantalla === 'pantalla' && (pantallaWebActual?.nombre || 'Pantalla')}
@@ -342,11 +299,8 @@ export default function App() {
           {pantallasVisitadas.has('oficina') && <div hidden={pantalla !== 'oficina'}><Oficina key={session.user.id} alLeerCorreo={contarCorreo} /></div>}
           {pantallasVisitadas.has('eventos') && <div hidden={pantalla !== 'eventos'}><Eventos /></div>}
           {pantallasVisitadas.has('postulaciones') && <div hidden={pantalla !== 'postulaciones'}><Postulaciones /></div>}
-          {pantallasVisitadas.has('nicho') && <div hidden={pantalla !== 'nicho'}><MiNicho /></div>}
           {pantallasVisitadas.has('metricas') && <div hidden={pantalla !== 'metricas'}><Metricas key={session.user.id} ownerId={session.user.id} /></div>}
-          {pantallasVisitadas.has('busquedas') && <div hidden={pantalla !== 'busquedas'}><BusquedasGoogle key={session.user.id} /></div>}
           {pantallasVisitadas.has('cursos') && <div hidden={pantalla !== 'cursos'}><Cursos key={revisionBot} /></div>}
-          {pantallasVisitadas.has('miscosas') && <div hidden={pantalla !== 'miscosas'}><MisCosas key={session.user.id} ownerId={session.user.id} /></div>}
           {pantallasVisitadas.has('escribir') && <div hidden={pantalla !== 'escribir'}><Suspense fallback={<p className="empty-state">Abriendo el editor…</p>}><Escritor key={session.user.id} ownerId={session.user.id} /></Suspense></div>}
           {pantalla === 'proyecto' && proyectoActual && <ProyectoShell hoja={hojaProyecto} setHoja={setHojaProyecto} key={`${proyectoActual.id}-${revisionBot}`} abrirMail={abrirMail} proyecto={proyectoActual} recargarProyectos={cargarProyectos} />}
           {pantalla === 'pantalla' && pantallaWebActual && <Pantalla pantalla={pantallaWebActual} volver={() => setPantalla(pantallaOrigen)} />}
