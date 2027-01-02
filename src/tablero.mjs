@@ -60,7 +60,6 @@ export const FUENTES = {
   sitios: 'Tus sitios',
   tareas: 'Tus tareas',
   eventbrite: 'Eventbrite',
-  medios: 'Fuentes de noticias',
   agenda_valentina: 'Agenda de Valentina',
   cartelera: 'Cartelera (Complejo Teatral, Movistar Arena, Alternativa Teatral)',
   origen: 'Auditoría de ORIGEN',
@@ -73,7 +72,6 @@ export const RECORRIDOS = {
   monitor_sitios: { fuentes: ['sitios'], destinos: ['process_reports'] },
   tareas_estancadas: { fuentes: ['tareas'], destinos: ['process_reports'] },
   buscador_eventos: { fuentes: ['eventbrite'], destinos: ['eventos'] },
-  canillita: { fuentes: ['medios'], destinos: ['noticias'] },
   agenda_valentina: { fuentes: ['agenda_valentina'], destinos: [] },
   // Ópera no escribe en una tabla: deja la cartelera en el repo de ODBA (arma-mi-dia). Además recibe la auditoría
   // de ORIGEN que corre en GitHub Actions (repo creando_sentido).

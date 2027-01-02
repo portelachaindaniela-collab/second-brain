@@ -132,7 +132,6 @@ function agenteFemina(a, { corridas = [], hallazgos = [] }, ahora) {
 // Las tareas programadas que no son trabajadores. corridas: lo que devuelve la función oficina_administracion()
 // (una fila por corrida, las últimas 5 de cada tarea; una tarea sin corridas viene con inicio null).
 export const AGENTES_ADMIN = {
-  search_console: { nombre: 'Search Console', jobs: ['search-console'], rol: 'Trae los datos de Google Search Console', descripcion: 'Una vez por día baja de Google Search Console cómo te encuentran en Google (búsquedas, clics, posiciones) y lo guarda para tus tableros.' },
   resumen_diario: { nombre: 'Resumen diario', jobs: ['resumen-diario-push'], rol: 'Te manda el resumen del día', descripcion: 'Cada día arma el resumen de lo que pasó y te lo manda como notificación.' },
   agenda_dulce: { nombre: 'Agenda dulce', jobs: ['agenda-dulce-1410', 'agenda-dulce-1900'], rol: 'Avisos de la agenda dulce', descripcion: 'Dos veces por día (14:10 y 19:00) manda los avisos de la agenda dulce.' },
   limpieza: { nombre: 'Limpieza', jobs: ['limpiar-historial'], rol: 'Limpia los registros viejos', descripcion: 'Borra los registros viejos de las corridas para que la base no crezca sin fin.' },

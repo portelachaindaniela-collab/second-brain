@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nombreCorto, resumenTrabajador, proximas, temasDeCanillita, duracionCorta, puntosDeLinea, celdasDeCalor } from './panorama.mjs'
+import { nombreCorto, resumenTrabajador, proximas, duracionCorta, puntosDeLinea, celdasDeCalor } from './panorama.mjs'
 
 const AHORA = Date.parse('2026-10-04T15:20:00Z')
 const hace = h => new Date(AHORA - h * 3_600_000).toISOString()
@@ -32,9 +32,7 @@ test('proximas: corridas de la próxima hora según el cron, en orden; pausados 
     [['b', '15:30'], ['a', '15:41'], ['b', '15:45'], ['b', '16:00'], ['b', '16:15']])
 })
 
-test('temasDeCanillita, duracionCorta y puntosDeLinea', () => {
-  const c = [{ iniciado_at: hace(1), payload: { por_tema: { ia: 3, datos: 1 } } }, { iniciado_at: hace(2), payload: { por_tema: { ia: 2 } } }, { iniciado_at: hace(40), payload: { por_tema: { ia: 50 } } }]
-  assert.deepEqual(temasDeCanillita(c, AHORA), [['ia', 5], ['datos', 1]])
+test('duracionCorta y puntosDeLinea', () => {
   assert.equal(duracionCorta(255), '255 ms')
   assert.equal(duracionCorta(4300), '4.3 s')
   assert.equal(duracionCorta(43_143), '43 s')

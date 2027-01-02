@@ -4,7 +4,6 @@ import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
 import { supabase } from '../supabase.js'
 import { VACIO, claveEscrito, cuerpoEscrito, leerContenido, leerLocales, combinarEscritos, serializarGuardados } from '../escritos.mjs'
-import Ambiente from './Ambiente.jsx'
 import { CabeceraPantalla } from '../estructura.jsx'
 import './Escritor.css'
 
@@ -109,7 +108,6 @@ function Documento({ inicial, cambiar, borrar }) {
       <select aria-label="Fuente para escribir" value={fuente} onChange={e => setFuente(e.target.value)}><option value="serif">Serif</option><option value="sans-serif">Sans serif</option><option value="monospace">Monoespaciada</option></select>
       <select aria-label="Tamaño para escribir" value={tamano} onChange={e => setTamano(Number(e.target.value))}>{[16,18,20,24].map(n => <option key={n} value={n}>{n} px</option>)}</select>
     </div>
-    <Ambiente />
     {error && <p className="feedback-error" role="alert">{error}</p>}
     <div className="escritor-papel" style={{'--escritor-fuente':fuente, '--escritor-tamano':`${tamano}px`}} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); guardar() } }}><EditorContent editor={editor} /></div>
     <footer className="escritor-estado"><span role="status">{estado}</span><span>{formato?.palabras || 0} palabras · {formato?.caracteres || 0} caracteres</span><button className="btn btn-sm" onClick={() => descargar('txt')}>Descargar TXT</button><button className="btn btn-sm" onClick={() => descargar('html')}>Descargar con formato</button></footer>
@@ -162,5 +160,5 @@ export default function Escritor({ ownerId }) {
     {error && <p className="feedback-error" role="alert">{error}</p>}
     <div className="escritor-layout"><aside className="escritor-biblioteca"><label htmlFor="buscar-escritos">Mis textos</label><input id="buscar-escritos" type="search" placeholder="Buscar por título…" value={busqueda} onChange={e => setBusqueda(e.target.value)} />{docs.filter(d => d.title.toLocaleLowerCase().includes(busqueda.toLocaleLowerCase())).map(d => <button className={d.id === seleccion ? 'seleccionado' : ''} key={d.id} onClick={() => setSeleccion(d.id)} aria-current={d.id === seleccion ? 'true' : undefined}><strong>{d.title || 'Sin título'}</strong><small>{mostrarFecha(d.updated_at)}{d.pendiente ? ' · Borrador' : ''}</small></button>)}</aside>
       {cargando ? <p className="empty-state">Abriendo tus textos…</p> : actual ? <Documento key={actual.id} inicial={actual} cambiar={cambiar} borrar={borrar} /> : <div className="card card-pad escritor-vacio"><h2>La página está en blanco.</h2><p>Una idea, un relato, algo que quieras guardar. Empezá por donde quieras.</p><button className="btn" onClick={nuevo}>Escribir mi primer texto</button></div>}
-    </div><p className="hint escritor-creditos">Sonidos CC0 de SFX Producer, recopilados por <a href="https://github.com/mateusfg7/Noisekun#sounds" target="_blank" rel="noreferrer">Noisekun</a>. Se reproducen desde la app.</p></div>
+    </div></div>
 }

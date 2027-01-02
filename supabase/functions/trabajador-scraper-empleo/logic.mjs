@@ -9,8 +9,9 @@ export function extraerResultado(datos) {
   const inicio = typeof datos.inicio === 'string' ? datos.inicio : null;
   if (!fin && !inicio) throw new Error('El reporte del scraper no tiene fecha de corrida.');
   const numero = (v) => (Number.isFinite(v) ? v : null);
-  const publicados = numero(datos.publicados);
-  const nuevosTotales = numero(datos.nuevos_totales);
+  // Desde diciembre de 2026 el scraper cuenta "evaluados" (nuevas) y "van" (las que pasaron el filtro).
+  const publicados = numero(datos.publicados) ?? numero(datos.van);
+  const nuevosTotales = numero(datos.nuevos_totales) ?? numero(datos.evaluados);
   return {
     cantidad: publicados ?? nuevosTotales ?? 0,
     payload: {

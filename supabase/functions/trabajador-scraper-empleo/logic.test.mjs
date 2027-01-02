@@ -13,6 +13,13 @@ test('extraerResultado usa nuevos_totales si no hay publicados, y 0 si no hay ni
   assert.equal(extraerResultado({ fin: '2026-09-29T10:05:00' }).cantidad, 0);
 });
 
+test('extraerResultado entiende el reporte nuevo (evaluados y van)', () => {
+  const r = extraerResultado({ fin: '2027-01-01T20:35:18+00:00', evaluados: 7, van: 1, no_van: 6 });
+  assert.equal(r.cantidad, 1);
+  assert.equal(r.payload.publicados, 1);
+  assert.equal(r.payload.nuevos_totales, 7);
+});
+
 test('extraerResultado falla si el reporte no sirve', () => {
   assert.throws(() => extraerResultado(null), /no es un objeto/);
   assert.throws(() => extraerResultado([]), /no es un objeto/);
