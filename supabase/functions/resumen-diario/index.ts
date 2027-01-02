@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { huellaAviso, yaAvisado, avisosRecientes, anotarAviso } from "../_shared/avisosEnviados.mjs";
+import { avisoAprendizaje } from "../aprendizaje/logic.mjs";
 
 function horaLocal(zona: string) {
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: zona, hour: '2-digit', minute: '2-digit', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -48,13 +49,14 @@ async function ultimaAgendaValentina(admin: any, ownerId: string) {
 async function construirResumen(admin: any, ownerId: string) {
   const inicioDia = new Date(); inicioDia.setUTCHours(0, 0, 0, 0);
   const finDia = new Date(inicioDia.getTime() + 24 * 3600_000);
-  const [eventos, tareas, mailsRaw, reglasRes, scraper, agendaValentina] = await Promise.all([
+  const [eventos, tareas, mailsRaw, reglasRes, scraper, agendaValentina, aprendizaje] = await Promise.all([
     admin.from('calendar_events').select('title,starts_at').eq('owner_id', ownerId).gte('starts_at', inicioDia.toISOString()).lt('starts_at', finDia.toISOString()).order('starts_at').limit(8),
     admin.from('tasks').select('title').eq('owner_id', ownerId).eq('done', false).order('touched_at', { ascending: true }).limit(5),
     admin.from('emails').select('subject,from_name,from_addr').eq('owner_id', ownerId).eq('is_unread', true).order('received_at', { ascending: false }).limit(200),
     admin.from('mail_reglas').select('tipo,patron').eq('owner_id', ownerId),
     ultimoScraperEmpleo(admin),
     ultimaAgendaValentina(admin, ownerId),
+    admin.from('aprendizaje_resumenes').select('semana,ideas').eq('owner_id', ownerId).order('semana', { ascending: false }).limit(1).maybeSingle(),
   ]);
   const evs = eventos.data || [];
   const tas = tareas.data || [];
@@ -80,6 +82,8 @@ async function construirResumen(admin: any, ownerId: string) {
     }
   }
   if (agendaValentina) partes.push(agendaValentina);
+  const avisoDeAprendizaje = avisoAprendizaje(aprendizaje.data);
+  if (avisoDeAprendizaje) partes.push(avisoDeAprendizaje);
   return partes.join(' ');
 }
 

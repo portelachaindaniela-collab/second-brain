@@ -7,6 +7,7 @@ import Pantalla from './screens/Pantalla.jsx'
 import Mail from './screens/Mail.jsx'
 import Metricas from './screens/Metricas.jsx'
 import Cursos from './screens/Cursos.jsx'
+import Aprendizaje from './screens/Aprendizaje.jsx'
 import Trabajadores from './screens/Trabajadores.jsx'
 import Eventos from './screens/Eventos.jsx'
 import Postulaciones from './screens/Postulaciones.jsx'
@@ -225,6 +226,7 @@ export default function App() {
           <li><button className={`nav-item${pantalla === 'postulaciones' ? ' active' : ''}`} onClick={() => setPantalla('postulaciones')}>Postulaciones</button></li>
           <li><button className={`nav-item${pantalla === 'metricas' ? ' active' : ''}`} onClick={() => setPantalla('metricas')}>Métricas</button></li>
           <li><button className={`nav-item${pantalla === 'cursos' ? ' active' : ''}`} onClick={() => setPantalla('cursos')}>Cursos</button></li>
+          <li><button className={`nav-item${pantalla === 'aprendizaje' ? ' active' : ''}`} onClick={() => setPantalla('aprendizaje')}>Aprendizaje</button></li>
         </ul>
 
         <div className="nav-group-label">Proyectos</div>
@@ -265,6 +267,7 @@ export default function App() {
             {pantalla === 'postulaciones' && 'Postulaciones'}
             {pantalla === 'metricas' && 'Métricas'}
             {pantalla === 'cursos' && 'Cursos'}
+            {pantalla === 'aprendizaje' && 'Aprendizaje'}
             {pantalla === 'escribir' && 'Escribir'}
             {pantalla === 'proyecto' && (proyectoActual?.name || 'Proyecto')}
             {pantalla === 'pantalla' && (pantallaWebActual?.nombre || 'Pantalla')}
@@ -283,6 +286,7 @@ export default function App() {
           {pantallasVisitadas.has('postulaciones') && <div hidden={pantalla !== 'postulaciones'}><Postulaciones /></div>}
           {pantallasVisitadas.has('metricas') && <div hidden={pantalla !== 'metricas'}><Metricas key={session.user.id} ownerId={session.user.id} /></div>}
           {pantallasVisitadas.has('cursos') && <div hidden={pantalla !== 'cursos'}><Cursos key={revisionBot} /></div>}
+          {pantallasVisitadas.has('aprendizaje') && <div hidden={pantalla !== 'aprendizaje'}><Aprendizaje /></div>}
           {pantallasVisitadas.has('escribir') && <div hidden={pantalla !== 'escribir'}><Suspense fallback={<p className="empty-state">Abriendo el editor…</p>}><Escritor key={session.user.id} ownerId={session.user.id} /></Suspense></div>}
           {pantalla === 'proyecto' && proyectoActual && <ProyectoShell hoja={hojaProyecto} setHoja={setHojaProyecto} key={`${proyectoActual.id}-${revisionBot}`} abrirMail={abrirMail} proyecto={proyectoActual} recargarProyectos={cargarProyectos} />}
           {pantalla === 'pantalla' && pantallaWebActual && <Pantalla pantalla={pantallaWebActual} volver={() => setPantalla(pantallaOrigen)} />}
