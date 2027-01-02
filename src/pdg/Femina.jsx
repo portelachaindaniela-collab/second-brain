@@ -19,7 +19,7 @@ function Novedad({ h, cuenta, abrirCuenta, alCambiar }) {
         {h.detalle && <p>{h.detalle}</p>}
         {h.url && <a className="pdg-web" href={h.url} target="_blank" rel="noreferrer">Ver ↗</a>}
       </div>
-      <button className="pdg-btn" onClick={descartar} title="No sirve: los agentes dejan de leerla">Descartar</button>
+      <button className="pdg-btn" onClick={descartar}>Descartar</button>
     </li>
   )
 }
@@ -116,14 +116,13 @@ export default function Femina({ hallazgos, corrida, cuentas, abrirCuenta, recar
   )
 }
 
-// En la ficha de una cuenta: lo que Femina encontró de ella (lo leen Prospector, Objeciones y los demás).
+// En la ficha de una cuenta: lo que Femina encontró de ella.
 export function NovedadesCuenta({ hallazgos, cuentaId, recargar }) {
   const suyas = hallazgos.filter(h => h.cuenta_id === cuentaId && h.tipo !== 'prospecto' && h.estado !== 'descartado')
   if (!suyas.length) return null
   return (
     <section className="pdg-seccion">
       <h3 className="pdg-h3">Novedades de Femina <span>{suyas.length}</span></h3>
-      <p className="pdg-nota">Los agentes las leen cuando trabajan con esta cuenta. Descartá las que no sirvan.</p>
       <ul className="pdg-hallazgos">{suyas.map(h => <Novedad key={h.id} h={h} alCambiar={recargar} />)}</ul>
     </section>
   )

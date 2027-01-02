@@ -1,7 +1,31 @@
 // Lógica pura de Femina (pdg-femina), la exploradora de PDG: qué cuentas mirar en cada vuelta, qué cambió en una
 // web, los prompts y cómo leer lo que devuelve la IA. Nada se inventa: cada noticia y cada prospecto trae su link.
 import { armarProveedores } from '../_shared/ia.mjs'
-import { urlPermitida, NOMBRE_SEGMENTO } from '../pdg-agente/logic.mjs'
+
+export const MAX_TEXTO_WEB = 12000
+export const NOMBRE_SEGMENTO = { club: 'Club', liga: 'Liga o federación', agencia: 'Agencia o scouting', medio: 'Medio', marca: 'Marca o patrocinador', otro: 'Otro' }
+
+// Solo páginas públicas por http(s): nada de direcciones locales o privadas.
+export function urlPermitida(valor) {
+  let u
+  try { u = new URL(/^[a-z]+:\/\//i.test(String(valor)) ? valor : `https://${valor}`) } catch { return null }
+  if (!['http:', 'https:'].includes(u.protocol)) return null
+  const h = u.hostname.toLowerCase()
+  if (!h.includes('.') || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h.startsWith('[')) return null
+  if (/^(0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return null
+  return u.toString()
+}
+
+export function htmlATexto(html) {
+  return String(html)
+    .replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<\/(p|div|h[1-6]|li|tr|section|article)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim()
+    .slice(0, MAX_TEXTO_WEB)
+}
 
 export const MAX_WEBS = 12          // webs que mira por vuelta
 export const MAX_NOTICIAS = 3       // cuentas a las que les busca noticias por vuelta

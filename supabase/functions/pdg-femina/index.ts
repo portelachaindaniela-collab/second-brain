@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const HEADER_SECRETO = "x-trabajador-secreto"; // el mismo de los trabajadores (_shared/trabajador.mjs)
 import { ErrorIA, conRespaldo, llamarModelo, buscarWeb } from "../_shared/ia.mjs";
-import { leerWeb } from "../pdg-agente/web.mjs";
+import { leerWeb } from "./web.mjs";
 import {
   proveedores, cuentasParaWeb, cuentasParaNoticias, tocaProspectar, huellaTexto, cambiosDeWeb, mensajesCambio, leerCambio,
   consultaNoticias, mensajesNoticias, leerNoticias, consultaProspectos, mensajesProspectos, leerProspectos,

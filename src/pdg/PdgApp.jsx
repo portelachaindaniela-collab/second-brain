@@ -3,14 +3,14 @@ import { supabase } from '../supabase.js'
 import { asegurarSemilla } from './datos.js'
 import Tablero from './Tablero.jsx'
 import Cuentas from './Cuentas.jsx'
-import Marketing from './Marketing.jsx'
+import Archivo from './Archivo.jsx'
 import Manual from './Manual.jsx'
 import BS67 from '../bs67/BS67.jsx'
 
 const PANTALLAS = [
   { id: 'tablero', label: 'Tablero' },
   { id: 'cuentas', label: 'Cuentas' },
-  { id: 'marketing', label: 'Marketing y archivo' },
+  { id: 'archivo', label: 'Archivo' },
   { id: 'manual', label: 'Manual' },
 ]
 
@@ -64,9 +64,9 @@ export default function PdgApp({ email, volver }) {
         {error && <p role="alert" className="pdg-error">{error}</p>}
         {!cuentas ? (!error && <p className="pdg-vacio">Cargando…</p>) : (
           <>
-            {pantalla === 'tablero' && <Tablero cuentas={cuentas} trabajos={trabajos} agentes={agentes} hallazgos={hallazgos} corrida={corrida} abrirCuenta={abrirCuenta} irA={irA} recargar={recargar} />}
+            {pantalla === 'tablero' && <Tablero cuentas={cuentas} hallazgos={hallazgos} corrida={corrida} abrirCuenta={abrirCuenta} irA={irA} recargar={recargar} />}
             {pantalla === 'cuentas' && <Cuentas cuentas={cuentas} agentes={agentes} hallazgos={hallazgos} recargar={recargar} abrirId={abrirId} setAbrirId={setAbrirId} />}
-            {pantalla === 'marketing' && <Marketing agentes={agentes} trabajos={trabajos} cuentas={cuentas} recargar={recargar} />}
+            {pantalla === 'archivo' && <Archivo agentes={agentes} trabajos={trabajos} cuentas={cuentas} recargar={recargar} />}
             {pantalla === 'manual' && <Manual agentes={agentes} recargar={recargar} />}
           </>
         )}

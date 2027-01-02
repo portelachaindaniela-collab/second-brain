@@ -1,12 +1,9 @@
 import { proximasAcciones, cifras, porSegmento, ETAPAS_ABIERTAS, NOMBRE_ETAPA, NOMBRE_SEGMENTO } from './comercial.mjs'
-import { Trabajo } from './Trabajos.jsx'
 import Femina from './Femina.jsx'
 
-export default function Tablero({ cuentas, trabajos, agentes, hallazgos = [], corrida = null, abrirCuenta, irA, recargar }) {
+export default function Tablero({ cuentas, hallazgos = [], corrida = null, abrirCuenta, irA, recargar }) {
   const k = cifras(cuentas)
   const acciones = proximasAcciones(cuentas).slice(0, 8)
-  const nombres = Object.fromEntries(agentes.map(a => [a.clave, a.nombre]))
-  const nombreCuenta = Object.fromEntries(cuentas.map(c => [c.id, c.nombre]))
   const maxEtapa = Math.max(1, ...ETAPAS_ABIERTAS.map(e => cuentas.filter(c => c.etapa === e).length))
   const segmentos = porSegmento(cuentas)
 
@@ -15,10 +12,9 @@ export default function Tablero({ cuentas, trabajos, agentes, hallazgos = [], co
       <section className="pdg-intro">
         <div className="pdg-hero">
           <h2><span>Vendemos el sistema,</span><span>no la web.</span></h2>
-          <p>Recolección automática, motor de datos, almacén central y salidas (portal, app, informes, newsletter) adaptados a cada club, liga, agencia, medio o marca. Los agentes trabajan con el Manual como única fuente de verdad.</p>
+          <p>Recolección automática, motor de datos, almacén central y salidas (portal, app, informes, newsletter) adaptados a cada club, liga, agencia, medio o marca.</p>
           <div className="pdg-hero-acciones">
             <button className="pdg-cta" onClick={() => irA('cuentas')}>Ver cuentas</button>
-            <button className="pdg-btn" onClick={() => irA('marketing')}>Pedir contenido</button>
           </div>
         </div>
         <div className="pdg-cifras">
@@ -74,12 +70,6 @@ export default function Tablero({ cuentas, trabajos, agentes, hallazgos = [], co
       </div>
 
       <Femina hallazgos={hallazgos} corrida={corrida} cuentas={cuentas} abrirCuenta={abrirCuenta} recargar={recargar} />
-
-      <section className="pdg-seccion">
-        <h3 className="pdg-h3">Último trabajo de los agentes</h3>
-        {trabajos.length === 0 ? <p className="pdg-vacio">Todavía no corrió ningún agente.</p>
-          : trabajos.slice(0, 6).map(t => <Trabajo key={t.id} trabajo={t} nombreAgente={nombres[t.agente]} cuenta={nombreCuenta[t.cuenta_id]} alCambiar={recargar} />)}
-      </section>
     </>
   )
 }
