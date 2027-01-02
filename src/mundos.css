@@ -1,0 +1,112 @@
+/* Los tres ambientes de BS67. Cada pantalla usa uno (mundos.mjs); acá solo cambian las variables del tema, y el menú.
+   Todo cuelga de .app-shell: UP, PDG, el inicio y el ingreso no cambian. */
+.app-shell {
+  --font: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: var(--font);
+  --white: var(--surface);
+  --grafico-pista: var(--gray-200);
+  --letra-11: 12px;
+  --letra-12: 13px;
+  --letra-13: 14px;
+  --letra-14: 15px;
+  --letra-display: 52px;
+  --sidebar-texto: var(--gray-900);
+  --sidebar-tenue: var(--gray-500);
+  --sidebar-rotulo: var(--gray-500);
+  --sidebar-item: var(--gray-900);
+  --placeholder: var(--gray-500);
+  --scrollbar: var(--gray-300);
+  --borde-hover: var(--gray-500);
+  --accent-borde: var(--gray-300);
+  --seleccion: var(--gray-300);
+  --red-600: #ff9c8f;
+  --green-600: #7fe3ac;
+  --amber-600: #ffcf7a;
+  font-family: var(--font); background: var(--gray-100); color: var(--gray-900);
+}
+.mundo-mar {
+  --surface: #0d3b44; --surface-raised: #11464f; --surface-inset: #083039; --ink-900: #04222a; --ink-800: #06262e; --ink-700: #11464f;
+  --accent: #f4d58d; --accent-hover: #ffe6ad; --accent-100: #2f4d48; --accent-text: #04222a;
+  --gray-900: #f1fbf8; --gray-700: #cfe8e4; --gray-500: #a5cfcb; --gray-300: #2a6970; --gray-200: #1d5059; --gray-100: #06262e; --gray-50: #124852;
+  --red-100: #43302f; --green-100: #12483f; --amber-100: #3c4230; --teal-100: #12483f; --red-borde: #7d4f49;
+  --radius: 18px; --radius-sm: 10px;
+}
+.mundo-maquinas {
+  --surface: #37132e; --surface-raised: #431a38; --surface-inset: #2c0e24; --ink-900: #1f0819; --ink-800: #260b1f; --ink-700: #4a1f3f;
+  --accent: #ff8fb8; --accent-hover: #ffb0cd; --accent-100: #55203f; --accent-text: #260b1f;
+  --gray-900: #fff1f7; --gray-700: #f3d6e5; --gray-500: #e3b9d1; --gray-300: #6b3459; --gray-200: #522544; --gray-100: #260b1f; --gray-50: #431a38;
+  --red-100: #571a28; --green-100: #234236; --amber-100: #553322; --teal-100: #234236; --red-borde: #8d3f4d;
+  --radius: 12px; --radius-sm: 7px;
+}
+.mundo-mural {
+  --surface: #211b18; --surface-raised: #2b2420; --surface-inset: #181311; --ink-900: #1d1714; --ink-800: #15110f; --ink-700: #382e2a;
+  --accent: #ffd23f; --accent-hover: #ffe07a; --accent-100: #42361a; --accent-text: #15110f;
+  --gray-900: #fff8f0; --gray-700: #ecdfd6; --gray-500: #d9c9bf; --gray-300: #5e4a47; --gray-200: #443633; --gray-100: #15110f; --gray-50: #2b2420;
+  --red-100: #46211c; --green-100: #1c3a2c; --amber-100: #42341a; --teal-100: #1c3a2c; --red-borde: #85433a;
+  --radius: 20px; --radius-sm: 10px;
+}
+
+/* ---------- Menú ---------- */
+.app-shell .sidebar { width: 212px; border-right-color: var(--gray-200); }
+.app-shell .sidebar-brand { padding: 14px var(--esp-16) var(--esp-8); border-bottom: 0; }
+.app-shell .brand-text strong { font-size: 26px; font-weight: 900; line-height: 1.1; color: var(--accent); }
+.app-shell .nav-list { padding: 0 10px; }
+.app-shell .nav-group-label { padding: var(--esp-12) 18px var(--esp-4); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.app-shell .nav-item { min-height: 42px; gap: 10px; padding: 3px 6px; border-radius: 14px; font-size: 15px; font-weight: 600; }
+.app-shell .nav-item.active { background: var(--accent); color: var(--accent-text); box-shadow: none; font-weight: 800; }
+.icono { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nav-icono { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--c, #ff6242); color: #15110f; }
+.nav-icono-hoy, .nav-icono-cursos { --c: #ffd23f; }
+.nav-icono-mailcal, .nav-icono-metricas { --c: #7ccbff; }
+.nav-icono-escribir, .nav-icono-aprendizaje { --c: #ff9cc4; }
+.nav-icono-postulaciones, .nav-icono-trabajadores { --c: #bfa6ff; }
+.nav-icono-eventos { --c: #2bc48a; }
+.nav-nombre { overflow: hidden; text-overflow: ellipsis; }
+.app-shell .sidebar-footer { padding: var(--esp-8) 10px 116px; border-top: 0; font-size: var(--letra-12); overflow-wrap: anywhere; }
+.app-shell .sidebar-footer > div { padding: var(--esp-4) var(--esp-8); }
+.app-shell .sidebar-footer .nav-item { min-height: 40px; margin: 0 !important; padding: var(--esp-4) var(--esp-8) !important; }
+
+/* BS67 vive al pie del menú; la charla se abre al lado. */
+.app-shell .bs67 { inset: auto auto 0 0; width: 212px; align-items: stretch; pointer-events: none; }
+.app-shell .bs67 > * { pointer-events: auto; }
+.app-shell .bs67-lanzador { flex-direction: row; justify-content: center; gap: var(--esp-12); width: 100%; padding: var(--esp-12) var(--esp-12) var(--esp-16); background: var(--ink-900); border-right: 1px solid var(--gray-200); }
+.app-shell .bs67-lanzador .maria-mascot-art { width: 56px; flex-shrink: 0; }
+.app-shell .bs67-lanzador > span { max-width: 104px; padding: 10px var(--esp-12); border-radius: 14px; font-size: var(--letra-13); line-height: 1.15; letter-spacing: 0; font-weight: 800; text-align: left; }
+.app-shell .bs67-panel { position: fixed; left: 224px; bottom: 16px; max-width: calc(100vw - 240px); height: min(640px, calc(100dvh - 32px)); }
+
+/* ---------- Títulos, botones y tarjetas ---------- */
+.app-shell .content-ancho { max-width: none; }
+.app-shell .content-herramienta { max-width: none; display: flex; flex-direction: column; }
+.herramienta-cabecera { display: flex; align-items: center; gap: var(--esp-12); flex-shrink: 0; margin-bottom: var(--esp-12); font-size: 18px; }
+.app-shell .pantalla-cabecera { align-items: center; border-bottom: 0; padding-bottom: 0; }
+.app-shell .pantalla-sobretitulo { text-transform: none; letter-spacing: 0; font-size: var(--letra-13); color: var(--gray-500); margin-bottom: var(--esp-4); }
+.app-shell .pantalla-cabecera h1, .hoy-mapa h1 { font-size: var(--letra-display); font-weight: 900; line-height: 1; letter-spacing: -.02em; color: var(--accent); overflow-wrap: anywhere; }
+.app-shell .pantalla-subtitulo { font-size: var(--letra-16); }
+.app-shell .pantalla-cifras dt { text-transform: none; letter-spacing: 0; font-size: var(--letra-12); }
+.app-shell .pantalla-cifras dd { font-weight: 800; }
+.app-shell .btn { min-height: 42px; border-radius: 13px; font-weight: 700; }
+.app-shell .btn-sm { min-height: 36px; }
+.app-shell .btn-primary { font-weight: 800; }
+.app-shell .bloque-cabecera h2, .app-shell .section-heading h3, .app-shell .bg-tabla h2, .app-shell .metricas-lista-titulo h2, .app-shell .postu-bloque h2 { font-size: 18px; font-weight: 800; padding-left: 0; border-left: 0; }
+.app-shell :is(.bloque-subtitulo, .bg-cambios h2, .postu-grafico-titulo, .medios-pais h4, .corrida-seccion h4, .hoy-subtitulo, .referentes-titulo, .panel-subtitulo, .consola-subtitulo, .cabina-rotulo, .pano-trio small) { text-transform: none; letter-spacing: 0; font-size: var(--letra-12); }
+.mundo-mural .pantalla-bloque, .mundo-mural .card { border-width: 3px; border-color: var(--gray-300); }
+
+/* ---------- Celular ---------- */
+.barra-celular { display: none; }
+@media (max-width: 1100px) { .app-shell { --letra-display: 40px; } }
+@media (max-width: 780px) {
+  .app-shell { --letra-display: 32px; height: 100dvh; }
+  .app-shell .main-col { height: 100%; }
+  .app-shell .sidebar { width: min(80vw, 290px); }
+  .app-shell .nav-item { min-height: 46px; }
+  .app-shell .sidebar-footer { padding-bottom: var(--esp-24); }
+  .barra-celular { flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--esp-4); padding: 6px var(--esp-8) calc(6px + env(safe-area-inset-bottom)); background: var(--ink-900); border-top: 1px solid var(--gray-200); }
+  .barra-celular button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; border: 0; border-radius: 14px; background: none; color: var(--gray-700); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .barra-celular button.active { background: var(--accent); color: var(--accent-text); font-weight: 800; }
+  .app-shell .content { padding-bottom: 96px; }
+  .app-shell .bs67 { inset: auto 10px calc(74px + env(safe-area-inset-bottom)) auto; width: auto; align-items: flex-end; z-index: 50; }
+  .app-shell .bs67:has(.bs67-panel) { z-index: 90; }
+  .app-shell .bs67-lanzador { width: 62px; padding: 0; background: none; border: 0; }
+  .app-shell .bs67-lanzador > span { display: none; }
+  .app-shell .bs67-panel, .app-shell .bs67-panel.con-menu { inset: 0; max-width: none; height: auto; }
+}

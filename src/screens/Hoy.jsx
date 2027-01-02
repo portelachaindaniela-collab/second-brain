@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { supabase } from '../supabase.js'
+import { supabase, hora } from '../supabase.js'
 import ResumenDiario from './ResumenDiario.jsx'
 import { unirRepetidos, diasDelEvento } from '../eventosUnicos.mjs'
-import { CabeceraPantalla, Bloques, Bloque, Pie } from '../estructura.jsx'
+import { Bloques, Bloque, Pie } from '../estructura.jsx'
 import { mailsImportantes, resumenDiarioLinea } from '../hoyCifras.mjs'
 import { AGENTES_MARIA, avisosDeMaria, tareasEstancadasIds, haceCuantoConsolidado } from '../avisos.mjs'
-import { inicioDelDia, porDia, sitiosRevisados, corridasPorHora } from '../hoyGraficos.mjs'
-import { Linea } from './Panorama.jsx'
-import { TuDia, ProximosDias, Sitios, MailSinLeer, Tareas, TrabajadoresHoy, ProximosEventos } from './HoyGraficos.jsx'
+import { inicioDelDia, porDia, sitiosRevisados } from '../hoyGraficos.mjs'
+import { fraseDelDia } from '../mapaHoy.mjs'
+import { ProximosDias, Sitios, MailSinLeer, Tareas } from './HoyGraficos.jsx'
+import { Mapa, Bitacora, Tripulacion } from './HoyMapa.jsx'
 import './Panorama.css'
 
 const DIA_MS = 86_400_000
@@ -42,10 +43,12 @@ function Avisos({ avisos, enOrden, cargando }) {
   </>
 }
 
-export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrirMail, abrirBandeja, abrirCalendario }) {
+export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrirMail, abrirBandeja, abrirCalendario, irA }) {
   const [eventos, setEventos] = useState([])
   const [semana, setSemana] = useState([])
   const [corridas, setCorridas] = useState([])
+  const [trabajadores, setTrabajadores] = useState([])
+  const [notas, setNotas] = useState({})
   const [tareas, setTareas] = useState([])
   const [tareasTotal, setTareasTotal] = useState(0)
   const [mails, setMails] = useState([])
@@ -62,7 +65,7 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
     async function cargar() {
       setCargando(true)
       const hace24 = new Date(Date.now() - DIA_MS).toISOString()
-      const [ev, ta, ma, ag, co] = await Promise.all([
+      const [ev, ta, ma, ag, co, tr, po, cu, me, ap] = await Promise.all([
         supabase.from('calendar_events').select('id,title,starts_at,ends_at,project_id,all_day')
           .gte('starts_at', new Date(inicioDia().getTime() - 86400000).toISOString()).lte('starts_at', finDia(6).toISOString())
           .order('starts_at', { ascending: true }),
@@ -70,6 +73,11 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
         supabase.from('emails').select('id,gmail_id,subject,from_name,from_addr,received_at,is_unread').eq('is_unread', true).order('received_at', { ascending: false }).limit(200),
         supabase.from('process_reports').select('id,agente,estado,resumen,detalle,iniciado_at').in('agente', AGENTES_MARIA).order('iniciado_at', { ascending: false }).limit(20),
         supabase.from('trabajos_corridas').select('trabajador,estado,iniciado_at').gte('iniciado_at', hace24).limit(2000),
+        supabase.from('trabajadores').select('clave,nombre,color,activo').order('nombre'),
+        supabase.from('eventos').select('id', { count: 'exact', head: true }).eq('estado', 'anotado').gte('inicio_at', new Date().toISOString()),
+        supabase.from('cursos').select('id', { count: 'exact', head: true }).eq('estado', 'en_curso'),
+        supabase.from('metric_posts').select('metricas').limit(100),
+        supabase.from('aprendizaje_resumenes').select('ideas').order('semana', { ascending: false }).limit(1),
       ])
       if (!vivo) return
       const fallos = [ev, ta, ma, ag].filter(r => r.error)
@@ -79,6 +87,16 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
       setEventos(unidos.filter(e => { const [desde, hasta] = diasDelEvento(e); return desde <= hoy && hoy <= hasta }))
       setSemana(unidos.filter(e => diasDelEvento(e)[0] > hoy))
       setCorridas(co.data || [])
+      setTrabajadores(tr.data || [])
+      // Lo que dice el cartel de cada isla. Si un dato no llegó, el cartel va solo con el nombre.
+      const vistas = (me.data || []).reduce((s, p) => s + (Number(p.metricas?.vistas) || 0), 0)
+      const ideas = ap.data?.[0]?.ideas?.length
+      setNotas({
+        eventos: po.error ? '' : `${po.count ?? 0} por evaluar`,
+        cursos: cu.error ? '' : `${cu.count ?? 0} en curso`,
+        metricas: vistas ? `${vistas.toLocaleString('es-AR')} vistas` : '',
+        aprendizaje: ideas ? `${ideas} ${ideas === 1 ? 'idea' : 'ideas'}` : '',
+      })
       setTareas(ta.data || [])
       setTareasTotal(ta.count ?? (ta.data || []).length)
       setMails(ma.data || [])
@@ -126,17 +144,20 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
   diasQueVienen[0].n = eventos.length
   const mailsPorDia = porDia(mails, m => m.received_at, hoyMs - 6 * DIA_MS, 7)
   const quietas = tareasEstancadasIds(reportes).length
-  const horas = corridasPorHora(corridas, ahora)
-  const cifras = [
-    { valor: eventos.length, etiqueta: 'eventos hoy', grafico: <Linea valores={diasQueVienen.map(d => d.n)} color="var(--accent)" ancho={96} alto={18} relleno /> },
-    { valor: tareasTotal, etiqueta: 'tareas pendientes', nivel: quietas ? 'aviso' : undefined },
-    { valor: mails.length, etiqueta: 'mails sin leer', nivel: importantes.length ? 'aviso' : undefined, grafico: <Linea valores={mailsPorDia.map(d => d.n)} color="var(--id-azul)" ancho={96} alto={18} relleno /> },
-    { valor: avisos.length, etiqueta: 'avisos', nivel: avisos.some(a => a.nivel === 'error') ? 'error' : avisos.length ? 'aviso' : undefined },
-  ]
+  // Primero los importantes; si no llegan a tres, los más nuevos.
+  const mailsArriba = [...importantes, ...mails.filter(m => !importantes.includes(m))].slice(0, 3)
+  const notasIslas = { ...notas, proyecto: `${tareasTotal} ${tareasTotal === 1 ? 'tarea' : 'tareas'}` }
+  const abrirIsla = id => id === 'proyecto' ? (proyectos[0] ? abrirProyecto(proyectos[0].id) : irA('flujo')) : irA(id)
 
   return (
     <div>
-      <CabeceraPantalla sobretitulo="Resumen del día" titulo={hoyTexto[0].toUpperCase() + hoyTexto.slice(1)} cifras={cifras} cargando={cargando} />
+      <div className="hoy-escena">
+        <Mapa titulo={hoyTexto[0].toUpperCase() + hoyTexto.slice(1)} frase={cargando ? 'Cargando tu día…' : fraseDelDia({ eventos, tareas: tareasTotal, mails: mails.length, ahora, hora })}
+          eventos={eventos} ahora={ahora} notas={cargando ? {} : notasIslas} abrirIsla={abrirIsla} abrirCalendario={abrirCalendario} />
+        <Bitacora cargando={cargando} hoy={eventos} tareas={tareas.slice(0, 4)} mails={mailsArriba} proximos={semana.slice(0, 4)} proyectos={proyectos} ahora={ahora} colorDe={colorDe}
+          abrirProyecto={abrirProyecto} abrirMail={abrirMail} abrirBandeja={abrirBandeja} abrirCalendario={abrirCalendario} />
+        {trabajadores.length > 0 && <Tripulacion trabajadores={trabajadores} corridas={corridas} ahora={ahora} abrir={() => irA('trabajadores')} />}
+      </div>
 
       {error && <p className="feedback-error" role="alert">{error}</p>}
       {(avisos.length > 0 || (!cargando && enOrden.length === 0)) && <Bloques>
@@ -145,30 +166,18 @@ export default function Hoy({ proyectos, revision, ownerId, abrirProyecto, abrir
         </Bloque>
       </Bloques>}
 
-      <Bloques disposicion="principal">
-        <Bloque titulo="Tu día" accion={<button className="btn btn-sm" onClick={abrirCalendario}>Ver calendario</button>}>
-          <TuDia eventos={eventos} ahora={ahora} colorDe={colorDe} abrir={abrirCalendario} />
-        </Bloque>
+      <Bloques>
         <Bloque titulo="Próximos 7 días" accion={<span className="bloque-nota">eventos por día</span>}>
           <ProximosDias dias={diasQueVienen} />
         </Bloque>
-      </Bloques>
-
-      <Bloques disposicion="tres">
         <Bloque titulo="Sitios" accion={consolidado_at && <span className="bloque-nota">{haceCuantoConsolidado(consolidado_at, ahora)}</span>}>
           <Sitios sitios={sitiosRevisados(reportes)} enOrden={avisos.length ? [] : enOrden.filter(e => !/sitio/i.test(e))} />
         </Bloque>
         <Bloque titulo="Mail sin leer" accion={<button className="btn btn-sm" onClick={abrirBandeja}>Ver todos</button>}>
-          <MailSinLeer mails={mails} dias={mailsPorDia} importantes={importantes} abrirMail={abrirMail} />
+          <MailSinLeer mails={mails} dias={mailsPorDia} />
         </Bloque>
         <Bloque titulo="Tareas">
-          <Tareas tareas={tareas} total={tareasTotal} proyectos={proyectos} abrirProyecto={abrirProyecto} quietas={quietas} />
-        </Bloque>
-        <Bloque titulo="Trabajadores · 24 h">
-          <TrabajadoresHoy horas={horas} />
-        </Bloque>
-        <Bloque titulo="Próximos eventos" accion={<button className="btn btn-sm" onClick={abrirCalendario}>Calendario</button>}>
-          <ProximosEventos eventos={semana} colorDe={colorDe} abrir={abrirCalendario} />
+          <Tareas tareas={tareas} total={tareasTotal} proyectos={proyectos} quietas={quietas} />
         </Bloque>
       </Bloques>
 

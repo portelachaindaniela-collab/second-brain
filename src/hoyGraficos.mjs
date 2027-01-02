@@ -3,31 +3,6 @@ const DIA_MS = 86_400_000
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 
 export const inicioDelDia = (ms = Date.now()) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime() }
-const horaDecimal = ms => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60 }
-
-// Eventos de hoy como bloques sobre el eje de horas [desde, hasta]. Los de todo el día van aparte.
-export function bloquesDelDia(eventos, ahora = Date.now(), desde = 7, hasta = 24) {
-  const hoy = inicioDelDia(ahora)
-  const todoElDia = [], bloques = []
-  for (const e of eventos) {
-    if (e.all_day) { todoElDia.push(e); continue }
-    const ini = Date.parse(e.starts_at)
-    const fin = e.ends_at ? Date.parse(e.ends_at) : ini + 3_600_000
-    const a = ini < hoy ? 0 : horaDecimal(ini)
-    const b = fin >= hoy + DIA_MS ? 24 : horaDecimal(fin)
-    bloques.push({ evento: e, desde: Math.max(desde, Math.min(hasta, a)), hasta: Math.max(desde, Math.min(hasta, Math.max(b, a + 0.25))) })
-  }
-  bloques.sort((x, y) => x.desde - y.desde)
-  // Carriles: un evento que se pisa con otro baja a la línea siguiente.
-  const finCarril = []
-  for (const bl of bloques) {
-    let c = finCarril.findIndex(f => f <= bl.desde)
-    if (c < 0) { c = finCarril.length; finCarril.push(0) }
-    finCarril[c] = bl.hasta
-    bl.carril = c
-  }
-  return { bloques, todoElDia, carriles: Math.max(1, finCarril.length) }
-}
 
 // Cuántos ítems caen en cada uno de `dias` días a partir de `desde` (inicio de día). fecha(item) → ISO.
 export function porDia(items, fecha, desde, dias) {

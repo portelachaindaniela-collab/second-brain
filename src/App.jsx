@@ -20,6 +20,9 @@ import UpApp from './up/UpApp.jsx'
 import './up/up.css'
 import PdgApp from './pdg/PdgApp.jsx'
 import './pdg/pdg.css'
+import { Icono } from './iconos.jsx'
+import { MENU, mundoDe } from './mundos.mjs'
+import './mundos.css'
 import { TRABAJADOR_GOOGLE, estadoGoogle, debeSincronizarAlAbrir } from './googleEstado.mjs'
 
 const Escritor = lazy(() => import('./screens/Escritor.jsx'))
@@ -205,28 +208,23 @@ export default function App() {
   const pantallaWebActual = pantallasWeb.find(p => p.id === pantallaWebId) || null
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell mundo-${mundoDe(pantalla)}`}>
       {menuAbierto && <div className="sidebar-backdrop" onClick={() => setMenuAbierto(false)} />}
       <aside className={`sidebar${menuAbierto ? ' open' : ''}`} onClick={() => setMenuAbierto(false)}>
         <div className="sidebar-brand">
-          <div className="brand-mark" style={{ fontSize: 10 }}>BS67</div>
           <div className="brand-text">
             <strong>BS67</strong>
             <span>{session.user.email}</span>
           </div>
         </div>
-        <div className="nav-group-label">General</div>
         <ul className="nav-list">
-          <li><button className={`nav-item${pantalla === 'hoy' ? ' active' : ''}`} onClick={() => setPantalla('hoy')}>Hoy</button></li>
-          <li><button className={`nav-item${pantalla === 'flujo' ? ' active' : ''}`} onClick={() => setPantalla('flujo')}>Flujo</button></li>
-          <li><button className={`nav-item${pantalla === 'mailcal' ? ' active' : ''}`} onClick={() => setPantalla('mailcal')}>Mail y Calendario</button></li>
-          <li><button className="nav-item" onClick={() => setPantalla('escribir')}>Escribir</button></li>
-          <li><button className={`nav-item${pantalla === 'trabajadores' ? ' active' : ''}`} onClick={() => setPantalla('trabajadores')}>Trabajadores</button></li>
-          <li><button className={`nav-item${pantalla === 'eventos' ? ' active' : ''}`} onClick={() => setPantalla('eventos')}>Eventos</button></li>
-          <li><button className={`nav-item${pantalla === 'postulaciones' ? ' active' : ''}`} onClick={() => setPantalla('postulaciones')}>Postulaciones</button></li>
-          <li><button className={`nav-item${pantalla === 'metricas' ? ' active' : ''}`} onClick={() => setPantalla('metricas')}>Métricas</button></li>
-          <li><button className={`nav-item${pantalla === 'cursos' ? ' active' : ''}`} onClick={() => setPantalla('cursos')}>Cursos</button></li>
-          <li><button className={`nav-item${pantalla === 'aprendizaje' ? ' active' : ''}`} onClick={() => setPantalla('aprendizaje')}>Aprendizaje</button></li>
+          {MENU.map(m => (
+            <li key={m.id}>
+              <button className={`nav-item${pantalla === m.id ? ' active' : ''}`} aria-current={pantalla === m.id ? 'page' : undefined} onClick={() => setPantalla(m.id)}>
+                <span className={`nav-icono nav-icono-${m.id}`}><Icono nombre={m.id} /></span>{m.nombre}
+              </button>
+            </li>
+          ))}
         </ul>
 
         <div className="nav-group-label">Proyectos</div>
@@ -234,7 +232,7 @@ export default function App() {
           {proyectos.map(p => (
             <li key={p.id}>
               <button className={`nav-item${pantalla === 'proyecto' && proyectoId === p.id ? ' active' : ''}`} onClick={() => abrirProyecto(p.id)}>
-                {p.name}
+                <span className="nav-icono nav-icono-proyecto"><Icono nombre="proyecto" /></span><span className="nav-nombre">{p.name}</span>
               </button>
             </li>
           ))}
@@ -256,28 +254,9 @@ export default function App() {
       </aside>
 
       <div className="main-col">
-        <header className="topbar">
-          <button className="menu-toggle" aria-label="Abrir menú" onClick={() => setMenuAbierto(true)}>☰</button>
-          <div className="topbar-title">
-            {pantalla === 'hoy' && 'Hoy'}
-            {pantalla === 'flujo' && 'Flujo'}
-            {pantalla === 'mailcal' && 'Mail y Calendario'}
-            {pantalla === 'trabajadores' && 'Trabajadores'}
-            {pantalla === 'eventos' && 'Eventos'}
-            {pantalla === 'postulaciones' && 'Postulaciones'}
-            {pantalla === 'metricas' && 'Métricas'}
-            {pantalla === 'cursos' && 'Cursos'}
-            {pantalla === 'aprendizaje' && 'Aprendizaje'}
-            {pantalla === 'escribir' && 'Escribir'}
-            {pantalla === 'proyecto' && (proyectoActual?.name || 'Proyecto')}
-            {pantalla === 'pantalla' && (pantallaWebActual?.nombre || 'Pantalla')}
-            {pantalla === 'mail' && 'Mail'}
-          </div>
-          <div className="topbar-spacer" />
-        </header>
-        <main className="content" style={pantalla === 'pantalla' ? { maxWidth: 'none', display: 'flex', flexDirection: 'column' } : undefined}>
+        <main className={`content${pantalla === 'pantalla' ? ' content-herramienta' : pantalla === 'hoy' ? ' content-ancho' : ''}`}>
           {errorGeneral && <p role="alert" className="feedback-error">{errorGeneral} <button className="btn btn-sm" onClick={() => setErrorGeneral('')}>Cerrar</button></p>}
-          {pantallasVisitadas.has('hoy') && <div hidden={pantalla !== 'hoy'}><Hoy revision={revisionGoogle} ownerId={session.user.id} abrirBandeja={() => { setMailCalTab('mail'); setPantalla('mailcal') }} abrirCalendario={() => { setMailCalTab('calendario'); setPantalla('mailcal') }} proyectos={proyectos} abrirProyecto={abrirProyecto} abrirMail={abrirMail} /></div>}
+          {pantallasVisitadas.has('hoy') && <div hidden={pantalla !== 'hoy'}><Hoy revision={revisionGoogle} ownerId={session.user.id} abrirBandeja={() => { setMailCalTab('mail'); setPantalla('mailcal') }} abrirCalendario={() => { setMailCalTab('calendario'); setPantalla('mailcal') }} proyectos={proyectos} abrirProyecto={abrirProyecto} abrirMail={abrirMail} irA={setPantalla} /></div>}
           {pantallasVisitadas.has('mailcal') && <div hidden={pantalla !== 'mailcal'}><MailCalendario tab={mailCalTab} setTab={setMailCalTab} revision={revisionGoogle} proyectos={proyectos} google={google} conectarGoogle={conectarGoogle} abrirMail={abrirMail}
             sincronizar={() => sincronizarGoogle('app_manual')} sincronizando={sincronizando} errorSync={errorSync} /></div>}
           {pantallasVisitadas.has('flujo') && <div hidden={pantalla !== 'flujo'}><Flujo key={revisionBot} proyectos={proyectos} pantallasWeb={pantallasWeb} abrirPantalla={abrirPantalla} abrirHtml={() => htmlInput.current?.click()} /></div>}
@@ -292,6 +271,14 @@ export default function App() {
           {pantalla === 'pantalla' && pantallaWebActual && <Pantalla pantalla={pantallaWebActual} volver={() => setPantalla(pantallaOrigen)} />}
           {pantalla === 'mail' && mailId && <Mail gmailId={mailId} volver={() => setPantalla(mailOrigen)} />}
         </main>
+        <nav className="barra-celular" aria-label="Menú rápido">
+          {MENU.slice(0, 3).map(m => (
+            <button key={m.id} className={pantalla === m.id ? 'active' : undefined} aria-current={pantalla === m.id ? 'page' : undefined} onClick={() => setPantalla(m.id)}>
+              <Icono nombre={m.id} />{m.corto ?? m.nombre}
+            </button>
+          ))}
+          <button className={MENU.slice(0, 3).some(m => m.id === pantalla) ? undefined : 'active'} aria-expanded={menuAbierto} onClick={() => setMenuAbierto(true)}><Icono nombre="mas" />Más</button>
+        </nav>
       </div>
 
       <input ref={htmlInput} type="file" accept=".html,.htm,text/html" hidden onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) setHtmlLocal({ name: file.name, file }) }} />

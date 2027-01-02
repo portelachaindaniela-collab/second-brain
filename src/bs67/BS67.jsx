@@ -299,7 +299,7 @@ export default function BS67({ app = 'bs67', pantalla = null, proyectoId = null,
       )}
       <button ref={boton} className={`bs67-lanzador${abierto ? ' abierto' : ''}`} onClick={() => (abierto ? cerrar() : setAbierto(true))}
         aria-label={abierto ? 'Cerrar BS67' : 'Conversar con BS67'} aria-expanded={abierto} title="BS67">
-        <Mascota /><span>BS67</span>
+        <Mascota /><span>{app === 'bs67' ? 'Hablar con BS67' : 'BS67'}</span>
       </button>
     </div>
   )
